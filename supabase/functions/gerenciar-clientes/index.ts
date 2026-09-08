@@ -100,14 +100,30 @@ async function listarClientes() {
   return json({ ok: true, clientes });
 }
 
-// Gera serial (PDV-XXXXXXXX) e chave (XXXX-XXXX-XXXX-XXXX) a partir de UUIDs.
-function gerarSerialPdv(): string {
-  return `PDV-${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
-}
-
 function gerarChaveAtivacao(): string {
   const hex = crypto.randomUUID().replace(/-/g, "").toUpperCase();
   return [hex.slice(0, 4), hex.slice(4, 8), hex.slice(8, 12), hex.slice(12, 16)].join("-");
+}
+
+// Serial sequencial automatico (PDV-001, PDV-002, ...).
+// Nao precisa ser preenchido pelo admin.
+async function gerarSerialPdv(): Promise<string> {
+  const { count } = await supabase
+    .from("licencas")
+    .select("id", { count: "exact", head: true });
+  const base = (count ?? 0) + 1;
+  // Tenta alguns numeros a frente em caso de corrida (dois cadastros simultaneos)
+  for (let i = 0; i < 25; i++) {
+    const candidato = `PDV-${String(base + i).padStart(3, "0")}`;
+    const { data } = await supabase
+      .from("licencas")
+      .select("id")
+      .eq("serial_pdv", candidato)
+      .maybeSingle();
+    if (!data) return candidato;
+  }
+  // Fallback: nunca deve acontecer, mas garante que o cadastro nao quebre
+  return `PDV-${Date.now().toString().slice(-6)}`;
 }
 
 async function cadastrarCliente(user: { id: string; email?: string }, body: Record<string, unknown>) {
@@ -138,7 +154,7 @@ async function cadastrarCliente(user: { id: string; email?: string }, body: Reco
     .single();
   if (erroColegio) throw erroColegio;
 
-  const serialPdv = gerarSerialPdv();
+  const serialPdv = await gerarSerialPdv();
   const chaveAtivacao = gerarChaveAtivacao();
 
   // Nasce 'pendente' e vira 'ativa' na primeira validacao feita pelo exe do cliente.
@@ -253,14 +269,14 @@ async function excluirCliente(colegioId: string) {
   return json({ ok: true, mensagem: "Cliente excluido permanentemente" });
 }
 
-async function novaLicenca(colegioId: string) {
+async function novaLicenca(user: { id: string; email?: string }, colegioId: string) {
   const { data: colegio } = await supabase
     .from("colegios")
     .select("id")
     .eq("id", colegioId)
     .maybeSingle();
   if (!colegio) return json({ ok: false, mensagem: "Cliente nao encontrado" }, 404);
-  const serialPdv = gerarSerialPdv();
+  const serialPdv = await gerarSerialPdv();
   const chaveAtivacao = gerarChaveAtivacao();
   const { error } = await supabase.from("licencas").insert({
     colegio_id: colegioId,
@@ -269,6 +285,7 @@ async function novaLicenca(colegioId: string) {
     status: "pendente",
   });
   if (error) throw error;
+  await registrarAuditoria(user.id, user.email, colegioId, "nova_licenca", { serial_pdv: serialPdv });
   return json({ ok: true, mensagem: "Nova licenca emitida", licenca: { serial_pdv: serialPdv, chave_ativacao: chaveAtivacao } }, 201);
 }
 
@@ -283,7 +300,7 @@ async function alterarStatusLicenca(colegioId: string, serialPdv: string, status
   return json({ ok: true, mensagem: `Licenca ${status}` });
 }
 
-async function alterarStatus(colegioId: string, novoStatus: string) {
+async function alterarStatus(user: { id: string; email?: string }, colegioId: string, novoStatus: string) {
   if (!["ativo", "suspenso"].includes(novoStatus)) {
     return json({ ok: false, mensagem: "Status invalido" }, 400);
   }
@@ -297,7 +314,36 @@ async function alterarStatus(colegioId: string, novoStatus: string) {
     .from("licencas")
     .update({ status: novoStatus === "ativo" ? "ativa" : "revogada" })
     .eq("colegio_id", colegioId);
+  await registrarAuditoria(user.id, user.email, colegioId, novoStatus === "ativo" ? "reativar" : "suspender", {});
   return json({ ok: true, mensagem: `Cliente ${novoStatus}` });
+}
+
+async function trocarSenhaCliente(user: { id: string; email?: string }, colegioId: string, novaSenha: string) {
+  if (typeof novaSenha !== "string" || novaSenha.trim().length < 8) {
+    return json({ ok: false, mensagem: "Nova senha obrigatoria com pelo menos 8 caracteres" }, 400);
+  }
+
+  const { data: perfil, error: perfilError } = await supabase
+    .from("perfis")
+    .select("id, papel")
+    .eq("colegio_id", colegioId)
+    .in("papel", ["admin_geral", "gestor_colegio"])
+    .order("criado_em", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (perfilError) throw perfilError;
+  if (!perfil) {
+    return json({ ok: false, mensagem: "Nenhum usuário administrador encontrado para este cliente" }, 404);
+  }
+
+  const { error: updateError } = await supabase.auth.admin.updateUserById(perfil.id, {
+    password: novaSenha.trim(),
+  });
+  if (updateError) throw updateError;
+
+  await registrarAuditoria(user.id, user.email, colegioId, "trocar_senha_cliente", { user_id: perfil.id });
+  return json({ ok: true, mensagem: "Senha do administrador do cliente atualizada com sucesso" });
 }
 
 Deno.serve(async (request: Request) => {
@@ -305,8 +351,9 @@ Deno.serve(async (request: Request) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
-  const { error: authError } = await requirePlatformAdmin(request);
-  if (authError) return authError;
+  const auth = await requirePlatformAdmin(request);
+  if (auth.error) return auth.error;
+  const user = auth.user;
 
   try {
     if (request.method === "GET") {
@@ -318,27 +365,34 @@ Deno.serve(async (request: Request) => {
       const acao = typeof body?.acao === "string" ? body.acao : "";
       const colegioId = typeof body?.colegio_id === "string" ? body.colegio_id : "";
 
-      if (!colegioId) return json({ ok: false, mensagem: "colegio_id obrigatorio" }, 400);
+      // 'cadastrar' NAO exige colegio_id (o cliente ainda nao existe)
+      if (acao !== "cadastrar" && !colegioId) {
+        return json({ ok: false, mensagem: "colegio_id obrigatorio" }, 400);
+      }
 
       if (acao === "cadastrar") {
-        return await cadastrarCliente(body);
+        return await cadastrarCliente(user, body);
       }
       if (acao === "renovar") {
         const dias = Number.isInteger(body?.dias_validade) && body.dias_validade > 0
           ? Math.min(body.dias_validade, 3650)
           : 365;
-        return await renovarCliente(colegioId, dias);
+        return await renovarCliente(user, colegioId, dias);
       }
       if (acao === "definir_expiracao") {
         const data = typeof body?.data_expiracao === "string" ? body.data_expiracao : "";
         if (!data) return json({ ok: false, mensagem: "data_expiracao obrigatoria (AAAA-MM-DD)" }, 400);
-        return await definirExpiracao(colegioId, data);
+        return await definirExpiracao(user, colegioId, data);
       }
       if (acao === "suspender" || acao === "reativar") {
-        return await alterarStatus(colegioId, acao === "reativar" ? "ativo" : "suspenso");
+        return await alterarStatus(user, colegioId, acao === "reativar" ? "ativo" : "suspenso");
       }
       if (acao === "editar") {
-        return await editarCliente(colegioId, body);
+        return await editarCliente(user, colegioId, body);
+      }
+      if (acao === "trocar_senha") {
+        const novaSenha = typeof body?.nova_senha === "string" ? body.nova_senha : "";
+        return await trocarSenhaCliente(user, colegioId, novaSenha);
       }
       if (acao === "exportar") {
         return await exportarCliente(colegioId);
@@ -347,7 +401,7 @@ Deno.serve(async (request: Request) => {
         return await excluirCliente(colegioId);
       }
       if (acao === "nova_licenca") {
-        return await novaLicenca(colegioId);
+        return await novaLicenca(user, colegioId);
       }
       if (acao === "revogar_licenca" || acao === "reativar_licenca") {
         const serial = typeof body?.serial_pdv === "string" ? body.serial_pdv : "";
@@ -358,7 +412,8 @@ Deno.serve(async (request: Request) => {
 
     return json({ ok: false, mensagem: "Metodo nao permitido" }, 405);
   } catch (error) {
-    console.error("Falha ao gerenciar clientes", error);
-    return json({ ok: false, mensagem: "Nao foi possivel concluir a operacao" }, 500);
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error("Falha ao gerenciar clientes:", msg);
+    return json({ ok: false, mensagem: `Nao foi possivel concluir a operacao: ${msg}` }, 500);
   }
 });
