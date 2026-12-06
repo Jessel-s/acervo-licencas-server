@@ -31,83 +31,45 @@
         .swal2-popup:not(.swal2-toast) .swal2-html-container img { width: min(88px, 17vh) !important; height: auto !important; margin: 5px auto !important; }
         .swal2-popup:not(.swal2-toast) .swal2-html-container h1 { font-size: clamp(1.25rem, 4vh, 1.7rem) !important; letter-spacing: .08em !important; margin: 5px 0 !important; }
         .swal2-popup:not(.swal2-toast) .swal2-html-container p { font-size: clamp(.76rem, 1.7vh, .82rem) !important; letter-spacing: 0 !important; margin: .25rem 0 !important; }
-        /* Seletores com mais especificidade que o .kiosk-mode do script.js (ambos usam !important). */
-        .swal2-container.kiosk-reservation-container {
-            overflow: hidden !important;
-            padding: 8px !important;
-        }
-        div.swal2-popup.swal2-modal.kiosk-reservation-popup:not(.swal2-toast) {
-            width: min(420px, calc(100vw - 24px)) !important;
+        .swal2-popup.kiosk-reservation-popup {
+            width: min(340px, calc(100vw - 20px)) !important;
             max-height: calc(100dvh - 16px) !important;
             overflow: hidden !important;
-            padding: .75rem 1rem !important;
-            border-radius: 14px !important;
-            box-shadow: 0 12px 30px rgba(0, 0, 0, .35) !important;
+            padding: .5rem !important;
         }
-        div.swal2-popup.swal2-modal.kiosk-reservation-popup:not(.swal2-toast) .swal2-title {
-            margin: 0 0 .5rem !important;
-            padding: 0 !important;
-            font-size: 1.15rem !important;
-            font-weight: 800 !important;
-            letter-spacing: 0 !important;
-            text-transform: none !important;
+        .swal2-popup.kiosk-reservation-popup .swal2-title {
+            font-size: 1rem !important;
+            margin: .15rem 0 !important;
         }
-        div.swal2-popup.swal2-modal.kiosk-reservation-popup:not(.swal2-toast) .swal2-html-container {
+        .swal2-popup.kiosk-reservation-popup .swal2-html-container {
             max-height: none !important;
             overflow: hidden !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        div.swal2-popup.swal2-modal.kiosk-reservation-popup:not(.swal2-toast) .swal2-actions {
-            width: auto !important;
-            margin: .75rem 0 0 !important;
-            padding: 0 !important;
-        }
-        div.swal2-popup.swal2-modal.kiosk-reservation-popup:not(.swal2-toast) button.swal2-styled {
-            width: auto !important;
-            min-height: 44px !important;
-            margin: 0 !important;
-            padding: .5rem 2rem !important;
-            border-radius: 10px !important;
-            font-size: 1rem !important;
-            font-weight: 800 !important;
-            letter-spacing: 0 !important;
-            text-transform: none !important;
-            box-shadow: none !important;
+            margin: .2rem 0 !important;
+            padding: 0 .1rem !important;
         }
         .kiosk-reservation-confirmation {
             display: flex;
-            flex-direction: row;
+            flex-direction: column;
             align-items: center;
-            justify-content: center;
-            gap: 16px;
-            text-align: left;
+            gap: 3px;
+            text-align: center;
         }
-        .kiosk-reservation-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-        div.swal2-popup.swal2-modal.kiosk-reservation-popup:not(.swal2-toast) .kiosk-reservation-code {
-            margin: 0 !important;
+        .kiosk-reservation-code {
+            margin: 2px 0;
             color: #10b981;
-            font-size: 1.7rem !important;
-            font-weight: 800 !important;
-            letter-spacing: .06em !important;
-            line-height: 1.1 !important;
+            font-size: 1.2rem;
+            font-weight: 800;
             overflow-wrap: anywhere;
         }
-        div.swal2-popup.swal2-modal.kiosk-reservation-popup:not(.swal2-toast) p.kiosk-reservation-hint {
-            margin: 0 !important;
-            font-size: .85rem !important;
-            font-weight: 600 !important;
-            line-height: 1.3 !important;
-            color: #94a3b8;
-        }
-        div.swal2-popup.swal2-modal.kiosk-reservation-popup:not(.swal2-toast) img.kiosk-reservation-qr {
+        .kiosk-reservation-hint { margin: 0; font-size: .75rem; line-height: 1.25; }
+        .kiosk-reservation-qr {
             display: block;
-            flex: 0 0 96px;
-            width: 96px !important;
-            height: 96px !important;
-            margin: 0 !important;
+            width: 72px;
+            height: 72px;
+            max-width: 100%;
+            border-radius: 6px;
             border: 2px solid #10b981;
-            border-radius: 8px;
+            margin: 2px auto;
         }
 
         /* ============================================================
@@ -406,13 +368,12 @@
                             Swal.fire({
                                 title: 'Reserva Confirmada!',
                                 html: `<div class="kiosk-reservation-confirmation">
+                                    <div class="kiosk-reservation-code">${agCode}</div>
+                                    <p class="kiosk-reservation-hint">Apresente este QR Code ao operador.</p>
                                     <img class="kiosk-reservation-qr" src="/api/gerar_qr/${agCode}" alt="QR Code da reserva ${agCode}">
-                                    <div class="kiosk-reservation-info">
-                                        <div class="kiosk-reservation-code">${agCode}</div>
-                                        <p class="kiosk-reservation-hint">Apresente este QR Code ao operador.</p>
-                                    </div>
                                 </div>`,
-                                customClass: { container: 'kiosk-reservation-container', popup: 'kiosk-reservation-popup' },
+                                icon: 'success',
+                                customClass: { popup: 'kiosk-reservation-popup' },
                                 confirmButtonText: 'Continuar',
                                 confirmButtonColor: '#10b981',
                                 timer: 15000,

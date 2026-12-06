@@ -358,9 +358,12 @@ def efetivar_agendamento(agendamento_id):
         _queue_history_sync(historico)
     for ativo in ativos.values():
         _queue_asset_sync(ativo)
-    trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
+    rele_acionado = trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
 
-    flash(f'Retirada Liberada com Sucesso! 🔓<br>A saída de <b>{quantidade} equipamento(s)</b> para <b>{responsavel}</b> foi registrada.', 'success')
+    if rele_acionado:
+        flash(f'Retirada Liberada com Sucesso! 🔓<br>A saída de <b>{quantidade} equipamento(s)</b> para <b>{responsavel}</b> foi registrada.', 'success')
+    else:
+        flash(f'A saída de <b>{quantidade} equipamento(s)</b> para <b>{responsavel}</b> foi registrada, mas o ESP32 não confirmou a abertura. Não force a fechadura; confira a porta USB e a porta COM configurada.', 'warning')
     if request.args.get('kiosk'):
         return redirect(url_for('kiosk_home'))
     return redirect(url_for('dashboard'))
@@ -446,9 +449,11 @@ def registrar_devolucao():
                 _queue_asset_sync(asset)
         if request.args.get('kiosk'):
             iot_enabled = getattr(g, 'modules', {}).get('iot', False)
-            trigger_iot_relay(force_open=iot_enabled)
-            if iot_enabled:
+            rele_acionado = trigger_iot_relay(force_open=iot_enabled) if iot_enabled else False
+            if iot_enabled and rele_acionado:
                 flash(f'Devolução Recebida! 🔓<br><br>A porta foi destravada. Pode guardar os <b>{quantidade} equipamento(s)</b>.', 'success')
+            elif iot_enabled:
+                flash('Devolução registrada, mas o ESP32 não confirmou a abertura. Confira o cabo USB e a porta COM antes de guardar os itens.', 'warning')
             else:
                 flash(f'Devolução de <b>{quantidade} equipamento(s)</b> registrada com sucesso!', 'success')
             return redirect(url_for('kiosk_home'))

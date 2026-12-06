@@ -127,19 +127,17 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!usuario || usuario === 'None' || usuario === 'null') usuario = 'Usuário';
         let slots = urlParams.get('slots');
         if (!slots || slots === 'None' || slots === 'null') slots = 'Qualquer';
-        
+        const releAcionado = urlParams.get('rele_acionado') === '1';
+
         Swal.fire({
-            icon: 'success',
-            title: 'Porta Liberada!',
+            icon: releAcionado ? 'success' : 'warning',
+            title: releAcionado ? 'Porta Liberada!' : 'Saída registrada',
             html: `<div style="font-size: 1.2rem; color: #cbd5e1; margin-bottom: 15px;">Saída confirmada para <b>${usuario}</b>.</div>
                    <div style="background: rgba(16, 185, 129, 0.1); border: 2px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 20px; margin-bottom: 20px;">
                        <span style="color: #94a3b8; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;">Endereços para Retirar</span><br>
                        <div style="color: #10b981; font-size: 2.8rem; font-weight: 900; letter-spacing: 2px; margin-top: 5px; word-break: break-word; line-height: 1.1;">${slots}</div>
                    </div>
-                   <div style="background: #ef4444; color: white; border-radius: 16px; padding: 18px; font-weight: 900; font-size: 1.4rem; letter-spacing: 1px; box-shadow: 0 10px 30px rgba(239, 68, 68, 0.4); animation: piscarVermelho 1.5s infinite; text-align: center;">
-                       POR FAVOR, FECHE A PORTA
-                   </div>
-                   <style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>`,
+                   ${releAcionado ? `<div style="background: #ef4444; color: white; border-radius: 16px; padding: 18px; font-weight: 900; font-size: 1.4rem; letter-spacing: 1px; box-shadow: 0 10px 30px rgba(239, 68, 68, 0.4); animation: piscarVermelho 1.5s infinite; text-align: center;">POR FAVOR, FECHE A PORTA</div><style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>` : '<div style="color:#fbbf24;font-weight:800;">A fechadura não confirmou a abertura. Não force a porta; avise o responsável para conferir o USB/COM.</div>'}`,
             showConfirmButton: true, 
             confirmButtonText: 'JÁ FECHEI A PORTA', 
             confirmButtonColor: '#10b981', 
@@ -560,7 +558,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             }).then(r2 => r2.json()).then(out => {
                                 window.hideLoader();
                                 const slotsSaida = res.slots && res.slots.length > 0 ? res.slots.join(', ') : 'Qualquer';
-                                if(out.sucesso) {
+                                if(out.sucesso && out.rele_acionado) {
                                     Swal.fire({
                                         icon: 'success',
                                         title: 'Porta Liberada!',
@@ -575,6 +573,15 @@ document.addEventListener('DOMContentLoaded', function() {
                                                <style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>`,
                                         showConfirmButton: true, confirmButtonText: 'JÁ FECHEI A PORTA', confirmButtonColor: '#10b981', allowOutsideClick: false, backdrop: `rgba(15, 23, 42, 0.95)`
                                     }).then((result) => { if(result.isConfirmed) { window.location.href = '/kiosk'; } });
+                                } else if (out.sucesso) {
+                                    Swal.fire({
+                                        icon: 'warning',
+                                        title: 'Saída registrada, fechadura não acionada',
+                                        text: 'Não force a porta. Avise o responsável para verificar o cabo USB e a porta COM do ESP32.',
+                                        confirmButtonText: 'Entendi',
+                                        confirmButtonColor: '#f59e0b',
+                                        allowOutsideClick: false
+                                    }).then(() => { window.location.href = '/kiosk'; });
                                 } else {
                                     Swal.fire('Erro', out.mensagem, 'error');
                                 }

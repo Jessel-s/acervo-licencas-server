@@ -13,3 +13,4 @@ pyarmor
 supabase
 requests
 python-dotenv
+pyserial

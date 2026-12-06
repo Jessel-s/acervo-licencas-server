@@ -183,13 +183,13 @@
                 {% if not g.modules.get('iot') %}<span class="module-badge locked" style="margin-left: auto;">Módulo Bloqueado</span>{% endif %}
             </h4>
             <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 15px;">
-                Informe o Endereço IP da placa responsável por abrir a porta do Totem na rede atual.
+                Conecte o ESP32 ao PDV pelo cabo USB. No Gerenciador de Dispositivos, localize a porta COM atribuída à placa.
             </p>
             <form action="{{ url_for('settings.salvar_iot') }}" method="POST" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="text" name="ip_totem" value="{{ ip_totem }}" placeholder="Ex: 192.168.0.50" required style="flex: 1; min-width: 200px; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-body); color: var(--text-main); font-family: monospace; font-size: 1.1rem;">
+                <input type="text" name="porta_serial_iot" value="{{ porta_serial_iot }}" placeholder="Ex.: COM5" autocomplete="off" required style="flex: 1; min-width: 200px; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-body); color: var(--text-main); font-family: monospace; font-size: 1.1rem;">
                 <button type="submit" class="btn btn-primary" style="display: flex; align-items: center; gap: 5px; white-space: nowrap;">
-                    <span class="material-icons-round" style="font-size: 18px;">save</span> Salvar IP
+                    <span class="material-icons-round" style="font-size: 18px;">save</span> Salvar porta USB
                 </button>
             </form>
         </div>

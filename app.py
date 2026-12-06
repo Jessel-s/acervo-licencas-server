@@ -917,7 +917,7 @@ def agendamento():
                 novo_historico = Historico(id_etiqueta=notebook_id, acao='Saída/Empréstimo', usuario_movimentacao=registrado_por, responsavel=solicitante, data=datetime.now(), obs=f"Destino: {finalidade} - Saída Rápida")
                 db.session.add(novo_historico)
             db.session.commit()
-            trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
+            rele_acionado = trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
             if is_kiosk:
                     # Recuperar posições dos itens
                     nbs = Ativo.query.filter(Ativo.id.in_(itens_validos)).all()
@@ -928,12 +928,14 @@ def agendamento():
                     slots = sorted(list(set(slots)), key=lambda x: int(x) if str(x).isdigit() else 999)
                     slots_str = ", ".join(slots) if slots else "Qualquer"
 
-                    return redirect(url_for('kiosk_home', kiosk_success='saida', usuario=solicitante, slots=slots_str))
+                    return redirect(url_for('kiosk_home', kiosk_success='saida', usuario=solicitante, slots=slots_str, rele_acionado='1' if rele_acionado else '0'))
             else:
                 itens_formatados = ', '.join(itens_validos)
                 iot_enabled = getattr(g, 'modules', {}).get('iot', False)
-                if iot_enabled:
+                if iot_enabled and rele_acionado:
                     flash(f'Retirada Liberada com Sucesso! 🔓<br><div style="background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; margin: 15px 0;"><span style="color: #94a3b8; font-size: 0.9em;">A porta foi destravada. Pode retirar:</span><br><b style="color: #3b82f6; font-size: 1.1em; word-break: break-word;">{itens_formatados}</b></div>', 'success')
+                elif iot_enabled:
+                    flash(f'Saída registrada para <b>{solicitante}</b>, mas o ESP32 não confirmou a abertura. Confira o cabo USB e a porta COM antes de retirar os itens.', 'warning')
                 else:
                     flash(f'Saída registrada com sucesso para <b>{solicitante}</b>!<br>Itens: {itens_formatados}', 'success')
         else:
@@ -1172,9 +1174,13 @@ def iot_confirmar_saida():
             queue_asset_sync(asset)
 
     # --- COMANDO IOT: O SERVIDOR CHAMA O ESP32-S3 ---
-    trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
+    rele_acionado = trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
 
-    return {"sucesso": True, "mensagem": f"Saída registrada."}
+    return {
+        "sucesso": True,
+        "rele_acionado": rele_acionado,
+        "mensagem": "Saída registrada." if rele_acionado else "Saída registrada, mas o ESP32 não confirmou a abertura da fechadura.",
+    }
 
 @app.route('/api/iot/confirmar_devolucao', methods=['POST'])
 @csrf.exempt
@@ -1208,9 +1214,9 @@ def iot_confirmar_devolucao():
             queue_asset_sync(asset)
 
     # --- COMANDO IOT: O SERVIDOR CHAMA O ESP32-S3 ---
-    trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
+    rele_acionado = trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
 
-    return {"sucesso": True, "mensagem": f"Devolução registrada."}
+    return {"sucesso": True, "rele_acionado": rele_acionado, "mensagem": "Devolução registrada." if rele_acionado else "Devolução registrada, mas o ESP32 não confirmou a abertura da fechadura."}
 
 @app.route('/api/iot/devolucao_avulsa/<string:asset_id>', methods=['POST'])
 @csrf.exempt
@@ -1232,10 +1238,11 @@ def iot_devolucao_avulsa(asset_id):
     queue_asset_sync(notebook)
 
     # --- COMANDO IOT: O SERVIDOR CHAMA O ESP32-S3 ---
-    trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
+    rele_acionado = trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
 
     return {"sucesso": True,
-            "mensagem": "Porta destravada para devolução.",
+            "rele_acionado": rele_acionado,
+            "mensagem": "Porta destravada para devolução." if rele_acionado else "Devolução registrada, mas o ESP32 não confirmou a abertura.",
             "slot": notebook.numero_carrinho}
 
 @app.route('/api/iot/devolucao_lote', methods=['POST'])
@@ -1278,13 +1285,13 @@ def iot_devolucao_lote():
             queue_asset_sync(asset)
 
     # --- COMANDO IOT: O SERVIDOR CHAMA O ESP32-S3 ---
-    trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
+    rele_acionado = trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
 
     # Organiza e formata a lista de slots para mostrar ao usuário
     slots = sorted(list(set(slots)), key=lambda x: int(x) if str(x).isdigit() else 999)
     slots_str = ", ".join(slots) if slots else "Qualquer"
 
-    return {"sucesso": True, "slots": slots_str, "qtd": len(ids_list)}
+    return {"sucesso": True, "rele_acionado": rele_acionado, "slots": slots_str, "qtd": len(ids_list)}
 
 @app.route('/onboarding')
 def onboarding():
@@ -1665,8 +1672,8 @@ if __name__ == '__main__':
                     if escala:
                         args.insert(1, f"--force-device-scale-factor={escala}")
                 else:
-                    # Modo normal: dashboard comum, com navegação livre
-                    args = [url]
+                    # Modo normal: navegação livre, mas com impressão direta na impressora padrão
+                    args = ["--kiosk-printing", f"--user-data-dir={user_dir}", url]
 
                 if os.path.exists(chrome_path): subprocess.Popen([chrome_path] + args)
                 elif os.path.exists(chrome_path_x86): subprocess.Popen([chrome_path_x86] + args)

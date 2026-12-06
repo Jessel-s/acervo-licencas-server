@@ -1,10 +1,16 @@
 import socket
+import os
 import threading
-import urllib.request
+import time
 import subprocess
+import logging
 from functools import lru_cache
 from flask import session
 from models import db, ConfiguracaoSistema
+
+_iot_serial_lock = threading.Lock()
+_iot_serial_connection = None
+_iot_serial_port = None
 
 def obter_ip_local():
     try:
@@ -22,24 +28,70 @@ def obter_ip_local():
             return "127.0.0.1"
 
 def trigger_iot_relay(force_open=False):
-    """Centraliza o disparo do relé usando IP dinâmico do Banco de Dados."""
-    # CORREÇÃO DEFINITIVA: A verificação da licença é feita AQUI DENTRO.
-    # A função só prossegue se o módulo 'iot' estiver ativo na sessão.
+    """Aciona o relé do Kiosk pelo ESP32 conectado à USB do PDV."""
+    global _iot_serial_connection, _iot_serial_port
+
     from flask import session
     if not session.get('modules', {}).get('iot', False):
-        return
+        return False
 
     try:
-        # Acesso ao banco de dados precisa do contexto da aplicação
         from app import app
         with app.app_context():
-            config = ConfiguracaoSistema.query.get('ip_totem_iot')
-            ip = config.valor if config else '192.168.0.50'
+            config = db.session.get(ConfiguracaoSistema, 'porta_serial_iot')
+            porta = config.valor.strip() if config and config.valor else os.getenv('KIOSK_SERIAL_PORT', '').strip()
     except Exception:
-        ip = '192.168.0.50'
+        logging.getLogger(__name__).exception('Falha ao ler a porta USB configurada para o ESP32.')
+        return False
 
-    def acionar(target_ip):
+    if not porta:
+        logging.getLogger(__name__).error('Abertura IoT bloqueada: configure a porta USB/COM do ESP32.')
+        return False
+
+    with _iot_serial_lock:
         try:
-            urllib.request.urlopen(f'http://{target_ip}/abrir_porta', timeout=3)
-        except Exception: pass # Silencia erros de comunicação com o totem
-    threading.Thread(target=acionar, args=(ip,), daemon=True).start()
+            import serial
+
+            if (
+                _iot_serial_connection is None
+                or not _iot_serial_connection.is_open
+                or _iot_serial_port != porta
+            ):
+                if _iot_serial_connection is not None and _iot_serial_connection.is_open:
+                    _iot_serial_connection.close()
+                connection = serial.Serial()
+                connection.port = porta
+                connection.baudrate = 115200
+                connection.timeout = 3
+                connection.write_timeout = 2
+                connection.dtr = False
+                connection.rts = False
+                connection.open()
+                _iot_serial_connection = connection
+                _iot_serial_port = porta
+                time.sleep(1)
+
+            connection = _iot_serial_connection
+            connection.reset_input_buffer()
+            connection.write(b'PING\n')
+            connection.flush()
+            resposta = connection.readline().decode('ascii', errors='ignore').strip()
+            if resposta != 'PONG ACERVO-KIOSK':
+                raise RuntimeError(f'Resposta USB inesperada do ESP32: {resposta or "sem resposta"}')
+
+            connection.write(b'OPEN\n')
+            connection.flush()
+            resposta = connection.readline().decode('ascii', errors='ignore').strip()
+            if resposta != 'OK OPEN':
+                raise RuntimeError(f'O ESP32 nao confirmou a abertura: {resposta or "sem resposta"}')
+            return True
+        except Exception:
+            logging.getLogger(__name__).exception('Falha ao acionar a fechadura pelo ESP32 USB na porta %s.', porta)
+            if _iot_serial_connection is not None:
+                try:
+                    _iot_serial_connection.close()
+                except Exception:
+                    pass
+            _iot_serial_connection = None
+            _iot_serial_port = None
+            return False

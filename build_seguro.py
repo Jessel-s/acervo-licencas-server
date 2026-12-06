@@ -77,6 +77,7 @@ pyinstaller_args = [
     '--hidden-import', 'werkzeug.security',
     '--hidden-import', 'logging.handlers',
     '--hidden-import', 'requests',
+    '--hidden-import', 'serial',
     '--hidden-import', 'dotenv',
     '--hidden-import', 'supabase',
     # Módulos do próprio projeto

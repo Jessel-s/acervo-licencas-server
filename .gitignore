@@ -1,5 +1,6 @@
 # Segredos e configurações locais
 .env
+hardware/esp32_kiosk/secrets.h
 .supabase_session.enc
 .supabase_session.key
 
