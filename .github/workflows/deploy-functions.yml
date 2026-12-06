@@ -71,9 +71,17 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: knasgssawkkiwmeyjhhb
+          FUNCTION_NAME: ${{ matrix.function }}
         run: |
-          if [ "${{ matrix.function }}" = "sincronizar-operacoes" ]; then
-            supabase functions deploy "${{ matrix.function }}" --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt --use-api
-          else
-            supabase functions deploy "${{ matrix.function }}" --project-ref "$SUPABASE_PROJECT_ID"
+          set +e
+          flags="--use-api"
+          if [ "$FUNCTION_NAME" = "sincronizar-operacoes" ]; then flags="$flags --no-verify-jwt"; fi
+          output="$(supabase functions deploy "$FUNCTION_NAME" --project-ref "$SUPABASE_PROJECT_ID" $flags --debug 2>&1)"
+          result=$?
+          printf '%s\n' "$output"
+          if [ "$result" -ne 0 ]; then
+            # Ultimas linhas do erro, sem padroes de token, visiveis na anotacao do job.
+            details="$(printf '%s\n' "$output" | tail -n 12 | sed -E 's/(Bearer )[A-Za-z0-9._-]+/\1[REDACTED]/g; s/sbp_[A-Za-z0-9_-]+/[REDACTED]/g' | tr '\n' ' ' | cut -c1-900)"
+            echo "::error title=Deploy de $FUNCTION_NAME falhou (codigo $result)::${details}"
           fi
+          exit "$result"
