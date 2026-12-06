@@ -1,5 +1,6 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, send_file
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, send_file, current_app
 from datetime import datetime
+from types import SimpleNamespace
 import base64
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
@@ -11,6 +12,7 @@ from sqlalchemy import exc, func, or_
 
 from models import db, Notebook, Historico, Problema
 from auth import login_required, permission_required
+from sync_queue import enqueue_asset, enqueue_asset_removed, enqueue_history
 
 inventory_bp = Blueprint('inventory', __name__)
 
@@ -18,6 +20,31 @@ if getattr(sys, 'frozen', False):
     basedir = os.path.dirname(sys.executable)
 else:
     basedir = os.path.abspath(os.path.dirname(__file__))
+
+
+def _sync_queue_path():
+    return os.path.join(basedir, 'sync_queue.db')
+
+
+def _queue_asset_sync(asset):
+    try:
+        enqueue_asset(asset, queue_path=_sync_queue_path())
+    except Exception:
+        current_app.logger.exception('Falha ao registrar sincronizacao pendente do ativo %s.', getattr(asset, 'id', '?'))
+
+
+def _queue_asset_removed_sync(snapshot):
+    try:
+        enqueue_asset_removed(snapshot, queue_path=_sync_queue_path())
+    except Exception:
+        current_app.logger.exception('Falha ao registrar remocao pendente do ativo %s.', getattr(snapshot, 'id', '?'))
+
+
+def _queue_history_sync(record):
+    try:
+        enqueue_history(record, queue_path=_sync_queue_path())
+    except Exception:
+        current_app.logger.exception('Falha ao registrar sincronizacao pendente do historico %s.', getattr(record, 'id', '?'))
 
 def _create_qr_label_image(notebook_id, size='d110'):
     notebook = db.session.get(Notebook, notebook_id) # MODERNIZADO
@@ -178,6 +205,8 @@ def cadastro():
             db.session.add(novo_historico)
             
             db.session.commit()
+            _queue_asset_sync(novo_notebook)
+            _queue_history_sync(novo_historico)
             flash('Ativo cadastrado com sucesso!', 'success')
         except exc.IntegrityError as e:
             db.session.rollback()
@@ -227,6 +256,8 @@ def editar(notebook_id):
             novo_historico = Historico(id_etiqueta=notebook_id, acao='Edição', usuario_movimentacao=session.get('username', 'Sistema'), obs=obs)
             db.session.add(novo_historico)
             db.session.commit()
+            _queue_asset_sync(notebook)
+            _queue_history_sync(novo_historico)
             flash('Ativo atualizado com sucesso!', 'success')
         except exc.IntegrityError:
             db.session.rollback()
@@ -249,8 +280,16 @@ def remover(notebook_id):
     notebook = db.session.get(Notebook, notebook_id)
 
     if notebook:
+        # Copia os dados antes de apagar: a nuvem NAO e apagada (so marcada como 'Removido').
+        snapshot = SimpleNamespace(
+            id=notebook.id, tipo=notebook.tipo, modelo=notebook.modelo,
+            numero_serie=notebook.numero_serie, data_compra=notebook.data_compra,
+            localizacao=notebook.localizacao, observacoes=notebook.observacoes,
+            data_cadastro=notebook.data_cadastro,
+        )
         db.session.delete(notebook)
         db.session.commit()
+        _queue_asset_removed_sync(snapshot)
         flash(f'Ativo {notebook_id} e todo o seu histórico foram removidos permanentemente!', 'success')
     else:
         flash('Erro: O ativo não foi encontrado.', 'error')
@@ -340,7 +379,8 @@ def importar():
             usuario = session.get('username', 'Sistema')
             
             cadastrados = 0
-            
+            importados = []
+
             atual_max = db.session.query(db.func.max(Notebook.numero_carrinho)).scalar()
             prox_carrinho = (atual_max + 1) if atual_max else 1
             
@@ -368,11 +408,15 @@ def importar():
                     responsavel='-', obs=obs
                 )
                 db.session.add(novo_historico)
-                
+                importados.append((novo_notebook, novo_historico))
+
                 cadastrados += 1
                 prox_carrinho += 1
-            
+
             db.session.commit()
+            for ativo_importado, historico_importado in importados:
+                _queue_asset_sync(ativo_importado)
+                _queue_history_sync(historico_importado)
             flash(f'Importação concluída com Sucesso! {cadastrados} equipamentos adicionados ao sistema.', 'success')
             return redirect(url_for('inventory.inventario'))
             

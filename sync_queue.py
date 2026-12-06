@@ -92,6 +92,33 @@ def enqueue_asset(asset, operation: str = "upsert", queue_path: str = "sync_queu
         queue.close()
 
 
+def enqueue_asset_removed(asset, queue_path: str = "sync_queue.db") -> None:
+    """Registra a remocao local SEM apagar na nuvem.
+
+    Envia um upsert marcando o ativo como 'Removido' e liberando o
+    numero_carrinho (unique por colegio), para nao travar a fila quando o
+    numero for reutilizado. O ativo e o historico continuam na nuvem.
+    """
+    payload = {
+        "id": asset.id,
+        "colegio_id": os.getenv("COLEGIO_ID"),
+        "numero_carrinho": None,
+        "tipo": asset.tipo,
+        "modelo": asset.modelo,
+        "numero_serie": asset.numero_serie,
+        "data_compra": asset.data_compra,
+        "status": "Removido",
+        "localizacao": asset.localizacao,
+        "observacoes": asset.observacoes,
+        "data_cadastro": asset.data_cadastro,
+    }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("ativo", asset.id, "upsert", payload)
+    finally:
+        queue.close()
+
+
 def enqueue_session(session, queue_path: str = "sync_queue.db") -> None:
     payload = {
         "colegio_id": os.getenv("COLEGIO_ID"),

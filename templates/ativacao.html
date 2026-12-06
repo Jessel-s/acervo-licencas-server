@@ -554,6 +554,7 @@
 
             <!-- Form View -->
             <form id="form-ativacao" autocomplete="off" method="post" action="{{ url_for('ativacao_online') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 
                 <!-- COLEGIO_ID -->
                 <div class="form-group">

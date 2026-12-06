@@ -37,9 +37,8 @@ def configuracoes():
     else:
         log_content = "Nenhum log de inicialização encontrado ainda."
 
-    # --- NOVO: Busca o IP do Totem ---
-    config_iot = db.session.get(ConfiguracaoSistema, 'ip_totem_iot') # MODERNIZADO
-    ip_totem = config_iot.valor if config_iot else '192.168.0.50'
+    config_iot = db.session.get(ConfiguracaoSistema, 'porta_serial_iot')
+    porta_serial_iot = config_iot.valor if config_iot else ''
 
     # g.license_status e g.days_left são definidos no before_request do app.py
     colegio_id = os.environ.get('COLEGIO_ID', 'Não ativado')
@@ -53,7 +52,7 @@ def configuracoes():
         url_acesso=url_acesso,
         log_content=log_content,
         modules=g.modules,
-        ip_totem=ip_totem,
+        porta_serial_iot=porta_serial_iot,
         colegio_id=colegio_id,
         serial_pdv=serial_pdv,
     )
@@ -61,12 +60,64 @@ def configuracoes():
 @settings_bp.route('/configuracoes/salvar_iot', methods=['POST'])
 @permission_required('perm_config')
 def salvar_iot():
-    ip = request.form.get('ip_totem', '').strip()
-    if ip:
-        config = db.session.get(ConfiguracaoSistema, 'ip_totem_iot') or ConfiguracaoSistema(chave='ip_totem_iot') # MODERNIZADO
-        config.valor = ip
-        db.session.commit()
-        flash('Endereço IP da placa IoT do Totem atualizado com sucesso!', 'success')
+    porta = request.form.get('porta_serial_iot', '').strip()
+    if not porta:
+        flash('Informe a porta USB/COM do ESP32.', 'error')
+        return redirect(url_for('settings.configuracoes'))
+
+    config = db.session.get(ConfiguracaoSistema, 'porta_serial_iot') or ConfiguracaoSistema(chave='porta_serial_iot')
+    config.valor = porta
+    db.session.add(config)
+    db.session.commit()
+    flash(f'Porta USB do ESP32 salva: {porta}.', 'success')
+    return redirect(url_for('settings.configuracoes'))
+
+@settings_bp.route('/configuracoes/fixar_totem', methods=['POST'])
+@permission_required('perm_config')
+def fixar_totem():
+    """Alterna o modo Totem (Kiosk): quando fixado, a máquina abre direto na tela
+    /kiosk em tela cheia travada com escala 75%. Quando solto, abre o dashboard normal."""
+    config = db.session.get(ConfiguracaoSistema, 'totem_fixado') or ConfiguracaoSistema(chave='totem_fixado')
+    config.valor = '0' if (config.valor == '1') else '1'
+    db.session.add(config)
+    db.session.commit()
+
+    # Aplica a mudança NA HORA, sem precisar reiniciar o sistema:
+    # - Fixar: mata o Chrome atual e reabre em modo Kiosk travado na tela /kiosk (75%)
+    # - Desfixar: mata o Chrome kiosk e reabre o dashboard normal
+    import subprocess
+    import time as _time
+    import os as _os
+
+    def _abrir_chrome(kiosk):
+        url = 'https://127.0.0.1:8080/kiosk' if kiosk else 'https://127.0.0.1:8080/'
+        for caminho in (r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+                        r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe'):
+            if _os.path.exists(caminho):
+                args = [caminho]
+                if kiosk:
+                    args += [
+                        '--kiosk', '--kiosk-printing', '--noerrdialogs',
+                        '--disable-pinch', '--overscroll-history-navigation=0',
+                        '--user-data-dir=C:\\ChromeTotem',
+                        '--force-device-scale-factor=0.75',
+                    ]
+                args.append(url)
+                subprocess.Popen(args)
+                return True
+        return False
+
+    try:
+        subprocess.run(['taskkill', '/F', '/FI', 'IMAGENAME eq chrome.exe'], capture_output=True)
+        _time.sleep(1)
+        _abrir_chrome(config.valor == '1')
+    except Exception:
+        current_app.logger.exception('Falha ao relançar o Chrome após alternar o modo Totem.')
+
+    if config.valor == '1':
+        flash('Modo Totem FIXADO! O Chrome foi reaberto em tela cheia travada (75%).', 'success')
+    else:
+        flash('Modo Totem DESATIVADO. O sistema voltou ao dashboard normal.', 'info')
     return redirect(url_for('settings.configuracoes'))
 
 @settings_bp.route('/configuracoes/add_user', methods=['GET', 'POST'])
