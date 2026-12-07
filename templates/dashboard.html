@@ -3,21 +3,6 @@
 {% block page_title %}Visão Geral{% endblock %}
 
 {% block content %}
-<style>
-    .dashboard-grid { width: 100%; align-items: stretch; }
-    .dashboard-grid .card { min-height: 112px; width: 100%; border-top: 3px solid var(--primary); }
-    .dashboard-grid .card:nth-child(2) { border-top-color: var(--success); }
-    .dashboard-grid .card:nth-child(3) { border-top-color: var(--info); }
-    .dashboard-grid .card:nth-child(4) { border-top-color: var(--warning); }
-    .dashboard-section { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: var(--shadow-sm); }
-    .dashboard-section .card-header { color: var(--text-main) !important; }
-    .dashboard-section-title { margin: 0 0 12px; font-size: 1.05rem; font-weight: 700; color: var(--text-main); }
-    .dashboard-block { width: 100%; margin-bottom: 28px !important; }
-    .dashboard-actions-panel { background: #e6eef0 !important; border: 1px solid #c8d7da !important; border-radius: 8px !important; }
-    .action-btn-clean { background: #ffffff; border-color: #c4d0d3; border-radius: 5px; padding: .65rem 1rem; }
-    .action-btn-clean:hover { background: #eef5f6; transform: none; box-shadow: 0 3px 8px rgba(23,37,45,.08); }
-    @media (max-width: 700px) { .dashboard-grid { gap: 12px !important; } }
-</style>
 <!-- MÉTRICAS PRINCIPAIS -->
 <div id="sync-status" role="status" aria-live="polite" style="display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; font-size: .82rem; font-weight: 700;">
     <span style="color: #475569;">Consultando sincronização...</span>
@@ -76,93 +61,78 @@
         setInterval(refreshStatus, 15000);
     });
 </script>
-<div class="dashboard-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; margin-bottom: 3rem;">
-    <div class="card" style="display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--border-soft); box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
-        <div style="background: rgba(14, 165, 233, 0.15); color: var(--info); padding: 1rem; border-radius: 12px; display: flex;">
-            <span class="material-icons-round" style="font-size: 2rem;">dns</span>
-        </div>
-        <div>
-            <h3 style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 0.25rem 0;">Total de Ativos</h3>
-            <div style="font-size: 2rem; font-weight: 800; color: var(--text-main); line-height: 1;">{{ total }}</div>
-        </div>
-    </div>
 
-    <div class="card" style="display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--border-soft); box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
-        <div style="background: rgba(16, 185, 129, 0.15); color: var(--success); padding: 1rem; border-radius: 12px; display: flex;">
-            <span class="material-icons-round" style="font-size: 2rem;">check_circle</span>
-        </div>
-        <div>
-            <h3 style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 0.25rem 0;">Disponíveis</h3>
-            <div style="font-size: 2rem; font-weight: 800; color: var(--text-main); line-height: 1;">{{ disponiveis }}</div>
-        </div>
-    </div>
+<!-- AÇÕES RÁPIDAS (atalhos grandes, estilo totem) -->
+<nav class="quick-actions" aria-label="Ações rápidas">
+    <a href="{{ url_for('movements.registrar_sessao') }}" class="quick-tile quick-tile--primary">
+        <span class="quick-tile-icon"><span class="material-icons-round">add</span></span>
+        <span class="quick-tile-label">Nova Saída</span>
+    </a>
+    <a href="#" onclick="abrirResgateAgendamento(event)" class="quick-tile quick-tile--info">
+        <span class="quick-tile-icon"><span class="material-icons-round">key</span></span>
+        <span class="quick-tile-label">Resgatar Reserva</span>
+    </a>
+    <a href="{{ url_for('movements.registrar_devolucao') }}" class="quick-tile quick-tile--success">
+        <span class="quick-tile-icon"><span class="material-icons-round">assignment_return</span></span>
+        <span class="quick-tile-label">Receber Devolução</span>
+    </a>
+    <a href="{{ url_for('inventory.cadastro') }}" class="quick-tile quick-tile--violet">
+        <span class="quick-tile-icon"><span class="material-icons-round">add_circle_outline</span></span>
+        <span class="quick-tile-label">Novo Ativo</span>
+    </a>
+    <a href="{{ url_for('atalhos_acesso') }}" class="quick-tile quick-tile--neutral" target="_blank">
+        <span class="quick-tile-icon"><span class="material-icons-round">print</span></span>
+        <span class="quick-tile-label">Imprimir QRs</span>
+    </a>
+    {% if session.perm_almoxarifado and almox_kpis %}
+    <a href="{{ url_for('storeroom.dashboard') }}" class="quick-tile quick-tile--rose">
+        <span class="quick-tile-icon"><span class="material-icons-round">inventory</span></span>
+        <span class="quick-tile-label">Almoxarifado</span>
+    </a>
+    {% endif %}
+</nav>
 
-    <div class="card" style="display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--border-soft); box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
-        <div style="background: var(--primary-light); color: var(--primary); padding: 1rem; border-radius: 12px; display: flex;">
-            <span class="material-icons-round" style="font-size: 2rem;">assignment_ind</span>
-        </div>
-        <div>
-            <h3 style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 0.25rem 0;">Em Uso</h3>
-            <div style="font-size: 2rem; font-weight: 800; color: var(--text-main); line-height: 1;">{{ em_uso }}</div>
-        </div>
+<!-- MÉTRICAS PRINCIPAIS -->
+<div class="kpi-grid">
+    <div class="kpi kpi--info">
+        <span class="kpi-icon"><span class="material-icons-round">dns</span></span>
+        <div class="kpi-body"><span class="kpi-label">Total de Ativos</span><strong class="kpi-value">{{ total }}</strong></div>
     </div>
-
-    <div class="card" style="display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--border-soft); box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
-        <div style="background: rgba(245, 158, 11, 0.15); color: var(--warning); padding: 1rem; border-radius: 12px; display: flex;">
-            <span class="material-icons-round" style="font-size: 2rem;">build</span>
-        </div>
-        <div>
-            <h3 style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 0.25rem 0;">Em Manutenção</h3>
-            <div style="font-size: 2rem; font-weight: 800; color: var(--text-main); line-height: 1;">{{ manutencao }}</div>
-        </div>
+    <div class="kpi kpi--success">
+        <span class="kpi-icon"><span class="material-icons-round">check_circle</span></span>
+        <div class="kpi-body"><span class="kpi-label">Disponíveis</span><strong class="kpi-value">{{ disponiveis }}</strong></div>
     </div>
-
-    <div class="card" style="display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--border-soft); box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
-        <div style="background: rgba(139, 92, 246, 0.15); color: #a855f7; padding: 1rem; border-radius: 12px; display: flex;">
-            <span class="material-icons-round" style="font-size: 2rem;">bookmark_added</span>
-        </div>
-        <div>
-            <h3 style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 0.25rem 0;">Reservados</h3>
-            <div style="font-size: 2rem; font-weight: 800; color: var(--text-main); line-height: 1;">{{ reservados }}</div>
-        </div>
+    <div class="kpi kpi--primary">
+        <span class="kpi-icon"><span class="material-icons-round">assignment_ind</span></span>
+        <div class="kpi-body"><span class="kpi-label">Em Uso</span><strong class="kpi-value">{{ em_uso }}</strong></div>
     </div>
-
-    <div class="card" style="display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--border-soft); box-shadow: 0 4px 20px rgba(0,0,0,0.15); cursor: pointer;" onclick="window.location='{{ url_for('inventory.inventario') }}?status=Inativo'">
-        <div style="background: rgba(107, 114, 128, 0.15); color: var(--text-muted); padding: 1rem; border-radius: 12px; display: flex;">
-            <span class="material-icons-round" style="font-size: 2rem;">archive</span>
-        </div>
-        <div>
-            <h3 style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 0.25rem 0;">Inativos / Expurgados</h3>
-            <div style="font-size: 2rem; font-weight: 800; color: var(--text-main); line-height: 1;">{{ inativos }}</div>
-        </div>
+    <div class="kpi kpi--warning">
+        <span class="kpi-icon"><span class="material-icons-round">build</span></span>
+        <div class="kpi-body"><span class="kpi-label">Em Manutenção</span><strong class="kpi-value">{{ manutencao }}</strong></div>
     </div>
-
-    <div class="card" style="display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--border-soft); box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
-        <div style="background: rgba(239, 68, 68, 0.15); color: var(--danger); padding: 1rem; border-radius: 12px; display: flex;">
-            <span class="material-icons-round" style="font-size: 2rem;">schedule</span>
-        </div>
-        <div>
-            <h3 style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 0.25rem 0;">Devoluções em Atraso</h3>
-            <div style="font-size: 2rem; font-weight: 800; color: var(--text-main); line-height: 1;">{{ emprestimos_atrasados }}</div>
-        </div>
+    <div class="kpi kpi--violet">
+        <span class="kpi-icon"><span class="material-icons-round">bookmark_added</span></span>
+        <div class="kpi-body"><span class="kpi-label">Reservados</span><strong class="kpi-value">{{ reservados }}</strong></div>
     </div>
-
-    <div class="card" style="display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--border-soft); box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
-        <div style="background: rgba(59, 130, 246, 0.15); color: var(--primary); padding: 1rem; border-radius: 12px; display: flex;">
-            <span class="material-icons-round" style="font-size: 2rem;">trending_up</span>
-        </div>
-        <div>
-            <h3 style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 0.25rem 0;">Taxa de Utilização</h3>
-            <div style="font-size: 2rem; font-weight: 800; color: var(--text-main); line-height: 1;">{{ taxa_utilizacao }}%</div>
-        </div>
+    <div class="kpi kpi--neutral kpi--link" onclick="window.location='{{ url_for('inventory.inventario') }}?status=Inativo'">
+        <span class="kpi-icon"><span class="material-icons-round">archive</span></span>
+        <div class="kpi-body"><span class="kpi-label">Inativos / Expurgados</span><strong class="kpi-value">{{ inativos }}</strong></div>
+    </div>
+    <div class="kpi kpi--danger">
+        <span class="kpi-icon"><span class="material-icons-round">schedule</span></span>
+        <div class="kpi-body"><span class="kpi-label">Devoluções em Atraso</span><strong class="kpi-value">{{ emprestimos_atrasados }}</strong></div>
+    </div>
+    <div class="kpi kpi--primary">
+        <span class="kpi-icon"><span class="material-icons-round">trending_up</span></span>
+        <div class="kpi-body"><span class="kpi-label">Taxa de Utilização</span><strong class="kpi-value">{{ taxa_utilizacao }}%</strong></div>
     </div>
 </div>
 
-<h3 class="dashboard-section-title">Distribuição por Tipo</h3>
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 3rem;">
+<h3 class="section-title">Distribuição por Tipo</h3>
+<div class="type-grid">
     {% for item in por_tipo %}
-    <div class="card" style="display: flex; align-items: center; gap: 1rem; padding: 0.8rem 1rem; border: 1px solid var(--border-soft); background: rgba(255,255,255,0.02);">
-        <div style="background: rgba(255, 255, 255, 0.05); color: var(--text-muted); padding: 0.75rem; border-radius: 10px; display: flex;">
+    <div class="type-chip">
+        <span class="type-chip-icon">
             {% if item['tipo'] == 'Notebook' %}
                 <span class="material-icons-round">laptop</span>
             {% elif item['tipo'] == 'Projetor' %}
@@ -172,115 +142,115 @@
             {% else %}
                 <span class="material-icons-round">devices</span>
             {% endif %}
-        </div>
+        </span>
         <div>
-            <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">{{ item['tipo'] }}</div>
-            <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">{{ item['qtd'] }}</div>
+            <div class="type-chip-name">{{ item['tipo'] }}</div>
+            <div class="type-chip-qty">{{ item['qtd'] }}</div>
         </div>
     </div>
     {% endfor %}
 </div>
 
 <!-- PAINEL GERENCIAL: ESTADO DO PARQUE + CHAMADOS -->
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 3rem;">
-    <div class="card" style="padding: 1.5rem;">
-        <div class="card-header" style="border-bottom: none; padding-bottom: 0;">Estado do Parque</div>
-        <div style="position: relative; height: 280px; margin-top: 1rem;">
+<div class="panel-grid">
+    <section class="panel">
+        <header class="panel-head"><h3>Estado do Parque</h3></header>
+        <div class="chart-box" style="height: 280px;">
             <canvas id="chartParque"></canvas>
         </div>
-    </div>
+    </section>
 
-    <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column;">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-soft); padding-bottom: 1rem; margin-bottom: 1rem;">
-            <span>Chamados Abertos (Help Desk)</span>
-            <span style="background: rgba(239, 68, 68, 0.15); color: var(--danger); padding: 2px 10px; border-radius: 20px; font-size: 0.85rem; font-weight: 700;">{{ total_chamados_abertos }}</span>
-        </div>
+    <section class="panel">
+        <header class="panel-head">
+            <h3>Chamados Abertos (Help Desk)</h3>
+            <span class="pill pill--danger">{{ total_chamados_abertos }}</span>
+        </header>
         {% if chamados_abertos %}
-        <div style="flex: 1; overflow-y: auto; max-height: 280px;">
+        <div class="panel-scroll">
             <table class="table-std">
                 <thead>
                     <tr>
-                        <th style="padding: 10px 14px;">Ativo</th>
-                        <th style="padding: 10px 14px;">Problema</th>
-                        <th style="padding: 10px 14px;">Prioridade</th>
-                        <th style="padding: 10px 14px;">Status</th>
+                        <th>Ativo</th>
+                        <th>Problema</th>
+                        <th>Prioridade</th>
+                        <th>Status</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for ch in chamados_abertos %}
                     <tr>
-                        <td style="padding: 10px 14px; font-weight: 600;">{{ ch.notebook_id }}</td>
-                        <td style="padding: 10px 14px; color: var(--text-muted);">{{ ch.tipo_problema }}</td>
-                        <td style="padding: 10px 14px;">
+                        <td class="cell-strong">{{ ch.notebook_id }}</td>
+                        <td class="cell-muted">{{ ch.tipo_problema }}</td>
+                        <td>
                             {% if ch.prioridade == 'Alta' %}
-                                <span style="background: rgba(239, 68, 68, 0.15); color: var(--danger); padding: 3px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 600;">Alta</span>
+                                <span class="pill pill--danger">Alta</span>
                             {% elif ch.prioridade == 'Baixa' %}
-                                <span style="background: rgba(107, 114, 128, 0.15); color: var(--text-muted); padding: 3px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 600;">Baixa</span>
+                                <span class="pill pill--muted">Baixa</span>
                             {% else %}
-                                <span style="background: rgba(245, 158, 11, 0.15); color: var(--warning); padding: 3px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 600;">Normal</span>
+                                <span class="pill pill--warning">Normal</span>
                             {% endif %}
                         </td>
-                        <td style="padding: 10px 14px; color: var(--text-muted);">{{ ch.status }}</td>
+                        <td class="cell-muted">{{ ch.status }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
         {% else %}
-        <div style="height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); opacity: 0.7;">
-            <span class="material-icons-round" style="font-size: 3rem; margin-bottom: 1rem;">verified</span>
+        <div class="empty-state">
+            <span class="material-icons-round">verified</span>
             <p>Nenhum chamado aberto. Tudo em ordem!</p>
         </div>
         {% endif %}
-    </div>
+    </section>
 </div>
 
 <!-- ÁREA DE INTELIGÊNCIA E MONITORAMENTO -->
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 3rem;">
+<div class="panel-grid">
 
     <!-- 1. Gráfico de Movimentação -->
-    <div class="card" style="padding: 1.5rem;">
-        <div class="card-header" style="border-bottom: none; padding-bottom: 0;">Movimentação (Últimos 7 Dias)</div>
-        <div style="position: relative; height: 300px; margin-top: 1rem;">
+    <section class="panel">
+        <header class="panel-head"><h3>Movimentação (Últimos 7 Dias)</h3></header>
+        <div class="chart-box" style="height: 300px;">
             <canvas id="chartMovimentacao"></canvas>
         </div>
-    </div>
+    </section>
 
     <!-- 2. Lista de Empréstimos Ativos -->
-    <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column;">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-soft); padding-bottom: 1rem; margin-bottom: 0;">
-            <span>Equipamentos em Uso</span>
-            <span style="background: var(--primary-light); color: var(--primary); padding: 2px 10px; border-radius: 20px; font-size: 0.85rem; font-weight: 700;">{{ em_uso_agora|length }}</span>
-        </div>
+    <section class="panel">
+        <header class="panel-head">
+            <h3>Equipamentos em Uso</h3>
+            <span class="pill pill--primary">{{ em_uso_agora|length }}</span>
+        </header>
 
-        <div style="flex: 1; overflow-y: auto; margin-top: 1rem; padding-right: 5px;">
+        <div class="panel-scroll">
             {% if em_uso_agora %}
             <table class="table-std">
                 <thead>
                     <tr>
-                        <th style="padding: 12px 16px;">Ativo</th>
-                        <th style="padding: 12px 16px;">Destino</th>
-                        <th style="padding: 12px 16px;">Saída</th>
-                        <th style="padding: 12px 16px; text-align: center;">Status</th>
+                        <th>Ativo</th>
+                        <th>Destino</th>
+                        <th>Saída</th>
+                        <th style="text-align: center;">Status</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for item in em_uso_agora %}
                     <tr>
-                        <td style="padding: 12px 16px; font-weight: 600;">{{ item['id'] }}</td>
-                        <td style="padding: 12px 16px; color: var(--text-muted);">{{ item['localizacao'] }}</td>
-                        <td style="padding: 12px 16px; color: var(--text-muted);">
+                        <td class="cell-strong">{{ item['id'] }}</td>
+                        <td class="cell-muted">{{ item['localizacao'] }}</td>
+                        <td class="cell-muted">
                             {% if item['data_saida'] %}
                                 {{ item['data_saida'][11:16] }}
                             {% else %}
                                 -
                             {% endif %}
                         </td>
-                        <td style="padding: 12px 16px; text-align: center;">
+                        <td style="text-align: center;">
                             {% if item['alerta_atraso'] %}
-                                <span style="background: rgba(239, 68, 68, 0.15); color: var(--danger); padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600;" title="Possível atraso">{{ item['tempo_decorrido'] }}</span>
+                                <span class="pill pill--danger" title="Possível atraso">{{ item['tempo_decorrido'] }}</span>
                             {% else %}
-                                <span style="background: var(--primary-light); color: var(--primary); padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600;">{{ item['tempo_decorrido'] }}</span>
+                                <span class="pill pill--primary">{{ item['tempo_decorrido'] }}</span>
                             {% endif %}
                         </td>
                     </tr>
@@ -288,48 +258,48 @@
                 </tbody>
             </table>
             {% else %}
-            <div style="height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); opacity: 0.7;">
-                <span class="material-icons-round" style="font-size: 3rem; margin-bottom: 1rem;">check_circle_outline</span>
+            <div class="empty-state">
+                <span class="material-icons-round">check_circle_outline</span>
                 <p>Nenhum equipamento em uso no momento.</p>
             </div>
             {% endif %}
         </div>
-    </div>
+    </section>
 </div>
 
 <!-- 3. Agendamentos e Calendário Visual -->
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 3rem;">
-    <div class="card" style="padding: 1.5rem;">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-soft); padding-bottom: 1rem; margin-bottom: 1rem;">
-            <span>Agendamentos de Hoje</span>
-            <span style="background: rgba(14, 165, 233, 0.15); color: var(--info); padding: 2px 10px; border-radius: 20px; font-size: 0.85rem; font-weight: 700;">{{ agendamentos_hoje|length }}</span>
-        </div>
+<div class="panel-grid">
+    <section class="panel">
+        <header class="panel-head">
+            <h3>Agendamentos de Hoje</h3>
+            <span class="pill pill--info">{{ agendamentos_hoje|length }}</span>
+        </header>
         {% if agendamentos_hoje %}
-        <div style="max-height: 300px; overflow-y: auto;">
+        <div class="panel-scroll">
             <table class="table-std">
                 <thead>
                     <tr>
-                        <th style="padding: 12px;">Solicitante</th>
-                        <th style="padding: 12px;">Horário</th>
-                        <th style="padding: 12px;">Ações</th>
+                        <th>Solicitante</th>
+                        <th>Horário</th>
+                        <th style="text-align: center;">Ações</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for ag in agendamentos_hoje %}
                     <tr>
-                            <td style="padding: 12px; font-weight: 500;">
-                                {{ ag.solicitante }}
-                                {% if ag.codigo_reserva %}<br><span style="background: rgba(14, 165, 233, 0.15); color: var(--info); padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.5px;">{{ ag.codigo_reserva }}</span>{% endif %}
-                            </td>
-                        <td style="padding: 12px; color: var(--text-muted);">{{ ag.horario_retirada }} - {{ ag.horario_devolucao }}</td>
-                        <td style="padding: 12px; text-align: center;">
-                            <div style="display: flex; gap: 0.5rem; justify-content: center;">
+                        <td class="cell-strong">
+                            {{ ag.solicitante }}
+                            {% if ag.codigo_reserva %}<br><span class="code-tag">{{ ag.codigo_reserva }}</span>{% endif %}
+                        </td>
+                        <td class="cell-muted">{{ ag.horario_retirada }} - {{ ag.horario_devolucao }}</td>
+                        <td style="text-align: center;">
+                            <div class="row-actions">
                                 {% if session.perm_config or ag.solicitante == session.username %}
-                                <a href="{{ url_for('movements.registrar_sessao', agendamento_id=ag.id) }}" class="btn btn-primary" style="padding: 0.4rem 0.6rem;" title="Mover para Saída">
-                                    <span class="material-icons-round" style="font-size: 1.1rem; margin: 0;">launch</span>
+                                <a href="{{ url_for('movements.registrar_sessao', agendamento_id=ag.id) }}" class="btn btn-primary btn-icon" title="Mover para Saída">
+                                    <span class="material-icons-round">launch</span>
                                 </a>
-                                    <a href="{{ url_for('cancelar_agendamento', id=ag.id) }}" class="btn btn-danger" style="padding: 0.4rem 0.6rem;" onclick="return confirm('ATENÇÃO: Deseja cancelar TODO o agendamento desta pessoa?')" title="Cancelar Agendamento Completo">
-                                    <span class="material-icons-round" style="font-size: 1.1rem; margin: 0;">close</span>
+                                <a href="{{ url_for('cancelar_agendamento', id=ag.id) }}" class="btn btn-danger btn-icon" onclick="return confirm('ATENÇÃO: Deseja cancelar TODO o agendamento desta pessoa?')" title="Cancelar Agendamento Completo">
+                                    <span class="material-icons-round">close</span>
                                 </a>
                                 {% endif %}
                             </div>
@@ -340,44 +310,42 @@
             </table>
         </div>
         {% else %}
-        <div style="height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); opacity: 0.7;">
-            <span class="material-icons-round" style="font-size: 3rem; margin-bottom: 1rem;">event_available</span>
+        <div class="empty-state">
+            <span class="material-icons-round">event_available</span>
             <p>Livre. Nenhum agendamento para hoje.</p>
         </div>
         {% endif %}
-    </div>
+    </section>
 
-    <div class="card" style="padding: 1.5rem;">
-        <div class="card-header" style="border-bottom: 1px solid var(--border-soft); padding-bottom: 1rem; margin-bottom: 1rem;">Cronograma Futuro</div>
+    <section class="panel">
+        <header class="panel-head"><h3>Cronograma Futuro</h3></header>
 
         {% if not previsao_agenda %}
-            <div style="height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); opacity: 0.7;">
-                <span class="material-icons-round" style="font-size: 3rem; margin-bottom: 1rem;">event_busy</span>
+            <div class="empty-state">
+                <span class="material-icons-round">event_busy</span>
                 <p>Nenhuma reserva futura.</p>
             </div>
         {% else %}
-            <div style="max-height: 300px; overflow-y: auto; padding-right: 10px;">
+            <div class="panel-scroll">
                 {% for dia in previsao_agenda %}
-                <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem;">
-                    <!-- Data Box -->
-                    <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-soft); border-radius: 12px; padding: 0.75rem; text-align: center; min-width: 70px;">
-                        <div style="font-size: 1.5rem; font-weight: 800; color: var(--primary);">{{ dia.data }}</div>
-                        <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">{{ dia.dia_sem }}</div>
+                <div class="agenda-day">
+                    <div class="agenda-date">
+                        <div class="agenda-date-num">{{ dia.data }}</div>
+                        <div class="agenda-date-dow">{{ dia.dia_sem }}</div>
                     </div>
 
-                    <!-- Itens -->
-                    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start;">
+                    <div class="agenda-items">
                         {% for item in dia.itens %}
-                        <div style="background: var(--bg-body); border: 1px solid var(--border-soft); border-radius: 8px; padding: 0.5rem 0.75rem; padding-right: 28px; font-size: 0.85rem; display: flex; flex-direction: column; gap: 2px; position: relative;">
+                        <div class="agenda-item">
                             {% if session.perm_config and item.agendamento_id %}
-                                    <a href="{{ url_for('cancelar_agendamento', id=item.agendamento_id) }}" onclick="return confirm('ATENÇÃO: Ao clicar aqui, você cancelará TODO o agendamento desta pessoa. Deseja continuar?')" style="position: absolute; top: 6px; right: 6px; color: var(--danger); opacity: 0.5; transition: 0.2s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.5'" title="Cancelar Agendamento Completo"><span class="material-icons-round" style="font-size: 16px;">close</span></a>
+                                <a href="{{ url_for('cancelar_agendamento', id=item.agendamento_id) }}" onclick="return confirm('ATENÇÃO: Ao clicar aqui, você cancelará TODO o agendamento desta pessoa. Deseja continuar?')" class="agenda-item-cancel" title="Cancelar Agendamento Completo"><span class="material-icons-round">close</span></a>
                             {% endif %}
-                            <span style="color: var(--primary); font-weight: 700;">{{ item.hora }}</span>
-                            <span style="color: var(--text-main); font-weight: 600;">{{ item.id }}</span>
-                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
-                                        <span style="color: var(--text-muted); font-size: 0.75rem;">{{ item.prof }}</span>
-                                        {% if item.codigo %}<span style="color: var(--info); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.5px; opacity: 0.8;">{{ item.codigo }}</span>{% endif %}
-                                    </div>
+                            <span class="agenda-item-time">{{ item.hora }}</span>
+                            <span class="agenda-item-id">{{ item.id }}</span>
+                            <div class="agenda-item-meta">
+                                <span>{{ item.prof }}</span>
+                                {% if item.codigo %}<span class="agenda-item-code">{{ item.codigo }}</span>{% endif %}
+                            </div>
                         </div>
                         {% endfor %}
                     </div>
@@ -385,59 +353,9 @@
                 {% endfor %}
             </div>
         {% endif %}
-    </div>
+    </section>
 </div>
 
-<!-- Ações Rápidas -->
-<div style="margin-top: 3rem;">
-    <h3 class="dashboard-section-title">Ações Rápidas</h3>
-    <div class="dashboard-actions-panel" style="display: flex; gap: 1rem; flex-wrap: wrap; padding: 1.5rem;">
-        <a href="{{ url_for('movements.registrar_sessao') }}" class="action-btn-clean c-primary">
-            <span class="material-icons-round" style="color: var(--primary);">add</span> Nova Saída
-        </a>
-        <a href="#" onclick="abrirResgateAgendamento(event)" class="action-btn-clean c-info">
-            <span class="material-icons-round" style="color: var(--info);">key</span> Resgatar Reserva
-        </a>
-        <a href="{{ url_for('movements.registrar_devolucao') }}" class="action-btn-clean c-success">
-            <span class="material-icons-round" style="color: var(--success);">assignment_return</span> Receber Devolução
-        </a>
-        <a href="{{ url_for('inventory.cadastro') }}" class="action-btn-clean c-secondary">
-            <span class="material-icons-round" style="color: #a855f7;">add_circle_outline</span> Novo Ativo
-        </a>
-        <a href="{{ url_for('atalhos_acesso') }}" class="action-btn-clean" style="border-color: var(--border-soft);" target="_blank">
-            <span class="material-icons-round" style="color: var(--text-muted);">print</span> Imprimir QRs
-        </a>
-        {% if session.perm_almoxarifado and almox_kpis %}
-        <a href="{{ url_for('storeroom.dashboard') }}" class="action-btn-clean c-danger" style="margin-left: auto;">
-            <span class="material-icons-round" style="color: #f43f5e;">inventory</span> Almoxarifado
-        </a>
-        {% endif %}
-    </div>
-</div>
-
-<style>
-/* Corrige o layout em telas menores */
-@media (max-width: 900px) {
-    div[style*="grid-template-columns: 1fr 1fr"] {
-        grid-template-columns: 1fr !important;
-    }
-}
-
-    /* Botões limpos do Dashboard */
-    .action-btn-clean {
-        background: var(--bg-card); border: 1px solid var(--border-soft); color: var(--text-main);
-        padding: 0.8rem 1.5rem; transition: all 0.3s ease; display: flex; align-items: center; gap: 8px;
-        font-weight: 600; text-decoration: none; border-radius: 8px;
-    }
-    .action-btn-clean:hover {
-        background: rgba(255,255,255,0.05); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    }
-    .action-btn-clean.c-primary:hover { border-color: var(--primary); color: var(--primary); }
-    .action-btn-clean.c-info:hover { border-color: var(--info); color: var(--info); }
-    .action-btn-clean.c-success:hover { border-color: var(--success); color: var(--success); }
-    .action-btn-clean.c-secondary:hover { border-color: #a855f7; color: #a855f7; }
-    .action-btn-clean.c-danger:hover { border-color: #f43f5e; color: #f43f5e; }
-</style>
 
 <!-- Chart.js CDN -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
