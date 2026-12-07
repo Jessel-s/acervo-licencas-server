@@ -445,3 +445,172 @@ table.dataTable thead th {
     .kpi-value { font-size: 2rem; }
     .page-icon { width: 44px; height: 44px; flex-basis: 44px; }
 }
+
+/* ============================================================
+   ETAPA 2 - COMPONENTES COMPARTILHADOS (todas as telas internas)
+   ============================================================ */
+
+/* ---------- Formularios ---------- */
+input[type="text"], input[type="password"], input[type="date"], input[type="time"],
+input[type="datetime-local"], input[type="number"], input[type="email"], input[type="search"],
+select, textarea {
+    min-height: 46px;
+    padding: 0.7rem 0.95rem;
+    border: 1.5px solid #d3dde0;
+    border-radius: var(--v2-radius-md);
+    background-color: #ffffff;
+    font-size: 0.95rem;
+}
+textarea { min-height: 92px; }
+input:focus, select:focus, textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px var(--v2-primary-soft);
+}
+.form-group label {
+    margin-bottom: 0.5rem;
+    color: var(--text-main);
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+.form-container, .card.form-container { padding: 1.75rem; }
+.actions { gap: 0.75rem; }
+.actions .btn { min-height: 48px; font-size: 1rem; }
+hr { border: none; border-top: 1px solid var(--border-soft); }
+
+/* ---------- Avisos ---------- */
+.alert {
+    padding: 0.9rem 1.1rem;
+    border-radius: var(--v2-radius-md);
+    border: none;
+    border-left: 4px solid var(--info);
+    background: var(--v2-info-soft);
+    color: var(--text-main);
+}
+.alert.success { border-left-color: var(--success); background: var(--v2-success-soft); }
+.alert.warning { border-left-color: var(--warning); background: var(--v2-warning-soft); }
+.alert.error, .alert.danger { border-left-color: var(--danger); background: var(--v2-danger-soft); }
+.movement-card .alert { background: var(--v2-info-soft) !important; }
+
+/* ---------- Botoes ---------- */
+.btn-primary { box-shadow: 0 6px 14px rgba(8, 127, 140, 0.25); }
+.btn-primary:hover { box-shadow: 0 8px 18px rgba(8, 127, 140, 0.32); }
+.btn-outline { border-width: 1.5px; background: #ffffff; }
+
+/* ---------- Barra de ferramentas / filtros ---------- */
+.table-toolbar {
+    padding: 0.9rem 1.2rem;
+    border: none;
+    border-radius: var(--v2-radius-lg) var(--v2-radius-lg) 0 0;
+    box-shadow: var(--v2-shadow-card);
+}
+.filter-panel { border-radius: var(--v2-radius-md); }
+.input-with-icon input, .input-with-icon select {
+    height: 46px;
+    border-radius: var(--v2-radius-md);
+    background-color: #eef3f4;
+}
+.table-toolbar + .table-container,
+.table-toolbar + .card,
+.table-toolbar + .form-container { border-radius: 0 0 var(--v2-radius-lg) var(--v2-radius-lg); }
+.table-container, .dataTables_wrapper {
+    border: none;
+    border-radius: var(--v2-radius-lg);
+    box-shadow: var(--v2-shadow-card);
+    background: #ffffff;
+}
+
+/* ---------- Tabelas ---------- */
+table.dataTable thead th, .table-std thead th, .table thead th {
+    background-color: transparent !important;
+    border-bottom: 1.5px solid var(--border-soft) !important;
+    font-size: 0.72rem !important;
+    letter-spacing: 0.08em;
+}
+table.dataTable tbody td, .table-std tbody td, .table tbody td {
+    padding: 0.85rem 1rem !important;
+    border-bottom: 1px solid #edf1f2 !important;
+}
+table.dataTable tbody tr:hover, .table-std tbody tr:hover, .table tbody tr:hover {
+    background-color: rgba(8, 127, 140, 0.05) !important;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+    border-radius: 999px !important;
+    min-width: 36px;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button.current {
+    box-shadow: 0 6px 14px rgba(8, 127, 140, 0.28) !important;
+}
+.dt-export-btn { border-radius: var(--v2-radius-sm) !important; box-shadow: 0 6px 14px rgba(8, 127, 140, 0.25); }
+
+/* ---------- Selos de status ---------- */
+.status-badge {
+    padding: 0.3rem 0.75rem;
+    border: none !important;
+    border-radius: 999px;
+    font-size: 0.76rem;
+}
+.status-disponivel { background: var(--v2-success-soft); color: var(--success); }
+.status-em-uso { background: var(--v2-info-soft); color: var(--info); }
+.status-manutencao { background: var(--v2-warning-soft); color: var(--warning); }
+.status-inativo { background: var(--v2-danger-soft); color: var(--danger); }
+.badge, .badge.bg-primary { border-radius: 999px !important; }
+
+/* ---------- Acoes na tabela ---------- */
+.table-actions a, .table-actions button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: var(--v2-radius-sm);
+    background: var(--v2-neutral-soft);
+}
+.table-actions a:hover, .table-actions button:hover { background: var(--v2-primary-soft); color: var(--primary); }
+.action-danger { background: var(--v2-danger-soft) !important; }
+
+/* ---------- Carrinho de itens (saida/devolucao) ---------- */
+.item-cart-container { border-radius: var(--v2-radius-md); border-style: dashed; }
+.cart-item {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--v2-primary-soft);
+    font-weight: 700;
+}
+.movement-items-panel { border-radius: var(--v2-radius-lg) !important; border: none !important; background: #eaf0f1 !important; }
+.movement-card { border-radius: var(--v2-radius-xl) !important; }
+
+/* ---------- Menu do usuario ---------- */
+.dropdown-menu {
+    border: none;
+    border-radius: var(--v2-radius-md);
+    box-shadow: var(--v2-shadow-lift);
+    padding: 0.4rem;
+}
+.dropdown-menu a { border-radius: var(--v2-radius-sm); padding: 0.7rem 0.9rem; }
+
+/* ---------- Modais (SweetAlert2) ---------- */
+.swal2-popup:not(.swal2-toast) { border-radius: var(--v2-radius-xl) !important; }
+.swal2-styled { border-radius: var(--v2-radius-md) !important; font-weight: 700 !important; }
+.swal2-styled.swal2-confirm { background-color: var(--primary) !important; }
+
+/* ---------- Configuracoes e paineis de secao ---------- */
+.config-section, .settings-card { padding: 1.5rem; }
+.config-section h3 { font-weight: 700; }
+
+/* ---------- Login ---------- */
+body:has(.login-card) {
+    background: radial-gradient(1200px 600px at 15% 10%, rgba(8, 127, 140, 0.35), transparent 60%),
+                linear-gradient(160deg, #1b2c35 0%, #17252d 60%, #101b21 100%);
+    padding: 1.5rem;
+}
+.login-card {
+    max-width: 440px;
+    padding: 2.75rem 2.5rem;
+    border: none;
+    border-radius: 28px;
+    background: #ffffff;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35);
+}
+.login-card .login-header .brand-text { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.01em; }
+.login-card .login-header p { font-size: 0.95rem; text-align: center; }
+.login-card label { font-weight: 700 !important; font-size: 0.82rem !important; }
+.login-card input[type="text"], .login-card input[type="password"] { min-height: 52px; font-size: 1rem; }
+.login-card .btn-primary { min-height: 54px; border-radius: var(--v2-radius-md); font-size: 1.05rem !important; font-weight: 700; }
