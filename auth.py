@@ -168,6 +168,13 @@ def login():
             if next_path == '/kiosk' and not session.get('modules', {}).get('iot', False):
                 flash('Módulo Kiosk/IoT não licenciado. Acesso redirecionado para o painel principal.', 'warning')
                 return redirect(url_for('dashboard'))
+            # Cliente (só totem): sempre entra direto no totem, sem tela principal.
+            if user.perm_kiosk and not user.perm_config:
+                if not session.get('modules', {}).get('iot', False):
+                    flash('Módulo Kiosk/IoT não licenciado. Contate o suporte.', 'error')
+                    session.clear()
+                    return render_template('login.html')
+                return redirect(url_for('kiosk_home'))
             if next_url and next_url.startswith('/') and not next_url.startswith('//'):
                 return redirect(next_url)
             return redirect(url_for('dashboard'))

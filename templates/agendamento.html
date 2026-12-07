@@ -3,7 +3,10 @@
 {% block page_title %}Totem de Agendamento{% endblock %}
 
 {% block content %}
+{% set is_kiosk = request.args.get('kiosk') %}
+{% set pode_editar_resp = session.get('perm_config') %}
 <style>
+    /* Popups SweetAlert no modo kiosk (mantidos) */
     body[data-kiosk="1"] .swal2-popup:not(.swal2-toast) {
         width: min(82vw, 340px) !important;
         max-height: calc(100dvh - 24px) !important;
@@ -17,512 +20,275 @@
     body[data-kiosk="1"] .swal2-popup:not(.swal2-toast) .swal2-icon { transform: scale(.52); margin: -.2rem auto -.1rem !important; }
     body[data-kiosk="1"] .swal2-popup:not(.swal2-toast) .swal2-actions { flex-shrink: 0 !important; gap: .35rem !important; margin: .35rem auto 0 !important; }
     body[data-kiosk="1"] .swal2-popup:not(.swal2-toast) .swal2-styled { min-height: 42px; margin: .15rem !important; padding: .48rem .75rem !important; font-size: .78rem !important; }
-    body[data-kiosk="1"] .swal2-popup:not(.swal2-toast) .swal2-html-container img { width: min(88px, 17vh) !important; height: auto !important; margin: 5px auto !important; }
-    body[data-kiosk="1"] .swal2-popup:not(.swal2-toast) .swal2-html-container h1 { font-size: clamp(1.25rem, 4vh, 1.7rem) !important; letter-spacing: .08em !important; margin: 5px 0 !important; }
-    body[data-kiosk="1"] .swal2-popup:not(.swal2-toast) .swal2-html-container p { font-size: clamp(.76rem, 1.7vh, .82rem) !important; letter-spacing: 0 !important; margin: .25rem 0 !important; }
 
-    /* --- MODO KIOSK (FULLSCREEN & NO HEADER) --- */
     .top-header, .local-page-header { display: none !important; }
-    
-    body {
-        background: #e2e8f0 !important; /* Cinza um pouco mais escuro/presente */
-        margin: 0;
-        overflow-x: hidden;
-    }
-
-    .content-wrapper { 
-        padding: 0 !important; 
-        max-width: 100% !important; 
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
-        background: transparent !important;
-    }
-
-    /* --- TWO-TONE SPLIT LAYOUT --- */
-    .split-top {
-        background: linear-gradient(135deg, #0f172a, #1e1b4b);
-        padding-top: 100px; /* Compensa o espaço do header fixo */
-        padding-bottom: 50px; 
-        box-shadow: 0 10px 30px rgba(0,0,0,0.25);
-        position: relative;
-        z-index: 5;
-    }
-
-    .split-bottom {
-        background: #e2e8f0; /* Cinza Slate (menos pálido) */
-        flex: 1;
-        padding: 50px 60px 180px 60px;
-        position: relative;
-    }
-
-    /* --- CABEÇALHO DO TOTEM --- */
-    .totem-header {
-        position: fixed;
-        top: 0; left: 0; width: 100%;
-        box-sizing: border-box;
-        background: #0f172a; /* Garante fundo sólido ao rolar */
-        z-index: 1000;
-        padding: 20px 60px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-        border-bottom: 1px solid rgba(255,255,255,0.1);
-    }
-
-    .totem-title {
-        font-size: 2.2rem;
-        font-weight: 800;
-        color: #ffffff;
-        display: flex;
-        align-items: center;
-        gap: 15px;
-        letter-spacing: -0.5px;
-    }
-
-    .totem-title .material-icons-round {
-        color: #38bdf8; 
-    }
-
-    /* Novo Botão Cancelar Fixo e Vermelho */
-    .totem-btn-cancelar {
-        background: #ef4444;
-        color: #ffffff;
-        padding: 12px 25px;
-        font-size: 1.1rem;
-        font-weight: 700;
-        border-radius: 50px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        text-decoration: none;
-        box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
-        transition: 0.3s;
-    }
-    .totem-btn-cancelar:hover {
-        background: #dc2626;
-        box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
-        transform: translateY(-2px);
-    }
-
-    /* Esconde o botão flutuante padrão do Kiosk para focar apenas no do cabeçalho */
     .kiosk-btn-voltar { display: none !important; }
+    body { background: #e6edef !important; margin: 0; overflow-x: hidden; }
+    .content-wrapper { padding: 0 !important; max-width: 100% !important; min-height: 100vh; background: transparent !important; }
 
-    /* --- FORMULÁRIO --- */
-    .form-container {
-        padding: 30px 60px 30px 60px;
-    }
+    /* ===== Agendamento v2 (touch + desktop) ===== */
+    .ag { --ag-teal: #087f8c; --ag-teal-soft: #e0f1f3; --ag-ink: #17252d; --ag-mute: #53656e; --ag-line: #cbd7da; --ag-red: #c23b43;
+          color: var(--ag-ink); min-height: 100vh; padding-bottom: 130px; }
+    .ag-top { background: var(--ag-ink); color: #fff; padding: 14px 28px; display: flex; justify-content: space-between; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 30; }
+    .ag-top-title { font-size: 1.5rem; font-weight: 700; display: flex; align-items: center; gap: 12px; }
+    .ag-top-title .material-icons-round { color: #2dc4d4; font-size: 2rem; }
+    .ag-cancel { background: rgba(255,255,255,.14); color: #fff; border-radius: 999px; padding: 12px 22px; font-weight: 600; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+    .ag-cancel:hover { background: rgba(255,255,255,.24); }
+    .ag-wrap { max-width: 1100px; margin: 0 auto; padding: 18px 20px 0; }
+    .ag-steps { display: flex; gap: 8px; margin-bottom: 16px; }
+    .ag-st { flex: 1; text-align: center; font-size: .85rem; color: var(--ag-mute); }
+    .ag-st i { display: block; height: 7px; border-radius: 9px; background: var(--ag-line); margin-bottom: 6px; }
+    .ag-st.feito i, .ag-st.ativo i { background: var(--ag-teal); }
+    .ag-st.ativo { color: var(--ag-teal); font-weight: 700; }
+    .ag-step { display: none; }
+    .ag-step.ativo { display: block; }
+    .ag-h { font-size: 1.9rem; font-weight: 800; margin: 4px 0 4px; }
+    .ag-sub { color: var(--ag-mute); font-size: 1rem; margin-bottom: 12px; }
+    .ag-lbl { font-size: .78rem; letter-spacing: .07em; text-transform: uppercase; color: var(--ag-mute); font-weight: 700; margin: 14px 0 8px; display: block; }
+    .ag-input { width: 100%; height: 64px; border: 3px solid var(--ag-line); border-radius: 14px; padding: 0 18px; font-size: 1.4rem; font-weight: 600; background: #fff; color: var(--ag-ink); box-sizing: border-box; }
+    .ag-input:focus { outline: none; border-color: var(--ag-teal); box-shadow: 0 0 0 4px rgba(8,127,140,.2); }
+    .ag-input[readonly] { background: #eef3f4; color: var(--ag-mute); }
+    .ag-input::-webkit-calendar-picker-indicator { opacity: .6; cursor: pointer; }
+    .ag-clock { position: relative; }
+    .ag-clock .ag-input { padding-right: 58px; letter-spacing: .04em; }
+    .ag-clock-btn { position: absolute; right: 8px; top: 8px; width: 48px; height: 48px; border: 0; border-radius: 12px; background: transparent; color: var(--ag-teal); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .ag-clock-btn:hover, .ag-clock.aberto .ag-clock-btn { background: rgba(8,127,140,.12); }
+    .ag-clock-btn .material-icons-round { font-size: 30px; }
+    .ag-clock-pop { position: absolute; z-index: 50; left: 0; top: calc(100% + 8px); width: max(100%, 330px); background: #fff; border: 2px solid var(--ag-line); border-radius: 16px; box-shadow: 0 18px 40px rgba(23,37,45,.22); padding: 14px; }
+    .ag-clock-pop { width: max(100%, 260px); padding: 10px; }
+    .ag-clock-pop.acima { top: auto; bottom: calc(100% + 8px); }
+    .ag-clock-pop.centro, .ag-date .ag-clock-pop.centro { width: min(380px, 92vw); position: fixed; top: 50%; left: 50%; bottom: auto; transform: translate(-50%, -50%); z-index: 200; box-shadow: 0 0 0 100vmax rgba(23,37,45,.35), 0 18px 40px rgba(23,37,45,.3); }
+    .ag-clock-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ag-clock-col { max-height: clamp(150px, calc(100vh - 560px), 300px); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; scrollbar-width: thin; }
+    .ag-clock-tit { position: sticky; top: 0; background: #fff; z-index: 1; font-weight: 700; color: var(--ag-mute); font-size: .85rem; text-transform: uppercase; letter-spacing: .07em; padding: 2px 0 6px; text-align: center; }
+    .ag-clock-col button { flex: none; height: 42px; border: 2px solid transparent; background: #f3f7f8; border-radius: 12px; font-size: 1.2rem; font-weight: 700; color: var(--ag-ink); cursor: pointer; font-family: inherit; }
+    .ag-clock-col button:hover { border-color: var(--ag-teal); }
+    .ag-clock-col button.sel, .ag-clock-col button:active { background: var(--ag-teal); color: #fff; }
+    .ag-date .ag-clock-pop { width: max(100%, 330px); padding: 14px; }
+    .ag-cal-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; color: var(--ag-ink); font-size: 1.15rem; }
+    .ag-cal-cab button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: #f3f7f8; color: var(--ag-teal); font-size: 1.6rem; font-weight: 700; cursor: pointer; line-height: 1; }
+    .ag-cal-grade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .ag-cal-sem { text-align: center; font-size: .85rem; font-weight: 700; color: var(--ag-mute); padding: 4px 0; }
+    .ag-cal-grade button { height: 42px; border: 2px solid transparent; background: #f3f7f8; border-radius: 10px; font-size: 1.05rem; font-weight: 700; color: var(--ag-ink); cursor: pointer; font-family: inherit; }
+    .ag-cal-grade button:hover:not(:disabled) { border-color: var(--ag-teal); }
+    .ag-cal-grade button.hoje { border-color: var(--ag-teal); }
+    .ag-cal-grade button.sel, .ag-cal-grade button:active:not(:disabled) { background: var(--ag-teal); color: #fff; }
+    .ag-cal-grade button:disabled { background: transparent; color: #b9c6ca; cursor: not-allowed; }
+    .ag-cal-hoje { margin-top: 10px; width: 100%; height: 44px; border: 2px solid var(--ag-line); background: #fff; border-radius: 12px; font-weight: 700; color: var(--ag-teal); font-size: 1rem; cursor: pointer; font-family: inherit; }
+    .ag-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .ag-row2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .ag-warn { background: #fdecee; border: 2px solid var(--ag-red); color: #8f1d25; border-radius: 12px; padding: 12px 16px; font-size: 1.05rem; font-weight: 600; margin-top: 14px; display: none; }
+    .ag-warn.show { display: block; }
+    .ag-rules { font-size: .9rem; color: var(--ag-mute); margin-top: 12px; }
+    .ag-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 12px 18px; border: 2px dashed var(--ag-line); border-radius: 14px; color: var(--ag-ink); font-weight: 700; text-decoration: none; background: #fff; }
+    .ag-pill { display: inline-block; background: var(--ag-teal-soft); color: var(--ag-teal); border-radius: 999px; padding: 8px 16px; font-weight: 700; margin-bottom: 10px; }
+    .ag-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .ag-chip { min-height: 50px; padding: 0 20px; border-radius: 14px; background: #fff; border: 2px solid var(--ag-line); font-size: 1rem; font-weight: 700; color: var(--ag-ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+    .ag-chip.ativo { background: var(--ag-teal); border-color: var(--ag-teal); color: #fff; }
+    .ag-search { height: 50px; border: 2px solid var(--ag-line); border-radius: 14px; padding: 0 16px; font-size: 1rem; width: 260px !important; max-width: 100%; background: #fff; box-sizing: border-box; }
+    .ag-search:focus { outline: none; border-color: var(--ag-teal); }
+    .ag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .device-card { position: relative; background: #fff; border: 3px solid transparent; border-radius: 18px; padding: 18px 8px 14px; text-align: center; cursor: pointer; min-height: 122px; user-select: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: border-color .15s, background .15s; }
+    .device-card:hover { border-color: #9fd3d8; }
+    .device-card:active { transform: scale(.98); }
+    .device-icon { font-size: 2.6rem; color: var(--ag-teal); }
+    .device-id { font-size: 1.35rem; font-weight: 800; color: var(--ag-ink); }
+    .device-model { font-size: .78rem; color: var(--ag-mute); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+    .device-card.selecionado { border-color: var(--ag-teal); background: var(--ag-teal-soft); }
+    .check-badge { position: absolute; top: 8px; right: 8px; background: var(--ag-teal); color: #fff; width: 28px; height: 28px; border-radius: 50%; display: none; align-items: center; justify-content: center; }
+    .device-card.selecionado .check-badge { display: flex; }
+    .ag-sum { background: #fff; border-radius: 16px; padding: 18px; font-size: 1.1rem; }
+    .ag-sum div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid #edf1f2; }
+    .ag-sum div:last-child { border: 0; }
+    .ag-sum b { text-align: right; word-break: break-word; }
+    .ag-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--ag-ink); color: #fff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; gap: 14px; z-index: 40; }
+    .ag-badge { width: 52px; height: 52px; border-radius: 50%; background: #2dc4d4; color: var(--ag-ink); font-weight: 800; font-size: 1.5rem; display: inline-flex; align-items: center; justify-content: center; margin-right: 14px; flex-shrink: 0; transition: transform .2s; }
+    .ag-bar-info { display: flex; align-items: center; min-width: 0; }
+    .ag-bar-info h4 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #fff; }
+    .ag-bar-info p { margin: 2px 0 0; font-size: .85rem; color: #b8cacf; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+    /* Totem: textos de apoio maiores para leitura facilitada (a base ja sobe em design-v2.css) */
+    body[data-kiosk="1"] .ag-st { font-size: 1.05rem; }
+    body[data-kiosk="1"] .ag-lbl { font-size: .95rem; }
+    body[data-kiosk="1"] .ag-sub { font-size: 1.15rem; }
+    body[data-kiosk="1"] .ag-cancel, body[data-kiosk="1"] .ag-link { font-size: 1.1rem; }
+    body[data-kiosk="1"] .ag-rules { font-size: 1.05rem; }
+    body[data-kiosk="1"] .device-model { font-size: .9rem; }
+    body[data-kiosk="1"] .ag-bar-info p { font-size: 1rem; }
+    body[data-kiosk="1"] .swal2-popup:not(.swal2-toast) .swal2-styled { min-height: 52px; font-size: 1rem !important; }
+    .ag-go { background: var(--ag-teal); color: #fff; border: 0; border-radius: 14px; min-height: 60px; padding: 0 30px; font-size: 1.2rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; }
+    .ag-go:disabled { opacity: .7; }
+    .ag-back { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.35); border-radius: 14px; min-height: 60px; padding: 0 24px; font-size: 1.05rem; font-weight: 600; cursor: pointer; margin-right: 8px; }
+    .ag-bar-actions { display: flex; align-items: center; flex-shrink: 0; }
 
-    .totem-panel-title-light {
-        font-size: 1.6rem;
-        font-weight: 700;
-        color: #ffffff;
-        margin-bottom: 30px;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
+    /* Modo passo a passo (totem) */
+    .ag-wiz .ag-step.ativo { display: block; }
 
-    .touch-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 30px;
-    }
+    /* Modo tela principal (desktop): tudo na mesma tela */
+    .ag-desk .ag-steps { display: none; }
+    .ag-desk .ag-body { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start; }
+    .ag-desk .ag-step { display: block; background: #fff; border-radius: 16px; padding: 18px; grid-column: 1; }
+    .ag-desk .ag-step[data-step="3"] { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 80px; }
+    .ag-desk .ag-h { font-size: 1.2rem; }
+    .ag-desk .ag-input { height: 48px; font-size: 1.05rem; border-width: 2px; }
+    .ag-desk .ag-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+    .ag-desk #btnVoltar, .ag-desk #btnNext { display: none !important; }
+    .ag-desk .ag-sum { padding: 0; font-size: 1rem; }
 
-    .touch-input-group {
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        gap: 10px;
-    }
+    /* Teclado na tela (abre sozinho ao tocar num campo de texto) */
+    #kbdTouch { position: fixed; left: 0; right: 0; bottom: 0; background: #cfd9dc; padding: 10px; display: none; flex-direction: column; gap: 7px; align-items: center; z-index: 9999; box-shadow: 0 -6px 20px rgba(0,0,0,.25); }
+    #kbdTouch.aberto { display: flex; }
+    #kbdTouch .kr { display: flex; gap: 7px; }
+    #kbdTouch .k { min-width: 54px; height: 58px; border-radius: 12px; background: #fff; border: 1px solid var(--ag-line, #cbd7da); font-size: 1.3rem; font-weight: 700; cursor: pointer; color: #17252d; padding: 0 8px; }
+    #kbdTouch .k:active { background: #087f8c; color: #fff; }
+    #kbdTouch .k.w { min-width: 200px; }
+    #kbdTouch .k.ok { background: #087f8c; color: #fff; min-width: 110px; }
 
-    .touch-input-group label {
-        font-size: 0.95rem;
-        font-weight: 800;
-        color: #94a3b8; 
-        text-transform: uppercase;
-        letter-spacing: 1px;
+    @media (max-width: 760px) {
+        .ag-row3, .ag-row2 { grid-template-columns: 1fr; }
+        .ag-desk .ag-body { grid-template-columns: 1fr; }
+        .ag-desk .ag-step[data-step="3"] { grid-column: 1; grid-row: auto; position: static; }
+        .ag-bar-info p { display: none; }
     }
-
-    .touch-input-dark {
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 16px;
-        padding: 20px 25px;
-        font-size: 1.4rem;
-        font-weight: 700;
-        color: #ffffff;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        width: 100%;
-        box-sizing: border-box;
-    }
-    .touch-input-dark::placeholder { color: #64748b; }
-    
-    .touch-input-dark:focus {
-        background: rgba(255, 255, 255, 0.15);
-        border-color: #38bdf8;
-        outline: none;
-        box-shadow: 0 10px 25px rgba(56, 189, 248, 0.2);
-        transform: translateY(-2px);
-    }
-    
-    ::-webkit-calendar-picker-indicator {
-        filter: invert(1);
-        opacity: 0.6;
-        cursor: pointer;
-    }
-
-    /* --- EQUIPAMENTOS --- */
-    .totem-panel-title-dark {
-        font-size: 1.8rem;
-        font-weight: 800;
-        color: #0f172a;
-        margin: 0;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
-
-    .search-input-light {
-        background: #ffffff;
-        border: 2px solid #cbd5e1;
-        border-radius: 50px;
-        padding: 15px 20px 15px 55px;
-        font-size: 1.1rem;
-        font-weight: 600;
-        color: #0f172a;
-        width: 320px;
-        transition: 0.3s;
-    }
-    .search-input-light:focus {
-        border-color: #3b82f6;
-        outline: none;
-        box-shadow: 0 4px 15px rgba(59, 130, 246, 0.1);
-    }
-
-    .btn-outline-dark {
-        background: #ffffff;
-        border: 2px solid #cbd5e1;
-        color: #475569;
-        padding: 10px 20px;
-        font-size: 1rem;
-        font-weight: 700;
-        border-radius: 50px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        transition: 0.3s;
-    }
-    .btn-outline-dark:hover {
-        border-color: #0f172a;
-        color: #0f172a;
-    }
-
-    .device-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-        gap: 15px;
-        margin-top: 30px;
-        background: #ffffff; /* Fundo branco puro criando a bandeja */
-        border: 1px solid #cbd5e1; /* Contorno cinza claro delimitando o espaço */
-        border-radius: 25px; /* Cantos arredondados acompanhando o estilo dos cards */
-        padding: 30px; /* Respiro interno para os equipamentos não grudarem na borda */
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05); /* Sombra muito suave para soltar a bandeja do fundo gelo */
-    }
-
-    /* CARTÃO LIVRE (VERDE) BEM ARREDONDADO */
-    .device-card {
-        background: #ecfdf5; /* Fundo Verde Bebê Suave */
-        border: 2px solid #34d399; /* Borda Verde Claro */
-        border-radius: 20px; /* Mais contido e redondo */
-        padding: 20px 15px;
-        text-align: center;
-        box-shadow: 0 6px 15px rgba(16, 185, 129, 0.08);
-        cursor: pointer;
-        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-        position: relative;
-        overflow: hidden;
-        user-select: none;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-    }
-
-    .device-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 10px 25px rgba(16, 185, 129, 0.15);
-        border-color: #10b981;
-    }
-
-    .device-card:active {
-        transform: scale(0.97);
-    }
-
-    .device-icon {
-        font-size: 3.5rem; /* Ícone menor */
-        color: #10b981; /* Ícone Verde Esmeralda */
-        transition: 0.3s;
-    }
-    .device-card:hover .device-icon { color: #047857; }
-
-    .device-id {
-        font-size: 1.3rem; /* Fonte menor */
-        font-weight: 900;
-        color: #064e3b; /* Texto Verde Super Escuro */
-        letter-spacing: -0.5px;
-    }
-
-    .device-model {
-        font-size: 0.75rem; /* Texto auxiliar menor */
-        color: #059669;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-
-    /* CARTÃO SELECIONADO (AZUL VIBRANTE) */
-    .device-card.selecionado {
-        background: #eff6ff; /* Fundo Azul Bebê */
-        border: 3px solid #3b82f6; /* Borda Azul Forte */
-        transform: scale(1.05) translateY(-5px);
-        box-shadow: 0 15px 30px rgba(59, 130, 246, 0.2);
-    }
-
-    .device-card.selecionado .device-icon {
-        color: #3b82f6; /* Ícone Azul */
-    }
-    
-    .device-card.selecionado .device-id {
-        color: #1e3a8a; /* Texto Azul Escuro */
-    }
-    
-    .device-card.selecionado .device-model {
-        color: #2563eb; 
-    }
-
-    .check-badge {
-        position: absolute;
-        top: 15px;
-        right: 15px;
-        background: #3b82f6; /* Badge Azul */
-        color: white;
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        opacity: 0;
-        transform: scale(0);
-        transition: 0.3s;
-        box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
-    }
-    .device-card.selecionado .check-badge {
-        opacity: 1;
-        transform: scale(1);
-    }
-
-    /* --- RODAPÉ DE FINALIZAÇÃO --- */
-    .totem-footer {
-        position: fixed;
-        bottom: 0; left: 0; width: 100%;
-        background: #0f172a; 
-        border-top: 5px solid #3b82f6; /* Agora a borda é azul combinando com a seleção */
-        padding: 25px 60px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        z-index: 1000;
-        box-shadow: 0 -15px 50px rgba(0,0,0,0.3);
-        transform: translateY(100%);
-        transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    .totem-footer.show { transform: translateY(0); }
-
-    .footer-info {
-        display: flex;
-        align-items: center;
-        gap: 30px;
-    }
-
-    .cart-circle {
-        background: #3b82f6; /* Circulo Azul para combinar com itens selecionados */
-        color: white;
-        width: 75px; height: 75px;
-        border-radius: 50%;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 2.4rem; font-weight: 900;
-        box-shadow: 0 5px 15px rgba(59, 130, 246, 0.4);
-    }
-
-    .cart-text h4 {
-        margin: 0; font-size: 1.9rem; font-weight: 800; color: #ffffff;
-    }
-    .cart-text p {
-        margin: 6px 0 0 0; font-size: 1.1rem; color: #94a3b8; font-weight: 500;
-    }
-
-    .btn-checkout {
-        background: #10b981; /* Botão de Confirmação Final verde pra chamar ação */
-        color: white;
-        border: none;
-        padding: 22px 60px;
-        border-radius: 60px;
-        font-size: 1.7rem; font-weight: 900;
-        cursor: pointer;
-        display: flex; align-items: center; gap: 15px;
-        box-shadow: 0 10px 25px rgba(16, 185, 129, 0.3);
-        transition: all 0.3s;
-        text-transform: uppercase;
-    }
-    .btn-checkout:hover {
-        transform: translateY(-3px); background: #059669;
-        box-shadow: 0 15px 35px rgba(16, 185, 129, 0.4);
-    }
-    .btn-checkout:active { transform: translateY(2px); }
-
 </style>
 
-<!-- TELA TOTEM -->
-<form method="POST" id="formAgendamento" onsubmit="return validarEnvio()" style="height: 100%; display: flex; flex-direction: column;">
+<form method="POST" id="formAgendamento" onsubmit="return validarEnvio()" class="ag {{ 'ag-wiz' if is_kiosk else 'ag-desk' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="itens_selecionados" id="inputItens" required>
+    <input type="hidden" name="itens_selecionados" id="inputItens">
     <input type="hidden" name="modo" value="{{ modo }}">
     <input type="hidden" name="kiosk" value="{{ request.args.get('kiosk', '') }}">
 
-    <!-- BLOCO AZUL SUPERIOR -->
-    <div class="split-top">
-        <!-- HEADER DO TOTEM -->
-        <div class="totem-header">
-            <div class="totem-title">
-                <span class="material-icons-round" style="font-size: 2.8rem;">touch_app</span>
-                {% if modo == 'express' %}
-                    Saída Rápida
-                {% else %}
-                    Novo Agendamento
-                {% endif %}
-            </div>
-            <a href="{{ url_for('kiosk_home') if request.args.get('kiosk') else url_for('dashboard') }}" class="totem-btn-cancelar">
-                <span class="material-icons-round">cancel</span> Cancelar e Voltar
-            </a>
+    <div class="ag-top">
+        <div class="ag-top-title">
+            <span class="material-icons-round">touch_app</span>
+            {% if modo == 'express' %}Saída Rápida{% else %}Novo Agendamento{% endif %}
         </div>
+        <a href="{{ url_for('kiosk_home') if request.args.get('kiosk') else url_for('dashboard') }}" class="ag-cancel">
+            <span class="material-icons-round">close</span> Cancelar e Voltar
+        </a>
+    </div>
 
-        <!-- FORMULÁRIO -->
-        <div class="form-container">
-            <div class="totem-panel-title-light">
-                <span class="material-icons-round" style="color: #38bdf8; font-size: 2rem;">schedule</span>
-                {% if modo == 'express' %}
-                    1. Informe o Destino
-                {% else %}
-                    1. Defina o Horário e o Responsável
-                {% endif %}
-            </div>
-            
-            <div class="touch-grid">
+    <div class="ag-wrap">
+        <div class="ag-steps" id="agSteps"></div>
+
+        <div class="ag-body">
+            <!-- PASSO 1: QUANDO -->
+            <section class="ag-step" data-step="0">
                 {% if modo != 'express' %}
-                    <div class="touch-input-group">
-                        <label>Data de Retirada</label>
-                        <input type="date" name="data_uso" id="inputDataUso" class="touch-input-dark" required oninput="atualizarDisponibilidade()" onchange="atualizarDisponibilidade()">
+                    <div class="ag-h">1. Quando você vai usar?</div>
+                    <div class="ag-sub">Informe a data e os horários para ver os equipamentos disponíveis.</div>
+                    <div class="ag-row3">
+                        <div>
+                            <label class="ag-lbl" for="inputDataUso">Data de retirada</label>
+                            <input type="date" name="data_uso" id="inputDataUso" class="ag-input" required oninput="aoMudarQuando()" onchange="aoMudarQuando()">
+                        </div>
+                        <div>
+                            <label class="ag-lbl" for="inputInicio">Hora de retirada</label>
+                            <input type="time" name="horario_retirada" id="inputInicio" class="ag-input" required oninput="aoMudarQuando()" onchange="aoMudarQuando()">
+                        </div>
+                        <div>
+                            <label class="ag-lbl" for="inputFim">Hora de devolução</label>
+                            <input type="time" name="horario_devolucao" id="inputFim" class="ag-input" required oninput="aoMudarQuando()" onchange="aoMudarQuando()">
+                        </div>
                     </div>
-                    <div class="touch-input-group">
-                        <label>Hora Retirada</label>
-                        <input type="time" name="horario_retirada" id="inputInicio" class="touch-input-dark" required oninput="atualizarDisponibilidade()" onchange="atualizarDisponibilidade()">
-                    </div>
-                    <div class="touch-input-group">
-                        <label>Hora Devolução</label>
-                        <input type="time" name="horario_devolucao" id="inputFim" class="touch-input-dark" required oninput="atualizarDisponibilidade()" onchange="atualizarDisponibilidade()">
-                    </div>
-                    <div class="touch-input-group">
-                        <label>Responsável</label>
-                        <input type="text" name="solicitante" class="touch-input-dark" value="{{ username if username != 'admin' else '' }}" placeholder="Toque para digitar..." required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
-                    </div>
+                    <div class="ag-rules"><b>Regras:</b> não é possível agendar data ou horário que já passou, e a devolução deve ser depois da retirada.</div>
+                    <div class="ag-warn" id="avisoQuando" role="alert"></div>
+                    {% if request.args.get('kiosk') %}
+                    <a class="ag-link" href="{{ url_for('agendamento', modo='express', kiosk=request.args.get('kiosk')) }}"><span class="material-icons-round">bolt</span> Retirar agora (Saída Rápida)</a>
+                    {% endif %}
                 {% else %}
                     <input type="hidden" name="data_uso" id="inputDataUso">
                     <input type="hidden" name="horario_retirada" id="inputInicio">
-                    <div class="touch-input-group">
-                        <label>Data de Devolução</label>
-                        <input type="date" name="data_devolucao" id="inputDataDev" class="touch-input-dark" required oninput="atualizarDisponibilidade()" onchange="atualizarDisponibilidade()">
+                    <div class="ag-h">1. Até quando você fica com o equipamento?</div>
+                    <div class="ag-sub">Informe a previsão de devolução.</div>
+                    <div class="ag-row2">
+                        <div>
+                            <label class="ag-lbl" for="inputDataDev">Data de devolução</label>
+                            <input type="date" name="data_devolucao" id="inputDataDev" class="ag-input" required oninput="aoMudarQuando()" onchange="aoMudarQuando()">
+                        </div>
+                        <div>
+                            <label class="ag-lbl" for="inputFim">Hora de devolução</label>
+                            <input type="time" name="horario_devolucao" id="inputFim" class="ag-input" required oninput="aoMudarQuando()" onchange="aoMudarQuando()">
+                        </div>
                     </div>
-                    <div class="touch-input-group">
-                        <label>Hora de Devolução</label>
-                        <input type="time" name="horario_devolucao" id="inputFim" class="touch-input-dark" required oninput="atualizarDisponibilidade()" onchange="atualizarDisponibilidade()">
-                    </div>
-                    <div class="touch-input-group">
-                        <label>Responsável</label>
-                        <input type="text" name="solicitante" class="touch-input-dark" value="{{ username if username != 'admin' else '' }}" placeholder="Toque para digitar..." required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
-                    </div>
+                    <div class="ag-warn" id="avisoQuando" role="alert"></div>
                 {% endif %}
-                <div class="touch-input-group" style="grid-column: 1 / -1;">
-                    <label>Destino / Finalidade (Sala ou Evento)</label>
-                    <input type="text" name="finalidade" class="touch-input-dark" placeholder="Ex: SALA 01 - REUNIÃO COM DIRETORIA" required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+            </section>
+
+            <!-- PASSO 2: EQUIPAMENTOS -->
+            <section class="ag-step" data-step="1">
+                <div class="ag-h">2. {% if modo == 'express' %}Toque no equipamento para retirar{% else %}Toque nos equipamentos desejados{% endif %}</div>
+                <div class="ag-pill" id="agPillQuando" style="display:none;"></div>
+                <div class="ag-tools">
+                    <div id="catChips" style="display:flex; gap:10px; flex-wrap:wrap;"></div>
+                    <button type="button" class="ag-chip" onclick="selecionarTodos()" id="btnSelecionarTodos" style="margin-left:auto;">
+                        <span class="material-icons-round">done_all</span> Selecionar Tudo
+                    </button>
+                    <input type="text" id="filtroGrid" placeholder="Buscar ID ou modelo" class="ag-search" oninput="filtrarGrid()" autocomplete="off">
                 </div>
-            </div>
+                <div class="ag-grid" id="gridEquipamentos">
+                    <p style="grid-column:1/-1; color:#53656e; font-weight:600; padding:30px 0;">Informe a data e os horários para ver os equipamentos disponíveis.</p>
+                </div>
+                <div class="ag-warn" id="avisoEquip" role="alert"></div>
+            </section>
+
+            <!-- PASSO 3: QUEM E ONDE -->
+            <section class="ag-step" data-step="2">
+                <div class="ag-h">3. Quem retira e para onde?</div>
+                <div class="ag-sub">O responsável vem do usuário logado{% if pode_editar_resp %}. Altere se for retirar para outra pessoa{% endif %}.</div>
+                <label class="ag-lbl" for="inputSolicitante">Responsável pela retirada</label>
+                <input type="text" name="solicitante" id="inputSolicitante" class="ag-input" value="{{ username if username != 'admin' else '' }}" placeholder="Toque para digitar..." required maxlength="60" autocomplete="off" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase(); atualizarResumo()" {% if not pode_editar_resp %}readonly{% endif %}>
+                <label class="ag-lbl" for="inputFinalidade">Destino de uso (sala ou evento)</label>
+                <input type="text" name="finalidade" id="inputFinalidade" class="ag-input" placeholder="Ex: SALA 01 - REUNIÃO" required maxlength="80" autocomplete="off" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase(); atualizarResumo()">
+                <div class="ag-warn" id="avisoQuem" role="alert"></div>
+            </section>
+
+            <!-- PASSO 4: CONFIRMAR -->
+            <section class="ag-step" data-step="3">
+                <div class="ag-h">4. Confira sua {% if modo == 'express' %}retirada{% else %}reserva{% endif %}</div>
+                <div class="ag-sub">Se estiver certo, é só confirmar.</div>
+                <div class="ag-sum" id="agResumo"></div>
+            </section>
         </div>
     </div>
 
-    <!-- BLOCO INFERIOR (MAIS ESCURO QUE BRANCO) -->
-    <div class="split-bottom">
-        <div style="display: flex; justify-content: space-between; align-items: flex-end;">
-            <div class="totem-panel-title-dark">
-                <span class="material-icons-round" style="color: #0f172a; font-size: 2.2rem;">devices</span>
+    <div class="ag-bar" id="agBar">
+        <div class="ag-bar-info">
+            <div class="ag-badge" id="contadorSelecaoBadge">0</div>
+            <div>
+                <h4>Equipamentos selecionados</h4>
+                <p id="cart-details">Escolha no passo 2</p>
+            </div>
+        </div>
+        <div class="ag-bar-actions">
+            <button type="button" class="ag-back" id="btnVoltar" onclick="voltarPasso()">Voltar</button>
+            <button type="button" class="ag-go" id="btnNext" onclick="proximoPasso()">Continuar <span class="material-icons-round">arrow_forward</span></button>
+            <button type="submit" class="ag-go" id="btnSubmit" style="display:none;">
                 {% if modo == 'express' %}
-                    2. Toque no Equipamento para Retirar
+                    Retirar e Abrir Porta <span class="material-icons-round">lock_open</span>
                 {% else %}
-                    2. Toque nos Equipamentos Desejados
+                    Confirmar Reserva <span class="material-icons-round">check</span>
                 {% endif %}
-            </div>
-            
-            <div style="display: flex; gap: 20px;">
-                <button type="button" class="btn-outline-dark" onclick="selecionarTodos()" id="btnSelecionarTodos">
-                    <span class="material-icons-round">done_all</span> Selecionar Tudo
-                </button>
-                <div style="position: relative;">
-                    <span class="material-icons-round" style="position: absolute; left: 20px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 1.5rem;">search</span>
-                    <input type="text" id="filtroGrid" placeholder="Buscar ID ou Modelo..." class="search-input-light" onkeyup="filtrarGrid()">
-                </div>
-            </div>
+            </button>
         </div>
-
-        <div class="device-grid" id="gridEquipamentos">
-            <!-- Os cards serão injetados aqui via JavaScript -->
-        </div>
-    </div>
-
-    <!-- RODAPÉ FIXO -->
-    <div class="totem-footer" id="totemFooter">
-        <div class="footer-info">
-            <div class="cart-circle" id="contadorSelecaoBadge">0</div>
-            <div class="cart-text">
-                <h4>Equipamentos Selecionados</h4>
-                <p id="cart-details">Aguardando seleção...</p>
-            </div>
-        </div>
-        <button type="submit" class="btn-checkout" id="btnSubmit">
-            {% if modo == 'express' %}
-                Retirar e Abrir Porta <span class="material-icons-round" style="font-size: 2rem;">lock_open</span>
-            {% else %}
-                Confirmar Reserva <span class="material-icons-round" style="font-size: 2rem;">arrow_forward</span>
-            {% endif %}
-        </button>
     </div>
 </form>
 
+<div id="kbdTouch" aria-hidden="true"></div>
+
 <script>
-    // LÓGICA DE SELEÇÃO E RENDERIZAÇÃO
+    // ===== LÓGICA DE SELEÇÃO E DISPONIBILIDADE (mesma de antes) =====
     let selecionados = new Set();
     let todosItens = [];
     let itensFiltrados = [];
     let availabilityDelay;
     let availabilityRequestController;
     let availabilityRequestSequence = 0;
+    let tipoFiltro = '';
 
     const modo = "{{ modo }}"; // Captura o modo do Flask
+    const modoPassos = {{ 'true' if is_kiosk else 'false' }}; // totem = passo a passo; tela principal = tudo na mesma tela
+    const ULTIMO_PASSO = 3;
+    let passo = 0;
 
     function atualizarDisponibilidade() {
         clearTimeout(availabilityDelay);
@@ -565,47 +331,60 @@
                 return; // No modo reserva, precisa de todos os campos
             }
         }
-        
+
         const grid = document.getElementById('gridEquipamentos');
         if (availabilityRequestController) {
             availabilityRequestController.abort();
         }
         availabilityRequestController = new AbortController();
         const requestSequence = ++availabilityRequestSequence;
-        grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 80px;"><div class="spinner" style="width: 60px; height: 60px; border-color: #10b981 transparent #10b981 transparent; margin: 0 auto;"></div><p style="font-size: 1.3rem; font-weight: 700; color: #64748b; margin-top: 30px;">Buscando equipamentos na base...</p></div>';
+        grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 60px;"><div class="spinner" style="width: 56px; height: 56px; border-color: #087f8c transparent #087f8c transparent; margin: 0 auto;"></div><p style="font-size: 1.2rem; font-weight: 700; color: #64748b; margin-top: 24px;">Buscando equipamentos...</p></div>';
         selecionados.clear();
         atualizarContador();
 
         try {
             const url = `{{ url_for('api_disponibilidade') }}?data=${dateString}&hora_inicio=${hInicio}&hora_fim=${hFim}`;
             const response = await fetch(url, { signal: availabilityRequestController.signal });
-            
+
             if (!response.ok) throw new Error('Erro na rede');
-            
+
             const dados = await response.json();
             if (requestSequence !== availabilityRequestSequence) return;
             grid.innerHTML = '';
 
             todosItens = dados.items || [];
+            tipoFiltro = '';
+            renderizarCategorias();
             filtrarGrid();
 
         } catch (error) {
             if (error.name === 'AbortError') return;
             console.error("Erro ao carregar:", error);
-            grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; background: #fee2e2; border-radius: 20px; padding: 40px; border: 1px solid #f87171;"><span class="material-icons-round" style="font-size: 4rem; color: #ef4444; margin-bottom: 10px;">error_outline</span><p style="color:#b91c1c; font-size: 1.4rem; font-weight: 800; margin: 0;">Falha de Conexão. Tente novamente.</p></div>';
+            grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; background: #fee2e2; border-radius: 20px; padding: 40px; border: 1px solid #f87171;"><span class="material-icons-round" style="font-size: 3.5rem; color: #ef4444;">error_outline</span><p style="color:#b91c1c; font-size: 1.3rem; font-weight: 800; margin: 0;">Falha de conexão. Tente novamente.</p></div>';
         }
+    }
+
+    function renderizarCategorias() {
+        const box = document.getElementById('catChips');
+        const tipos = [...new Set(todosItens.filter(i => i.status_visual === 'livre').map(i => (i.tipo || '').trim()).filter(Boolean))];
+        if (tipos.length < 2) { box.innerHTML = ''; return; }
+        const mk = (valor, rotulo) => `<button type="button" class="ag-chip${tipoFiltro === valor ? ' ativo' : ''}" data-tipo="${encodeURIComponent(valor)}">${rotulo}</button>`;
+        box.innerHTML = mk('', 'Todos') + tipos.map(t => mk(t, t.replace(/</g, '&lt;'))).join('');
+        box.querySelectorAll('button').forEach(b => {
+            b.onclick = () => { tipoFiltro = decodeURIComponent(b.dataset.tipo); renderizarCategorias(); filtrarGrid(); };
+        });
     }
 
     function filtrarGrid() {
         const termo = document.getElementById('filtroGrid').value.toLowerCase();
-        
-        // A OPINIÃO DO UX: "ou e quando mover sai da tela" - Itens Indisponíveis/Vermelhos não aparecem para não poluir
 
+        // Itens indisponíveis/reservados não aparecem para não poluir (regra mantida)
         let apenasLivres = todosItens.filter(item => item.status_visual === 'livre');
 
         itensFiltrados = apenasLivres.filter(item => {
             const texto = (item.id + ' ' + item.carrinho + ' ' + item.tipo + ' ' + item.modelo).toLowerCase();
-            return texto.includes(termo);
+            const okTipo = !tipoFiltro || (item.tipo || '').trim() === tipoFiltro;
+            return okTipo && texto.includes(termo);
         });
 
         renderizarGrid();
@@ -614,25 +393,25 @@
     function renderizarGrid() {
         const grid = document.getElementById('gridEquipamentos');
         grid.innerHTML = '';
-        
+
         if (itensFiltrados.length === 0) {
             let mensagem = "Nenhum equipamento livre encontrado para este horário.";
             if (modo === 'express') {
                 mensagem = "Nenhum equipamento disponível para retirada.";
             }
-            grid.innerHTML = `<p style="grid-column: 1/-1; text-align:center; font-size: 1.4rem; font-weight:bold; color:#64748b; padding: 60px;">${mensagem}</p>`;
+            grid.innerHTML = `<p style="grid-column: 1/-1; text-align:center; font-size: 1.2rem; font-weight:700; color:#64748b; padding: 50px;">${mensagem}</p>`;
             return;
         }
-        
+
         itensFiltrados.forEach(item => {
             const card = document.createElement('div');
             card.className = `device-card`;
             if (selecionados.has(item.id)) card.classList.add('selecionado');
-            
+
             const iconName = getIconePorTipo(item.tipo);
 
             card.innerHTML = `
-                <div class="check-badge"><span class="material-icons-round" style="font-size: 1.2rem; font-weight: bold;">check</span></div>
+                <div class="check-badge"><span class="material-icons-round" style="font-size: 1.1rem;">check</span></div>
                 <span class="material-icons-round device-icon">${iconName}</span>
                 <div class="device-id">${item.id}</div>
                 <div class="device-model" title="${item.modelo}">${item.modelo || 'Sem Modelo'}</div>
@@ -641,17 +420,18 @@
             card.onclick = function() { toggleItem(this, item.id); };
             grid.appendChild(card);
         });
+        atualizarContador();
     }
 
     function toggleItem(el, id) {
         if (!validarHorarioConfigurado()) return;
-        
+
         if (window.navigator.vibrate) window.navigator.vibrate(50);
         if (selecionados.has(id)) {
             selecionados.delete(id);
             el.classList.remove('selecionado');
         } else {
-            selecionados.add(id); // Adiciona o novo
+            selecionados.add(id);
             el.classList.add('selecionado');
         }
         atualizarContador();
@@ -659,9 +439,9 @@
 
     function selecionarTodos() {
         if (!validarHorarioConfigurado()) return;
-        
+
         if (window.navigator.vibrate) window.navigator.vibrate(50);
-        
+
         const todosSelecionados = itensFiltrados.length > 0 && itensFiltrados.every(item => selecionados.has(item.id));
 
         if (todosSelecionados && itensFiltrados.length > 0) {
@@ -681,6 +461,52 @@
         renderizarGrid();
     }
 
+    // Mensagem de erro de data/hora (vazia = tudo certo). Usada nos avisos da tela.
+    function mensagemQuando() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const fmt = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+        if (modo !== 'express') {
+            const dataUso = document.getElementById('inputDataUso').value;
+            const hi = document.getElementById('inputInicio').value;
+            const hf = document.getElementById('inputFim').value;
+            if (!dataUso) return 'Informe a data de retirada.';
+            if (!hi) return 'Informe o horário de retirada.';
+            if (!hf) return 'Informe o horário de devolução.';
+            const ret = new Date(`${dataUso}T${hi}`);
+            if (ret < now) return `Data ou horário inválido: a retirada em ${fmt(ret)} às ${hi} já passou (agora são ${pad(now.getHours())}:${pad(now.getMinutes())}). Não é possível agendar no passado.`;
+            if (hf <= hi) return `A devolução (${hf}) precisa ser depois da retirada (${hi}).`;
+            return '';
+        }
+        const dd = document.getElementById('inputDataDev').value;
+        const hf = document.getElementById('inputFim').value;
+        if (!dd) return 'Informe a data de devolução.';
+        if (!hf) return 'Informe o horário de devolução.';
+        const dev = new Date(`${dd}T${hf}`);
+        if (dev < now) return `A previsão de devolução (${fmt(dev)} às ${hf}) já passou. Escolha um horário a partir de agora.`;
+        return '';
+    }
+
+    function mostrarAviso(id, msg) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = msg ? '⚠️ ' + msg : '';
+        el.classList.toggle('show', !!msg);
+    }
+
+    // Aviso ao vivo: só aparece quando o campo já foi preenchido e está errado (sem reclamar de campo vazio)
+    function avisoQuandoAoVivo() {
+        const msg = mensagemQuando();
+        const vazio = /^Informe /.test(msg);
+        mostrarAviso('avisoQuando', vazio ? '' : msg);
+    }
+
+    function aoMudarQuando() {
+        avisoQuandoAoVivo();
+        atualizarDisponibilidade();
+        atualizarResumo();
+    }
+
     function validarHorarioConfigurado() {
         const now = new Date();
 
@@ -688,7 +514,7 @@
             const dataUso = document.getElementById('inputDataUso').value;
             const horaInicio = document.getElementById('inputInicio').value;
             const horaFim = document.getElementById('inputFim').value;
-            
+
             if (dataUso && horaInicio) {
                 const dataAgendamento = new Date(`${dataUso}T${horaInicio}`);
                 if (dataAgendamento < now) {
@@ -707,7 +533,7 @@
             if (dataUso && horaInicio && horaFim) {
                 const startMins = parseInt(horaInicio.split(':')[0]) * 60 + parseInt(horaInicio.split(':')[1]);
                 const endMins = parseInt(horaFim.split(':')[0]) * 60 + parseInt(horaFim.split(':')[1]);
-                
+
                 if (endMins <= startMins) {
                     Swal.fire({
                         title: 'Horário Inválido',
@@ -723,7 +549,7 @@
         } else {
             const dataDev = document.getElementById('inputDataDev');
             const horaFim = document.getElementById('inputFim');
-            
+
             if (dataDev && horaFim && dataDev.value && horaFim.value) {
                 const dataDevolucao = new Date(`${dataDev.value}T${horaFim.value}`);
                 if (dataDevolucao < now) {
@@ -745,7 +571,7 @@
     function atualizarContador() {
         const count = selecionados.size;
         document.getElementById('inputItens').value = Array.from(selecionados).join(',');
-        
+
         const btnSel = document.getElementById('btnSelecionarTodos');
         if (btnSel) {
             const todosLivresSelecionados = itensFiltrados.length > 0 && itensFiltrados.every(i => selecionados.has(i.id));
@@ -758,41 +584,353 @@
 
         const badge = document.getElementById('contadorSelecaoBadge');
         const detailsText = document.getElementById('cart-details');
-        const footer = document.getElementById('totemFooter');
-        
+
         badge.innerText = count;
-        
+
         if (count > 0) {
             badge.style.transform = 'scale(1.2)';
             setTimeout(() => badge.style.transform = 'scale(1)', 200);
-            
+
             const idsArr = Array.from(selecionados);
             detailsText.innerText = "IDs: " + (idsArr.length > 5 ? idsArr.slice(0,5).join(', ') + '...' : idsArr.join(', '));
-            footer.classList.add('show');
+            mostrarAviso('avisoEquip', '');
         } else {
-            footer.classList.remove('show');
+            detailsText.innerText = 'Escolha no passo 2';
+        }
+        atualizarResumo();
+    }
+
+    // ===== RESUMO =====
+    function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function dataBr(iso) { const p = (iso || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : ''; }
+
+    function atualizarResumo() {
+        const box = document.getElementById('agResumo');
+        if (!box) return;
+        const ids = Array.from(selecionados);
+        const lista = ids.length > 12 ? ids.slice(0, 12).join(', ') + ` e mais ${ids.length - 12}` : ids.join(', ');
+        let quando;
+        const hf = document.getElementById('inputFim').value;
+        if (modo === 'express') {
+            const dd = document.getElementById('inputDataDev').value;
+            quando = (dd && hf) ? `Devolução até ${dataBr(dd)} às ${hf}` : '—';
+        } else {
+            const du = document.getElementById('inputDataUso').value, hi = document.getElementById('inputInicio').value;
+            quando = (du && hi && hf) ? `${dataBr(du)}, ${hi} às ${hf}` : '—';
+        }
+        box.innerHTML = `
+            <div><span>${modo === 'express' ? 'Devolução' : 'Quando'}</span><b>${esc(quando)}</b></div>
+            <div><span>Responsável</span><b>${esc(document.getElementById('inputSolicitante').value || '—')}</b></div>
+            <div><span>Destino</span><b>${esc(document.getElementById('inputFinalidade').value || '—')}</b></div>
+            <div><span>Equipamentos (${ids.length})</span><b>${esc(lista || '—')}</b></div>`;
+        const pill = document.getElementById('agPillQuando');
+        if (pill) {
+            const t = mensagemQuando() ? '' : quando;
+            pill.textContent = t; pill.style.display = t ? 'inline-block' : 'none';
         }
     }
 
+    // ===== PASSO A PASSO (totem) =====
+    const NOMES_PASSOS = [modo === 'express' ? 'Devolução' : 'Quando', 'Equipamentos', 'Quem e onde', 'Confirmar'];
+
+    function desenharPassos() {
+        const box = document.getElementById('agSteps');
+        box.innerHTML = NOMES_PASSOS.map((n, i) => `<div class="ag-st${i < passo ? ' feito' : ''}${i === passo ? ' ativo' : ''}"><i></i>${i + 1}. ${n}</div>`).join('');
+    }
+
+    function mostrarPasso(n) {
+        passo = n;
+        document.querySelectorAll('.ag-step').forEach(s => s.classList.toggle('ativo', +s.dataset.step === passo));
+        desenharPassos();
+        document.getElementById('btnVoltar').style.visibility = passo === 0 ? 'hidden' : 'visible';
+        document.getElementById('btnNext').style.display = passo === ULTIMO_PASSO ? 'none' : 'inline-flex';
+        document.getElementById('btnSubmit').style.display = passo === ULTIMO_PASSO ? 'inline-flex' : 'none';
+        atualizarResumo();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function proximoPasso() {
+        if (passo === 0) {
+            const msg = mensagemQuando();
+            if (msg) { mostrarAviso('avisoQuando', msg); return; }
+            mostrarAviso('avisoQuando', '');
+            if (!todosItens.length) carregarDisponibilidadeAtual();
+        } else if (passo === 1) {
+            if (selecionados.size === 0) { mostrarAviso('avisoEquip', 'Toque em pelo menos um equipamento para continuar.'); return; }
+        } else if (passo === 2) {
+            if (!document.getElementById('inputSolicitante').value.trim()) { mostrarAviso('avisoQuem', 'Informe o responsável pela retirada.'); return; }
+            if (!document.getElementById('inputFinalidade').value.trim()) { mostrarAviso('avisoQuem', 'Informe o destino de uso.'); return; }
+            mostrarAviso('avisoQuem', '');
+        }
+        if (passo < ULTIMO_PASSO) mostrarPasso(passo + 1);
+    }
+
+    function voltarPasso() { if (passo > 0) mostrarPasso(passo - 1); }
+
     function validarEnvio() {
+        // No totem, o envio só vale no último passo (evita Enter enviar antes da hora)
+        if (modoPassos && passo < ULTIMO_PASSO) { proximoPasso(); return false; }
+
         const itens = document.getElementById('inputItens').value;
         if (!itens || itens.trim() === '') {
             Swal.fire({
-                title: 'Atenção', 
-                text: modo === 'express' ? 'Selecione o equipamento que deseja retirar.' : 'Selecione pelo menos um equipamento na tela.', 
+                title: 'Atenção',
+                text: modo === 'express' ? 'Selecione o equipamento que deseja retirar.' : 'Selecione pelo menos um equipamento na tela.',
                 icon: 'warning',
-                confirmButtonColor: '#10b981'
+                confirmButtonColor: '#087f8c'
             });
             return false;
         }
 
+        const msg = mensagemQuando();
+        if (msg) { mostrarAviso('avisoQuando', msg); if (modoPassos) mostrarPasso(0); return false; }
         if (!validarHorarioConfigurado()) return false;
 
         const btn = document.getElementById('btnSubmit');
-        btn.innerHTML = '<span class="spinner" style="width: 25px; height: 25px; border-color: white transparent white transparent; margin-right: 15px;"></span> Finalizando...';
+        btn.innerHTML = '<span class="spinner" style="width: 24px; height: 24px; border-color: white transparent white transparent;"></span> Finalizando...';
         btn.disabled = true;
         return true;
     }
+
+    // Enter nos campos avança o passo no totem (em vez de enviar o formulário)
+    document.getElementById('formAgendamento').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && e.target.tagName === 'INPUT' && modoPassos && passo < ULTIMO_PASSO) {
+            e.preventDefault();
+            proximoPasso();
+        }
+    });
+
+    // ===== TECLADO NA TELA (abre sozinho ao tocar num campo de texto) =====
+    (function() {
+        const kbd = document.getElementById('kbdTouch');
+        const linhas = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+        kbd.innerHTML = linhas.map(l => '<div class="kr">' + l.split('').map(c => `<button type="button" class="k" data-c="${c}">${c}</button>`).join('') + '</div>').join('')
+            + '<div class="kr"><button type="button" class="k" data-c="-">-</button><button type="button" class="k" data-c=".">.</button><button type="button" class="k w" data-c=" ">espaço</button><button type="button" class="k" data-c="&lt;">⌫</button><button type="button" class="k ok" data-c="ok">OK</button></div>';
+
+        // Toque na tela = usa o teclado virtual; mouse = não usa. (?touch=1 força, para testes)
+        let usaToque = /[?&]touch=1/.test(location.search) || (modoPassos && navigator.maxTouchPoints > 0);
+        document.addEventListener('pointerdown', function(e) {
+            if (e.pointerType === 'touch' || e.pointerType === 'pen') usaToque = true;
+            else if (e.pointerType === 'mouse' && !/[?&]touch=1/.test(location.search)) usaToque = false;
+        }, true);
+
+        const ehTexto = el => el && el.tagName === 'INPUT' && /^(text|search|)$/.test(el.getAttribute('type') || '') && !el.readOnly && !el.dataset.relogio;
+        function abrir(el) {
+            kbd.classList.add('aberto');
+            document.body.style.paddingBottom = '340px';
+            setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+        }
+        function fechar() { kbd.classList.remove('aberto'); document.body.style.paddingBottom = ''; }
+
+        document.addEventListener('focusin', e => { if (usaToque && ehTexto(e.target)) abrir(e.target); });
+        document.addEventListener('focusout', () => setTimeout(() => { if (!ehTexto(document.activeElement)) fechar(); }, 250));
+        kbd.addEventListener('mousedown', e => e.preventDefault());
+        kbd.addEventListener('pointerdown', e => e.preventDefault());
+        kbd.addEventListener('click', function(e) {
+            const b = e.target.closest('button');
+            if (!b) return;
+            const el = document.activeElement, c = b.dataset.c;
+            if (c === 'ok') { if (el) el.blur(); fechar(); return; }
+            if (!ehTexto(el)) return;
+            const a = el.selectionStart, z = el.selectionEnd;
+            if (c === '<') {
+                if (a === z && a > 0) el.setRangeText('', a - 1, z, 'end'); else el.setRangeText('', a, z, 'end');
+            } else {
+                const max = el.maxLength > 0 ? el.maxLength : 999;
+                if (el.value.length - (z - a) < max) el.setRangeText(c, a, z, 'end');
+            }
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+    })();
+
+    // Relógio 24h: um campo só ("13:30") com ícone de relógio. Ao tocar abre um relógio de toque
+    // (hora 00-23, depois minutos); no teclado físico dá para digitar (ex.: 1330). O <input type="time">
+    // original vira "hidden" e continua com "HH:MM", então a lógica de disponibilidade/validação não muda.
+    function montarRelogio24h(input) {
+        if (!input || (input.type !== 'text' && input.type !== 'time')) return;
+        const rotulo = document.querySelector(`label[for="${input.id}"]`);
+        input.type = 'hidden';
+        const caixa = document.createElement('div'); caixa.className = 'ag-clock';
+        const campo = document.createElement('input');
+        campo.type = 'text'; campo.className = 'ag-input'; campo.id = input.id + 'T';
+        campo.placeholder = '--:--'; campo.maxLength = 5; campo.autocomplete = 'off';
+        campo.inputMode = 'numeric'; campo.dataset.relogio = '1';
+        campo.setAttribute('aria-label', rotulo ? rotulo.textContent.trim() : 'Hora (24h)');
+        const icone = document.createElement('button'); icone.type = 'button'; icone.className = 'ag-clock-btn';
+        icone.setAttribute('aria-label', 'Abrir relógio'); icone.innerHTML = '<span class="material-icons-round">schedule</span>';
+        const painel = document.createElement('div'); painel.className = 'ag-clock-pop'; painel.hidden = true;
+        caixa.append(campo, icone, painel);
+        input.insertAdjacentElement('afterend', caixa);
+        if (rotulo) rotulo.setAttribute('for', campo.id);
+
+        const doisDig = n => String(n).padStart(2, '0');
+        function gravar(valor) {   // valor "HH:MM" ou ''
+            if (input.value === valor) return;
+            input.value = valor;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        function interpretar(txt, fechando) {
+            const d = txt.replace(/\D/g, '').slice(0, 4);
+            let hh = '', mm = '';
+            if (d.length >= 3) { hh = d.slice(0, d.length - 2); mm = d.slice(-2); }
+            else if (fechando && d.length >= 1) { hh = d; mm = '00'; }
+            if (hh === '' || +hh > 23 || +mm > 59) return '';
+            return doisDig(+hh) + ':' + mm;
+        }
+        campo.addEventListener('input', () => {
+            const d = campo.value.replace(/\D/g, '').slice(0, 4);
+            campo.value = d.length > 2 ? d.slice(0, 2) + ':' + d.slice(2) : d;
+            gravar(interpretar(campo.value, false));
+        });
+        campo.addEventListener('blur', () => {
+            if (painel.hidden === false) return;
+            const v = interpretar(campo.value, true);
+            campo.value = v; gravar(v);
+        });
+
+        // Painel de duas colunas (horas 00-23 | minutos 00-59), igual ao seletor nativo, mas em 24h
+        function desenhar() {
+            const [hAt, mAt] = (input.value || '').split(':');
+            let h = '<div class="ag-clock-cols"><div class="ag-clock-col" data-col="h"><div class="ag-clock-tit">Hora</div>';
+            for (let i = 0; i < 24; i++) h += `<button type="button" data-h="${doisDig(i)}" class="${hAt === doisDig(i) ? 'sel' : ''}">${doisDig(i)}</button>`;
+            h += '</div><div class="ag-clock-col" data-col="m"><div class="ag-clock-tit">Minuto</div>';
+            for (let i = 0; i < 60; i++) h += `<button type="button" data-m="${doisDig(i)}" class="${mAt === doisDig(i) ? 'sel' : ''}">${doisDig(i)}</button>`;
+            painel.innerHTML = h + '</div></div>';
+            painel.querySelectorAll('button.sel').forEach(b => { const c = b.parentElement; c.scrollTop = b.offsetTop - c.clientHeight / 2 + b.offsetHeight / 2; });
+        }
+        function abrirPainel() {
+            desenhar(); painel.classList.remove('acima', 'centro'); painel.hidden = false; caixa.classList.add('aberto');
+            // Sem espaço embaixo (barra do rodapé): abre para cima
+            const r = painel.getBoundingClientRect();
+            const barra = document.querySelector('.ag-bar');
+            const limite = barra ? barra.getBoundingClientRect().top : window.innerHeight;
+            if (r.bottom > limite) {
+                painel.classList.add('acima');
+                if (painel.getBoundingClientRect().top < 70) { painel.classList.remove('acima'); painel.classList.add('centro'); }
+            }
+            painel.querySelectorAll('button.sel').forEach(b => { const c = b.parentElement; c.scrollTop = b.offsetTop - c.clientHeight / 2 + b.offsetHeight / 2; });
+        }
+        function fecharPainel() { painel.hidden = true; caixa.classList.remove('aberto'); }
+        icone.addEventListener('click', () => painel.hidden ? abrirPainel() : fecharPainel());
+        campo.addEventListener('click', () => { if (painel.hidden) abrirPainel(); });
+        painel.addEventListener('click', e => {
+            const b = e.target.closest('button'); if (!b) return;
+            let [hh, mm] = (input.value || '').split(':');
+            if (b.dataset.h !== undefined) { hh = b.dataset.h; mm = mm || '00'; }
+            else { mm = b.dataset.m; hh = hh || doisDig(new Date().getHours()); }
+            const v = hh + ':' + mm;
+            campo.value = v; gravar(v); desenhar();
+            if (b.dataset.m !== undefined) fecharPainel();   // escolher o minuto conclui
+        });
+        document.addEventListener('pointerdown', e => { if (!painel.hidden && !caixa.contains(e.target)) fecharPainel(); }, true);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharPainel(); });
+    }
+    montarRelogio24h(document.getElementById('inputInicio'));
+    montarRelogio24h(document.getElementById('inputFim'));
+
+    // Data em português: um campo só "07/12/2026" com ícone de calendário. Abre um calendário em
+    // português (dias anteriores a hoje ficam desabilitados) e também aceita digitar (07122026).
+    // O <input type="date"> original vira "hidden" e guarda "AAAA-MM-DD"; quando o código define
+    // .value ou .min por programa, o campo visível acompanha.
+    function montarDataPt(input) {
+        if (!input || (input.type !== 'text' && input.type !== 'date')) return;
+        const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+        const DIAS = ['D','S','T','Q','Q','S','S'];
+        const rotulo = document.querySelector(`label[for="${input.id}"]`);
+        input.type = 'hidden';
+        const nativo = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        const caixa = document.createElement('div'); caixa.className = 'ag-clock ag-date';
+        const campo = document.createElement('input');
+        campo.type = 'text'; campo.className = 'ag-input'; campo.id = input.id + 'T';
+        campo.placeholder = 'DD/MM/AAAA'; campo.maxLength = 10; campo.autocomplete = 'off';
+        campo.inputMode = 'numeric'; campo.dataset.relogio = '1';
+        campo.setAttribute('aria-label', rotulo ? rotulo.textContent.trim() : 'Data');
+        const icone = document.createElement('button'); icone.type = 'button'; icone.className = 'ag-clock-btn';
+        icone.setAttribute('aria-label', 'Abrir calendário'); icone.innerHTML = '<span class="material-icons-round">calendar_month</span>';
+        const painel = document.createElement('div'); painel.className = 'ag-clock-pop ag-cal'; painel.hidden = true;
+        caixa.append(campo, icone, painel);
+        input.insertAdjacentElement('afterend', caixa);
+        if (rotulo) rotulo.setAttribute('for', campo.id);
+
+        const dois = n => String(n).padStart(2, '0');
+        const iso = (a, m, d) => `${a}-${dois(m)}-${dois(d)}`;
+        const paraTexto = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v.slice(8)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : '';
+        // Valor definido por programa (ex.: init da tela) atualiza o campo visível
+        Object.defineProperty(input, 'value', {
+            configurable: true,
+            get() { return nativo.get.call(this); },
+            set(v) { nativo.set.call(this, v); if (document.activeElement !== campo) campo.value = paraTexto(v); }
+        });
+        function gravar(valor) {
+            if (nativo.get.call(input) === valor) return;
+            nativo.set.call(input, valor);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        function interpretar(txt) {
+            const d = txt.replace(/\D/g, '');
+            if (d.length !== 8) return '';
+            const dia = +d.slice(0, 2), mes = +d.slice(2, 4), ano = +d.slice(4);
+            const t = new Date(ano, mes - 1, dia);
+            if (ano < 2000 || t.getFullYear() !== ano || t.getMonth() !== mes - 1 || t.getDate() !== dia) return '';
+            return iso(ano, mes, dia);
+        }
+        campo.addEventListener('input', () => {
+            const d = campo.value.replace(/\D/g, '').slice(0, 8);
+            campo.value = d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+            gravar(interpretar(campo.value));
+        });
+        campo.addEventListener('blur', () => { campo.value = paraTexto(nativo.get.call(input)); });
+
+        let mesVis = null;   // {a, m}
+        function desenhar() {
+            const sel = nativo.get.call(input), min = input.min || '';
+            const hoje = new Date(); const hojeIso = iso(hoje.getFullYear(), hoje.getMonth() + 1, hoje.getDate());
+            const { a, m } = mesVis;
+            const primeiro = new Date(a, m, 1).getDay(), total = new Date(a, m + 1, 0).getDate();
+            let h = `<div class="ag-cal-cab"><button type="button" data-nav="-1" aria-label="Mês anterior">‹</button><strong>${MESES[m]} ${a}</strong><button type="button" data-nav="1" aria-label="Próximo mês">›</button></div><div class="ag-cal-grade">`;
+            DIAS.forEach(x => h += `<span class="ag-cal-sem">${x}</span>`);
+            for (let i = 0; i < primeiro; i++) h += '<span></span>';
+            for (let d = 1; d <= total; d++) {
+                const v = iso(a, m + 1, d);
+                const cls = (v === sel ? 'sel ' : '') + (v === hojeIso ? 'hoje' : '');
+                h += `<button type="button" data-d="${v}" class="${cls}" ${min && v < min ? 'disabled' : ''}>${d}</button>`;
+            }
+            h += '</div><button type="button" class="ag-cal-hoje" data-hoje="1">Hoje</button>';
+            painel.innerHTML = h;
+        }
+        function abrirPainel() {
+            const base = nativo.get.call(input) || input.min || '';
+            const ref = /^\d{4}-\d{2}-\d{2}$/.test(base) ? new Date(+base.slice(0, 4), +base.slice(5, 7) - 1, 1) : new Date();
+            mesVis = { a: ref.getFullYear(), m: ref.getMonth() };
+            desenhar(); painel.classList.remove('acima', 'centro'); painel.hidden = false; caixa.classList.add('aberto');
+            const barra = document.querySelector('.ag-bar');
+            const limite = barra ? barra.getBoundingClientRect().top : window.innerHeight;
+            if (painel.getBoundingClientRect().bottom > limite) {
+                painel.classList.add('acima');
+                if (painel.getBoundingClientRect().top < 70) { painel.classList.remove('acima'); painel.classList.add('centro'); }
+            }
+        }
+        function fecharPainel() { painel.hidden = true; caixa.classList.remove('aberto'); }
+        icone.addEventListener('click', () => painel.hidden ? abrirPainel() : fecharPainel());
+        campo.addEventListener('click', () => { if (painel.hidden) abrirPainel(); });
+        painel.addEventListener('click', e => {
+            const b = e.target.closest('button'); if (!b || b.disabled) return;
+            if (b.dataset.nav) {
+                const n = new Date(mesVis.a, mesVis.m + (+b.dataset.nav), 1);
+                mesVis = { a: n.getFullYear(), m: n.getMonth() }; desenhar(); return;
+            }
+            let v = b.dataset.d;
+            if (b.dataset.hoje) { const t = new Date(); v = iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
+            if (!v || (input.min && v < input.min)) return;
+            campo.value = paraTexto(v); gravar(v); fecharPainel();
+        });
+        document.addEventListener('pointerdown', e => { if (!painel.hidden && !caixa.contains(e.target)) fecharPainel(); }, true);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharPainel(); });
+    }
+    montarDataPt(document.getElementById('inputDataUso'));
+    montarDataPt(document.getElementById('inputDataDev'));
 
     // Inicialização
     (function() {
@@ -809,8 +947,7 @@
         if (modo === 'express') {
             dataInput.value = dateString;
             inicioInput.value = "00:00"; // Para garantir que a API de disponibilidade pegue todos os itens do dia
-            fimInput.value = "23:59";
-            
+
             const dataDev = document.getElementById('inputDataDev');
             if (dataDev) {
                 dataDev.value = dateString;
@@ -818,11 +955,18 @@
             }
             carregarItens(dateString, "00:00", "23:59");
         } else {
+            // Sem horários sugeridos: o cliente informa data e horários para ver a disponibilidade
             dataInput.value = dateString;
             dataInput.min = dateString;
-            inicioInput.value = "07:00";
-            fimInput.value = "12:00";
-            carregarItens();
+        }
+
+        if (modoPassos) {
+            mostrarPasso(0);
+        } else {
+            // Tela principal: tudo visível ao mesmo tempo, com o botão de confirmar sempre disponível
+            document.querySelectorAll('.ag-step').forEach(s => s.classList.add('ativo'));
+            document.getElementById('btnSubmit').style.display = 'inline-flex';
+            atualizarResumo();
         }
     })();
 

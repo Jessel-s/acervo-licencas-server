@@ -102,6 +102,9 @@ def fixar_totem():
                         '--user-data-dir=C:\\ChromeTotem',
                         '--force-device-scale-factor=0.75',
                     ]
+                else:
+                    # Modo normal: impressão direta na impressora padrão (igual ao start do app)
+                    args += ['--kiosk-printing', '--user-data-dir=C:\\ChromeTotem']
                 args.append(url)
                 subprocess.Popen(args)
                 return True

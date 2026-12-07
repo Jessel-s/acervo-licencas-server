@@ -648,3 +648,45 @@ body:has(.login-card) {
 
 /* Dashboard: o cabecalho proprio (hero) substitui o titulo padrao da pagina */
 body:has(.dash-hero) .local-page-header { display: none; }
+
+/* ============================================================
+   MODO TOTEM: leitura facilitada (pessoas com dificuldade de visao)
+   O Chrome do totem roda em escala 75% (KIOSK_SCALE), o que encolhe
+   tudo. Como o sistema usa rem, subir a fonte-base aqui amplia todas
+   as telas do totem de uma vez, sem mexer no layout de cada uma.
+   Para ajustar o tamanho, mude apenas --totem-fonte.
+   ============================================================ */
+html:has(body[data-kiosk="1"]) { --totem-fonte: 17px; font-size: var(--totem-fonte); }
+
+body[data-kiosk="1"] { line-height: 1.45; }
+
+/* Campos e botoes: alvo de toque confortavel */
+body[data-kiosk="1"] input:not([type="checkbox"]):not([type="radio"]),
+body[data-kiosk="1"] select,
+body[data-kiosk="1"] textarea { min-height: 52px; font-size: 1.05rem; }
+body[data-kiosk="1"] button,
+body[data-kiosk="1"] .btn,
+body[data-kiosk="1"] .btn-primary,
+body[data-kiosk="1"] .btn-secondary { min-height: 52px; font-weight: 700; }
+
+/* Rotulos e textos de apoio mais legiveis (nada abaixo de ~14px reais) */
+body[data-kiosk="1"] label { font-size: 1rem; font-weight: 600; }
+body[data-kiosk="1"] small,
+body[data-kiosk="1"] .hint,
+body[data-kiosk="1"] .text-muted { font-size: .9rem; }
+
+/* Fonte propria do totem: Atkinson Hyperlegible (Braille Institute, licenca OFL).
+   Desenhada para baixa visao: I, l, 1, O e 0 sao bem distintos.
+   Fica embutida em static/fonts, entao funciona sem internet. */
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 400; font-style: normal; font-display: swap;
+  src: url('fonts/atkinson-hyperlegible-latin-400.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 700; font-style: normal; font-display: swap;
+  src: url('fonts/atkinson-hyperlegible-latin-700.woff2') format('woff2'); }
+
+/* Nao usar "*": os icones (Material Icons) tem fonte propria e quebrariam. */
+body[data-kiosk="1"],
+body[data-kiosk="1"] input, body[data-kiosk="1"] button,
+body[data-kiosk="1"] select, body[data-kiosk="1"] textarea,
+body[data-kiosk="1"] .swal2-popup { font-family: 'Atkinson Hyperlegible', 'IBM Plex Sans', Arial, sans-serif; }
+body[data-kiosk="1"] label, body[data-kiosk="1"] h1, body[data-kiosk="1"] h2,
+body[data-kiosk="1"] h3, body[data-kiosk="1"] h4 { font-family: inherit; }

@@ -1,69 +1,77 @@
 {% extends 'base.html' %}
 
-{% block page_title %}Imprimir Ticket de Reserva{% endblock %}
+{% block page_title %}Cupom da Reserva{% endblock %}
 
 {% block content %}
+{# Cupom para impressora térmica de 80 mm (área útil ~72 mm). O nome do arquivo foi mantido por causa do empacotamento. #}
+{% set limite_itens = 6 %}
 <style>
-    /* Otimizado para Impressora Térmica 58mm ESC/POS */
+    .top-header, .local-page-header, .kiosk-btn-voltar { display: none !important; }
+    .cupom-tela { max-width: 900px; margin: 0 auto; padding: 24px 16px 40px; display: flex; gap: 32px; justify-content: center; align-items: flex-start; flex-wrap: wrap; color: #17252d; }
     .ticket-preview {
-        width: 320px;
-        margin: 0 auto;
-        background: white;
-        color: black;
-        padding: 20px;
-        border-radius: 8px;
-        font-family: 'Courier New', Courier, monospace;
-        box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        width: 302px; /* 80 mm */
+        background: #fff; color: #000; padding: 18px 16px 26px;
+        font-family: 'Courier New', Courier, monospace; font-size: 13px; line-height: 1.35; text-align: center;
+        box-shadow: 0 14px 30px rgba(0,0,0,.22); position: relative;
     }
-    .ticket-content { text-align: center; font-size: 12px; line-height: 1.3; }
-    .ticket-content h1 { font-size: 16px; margin: 5px 0; text-transform: uppercase; font-weight: bold; }
-    .ticket-content .divider { border-top: 1px dashed #000; margin: 8px 0; }
-    .ticket-content .info-row { text-align: left; margin: 4px 0; word-wrap: break-word; }
-    .ticket-content .bold { font-weight: bold; }
-    .ticket-content .qr-container img { width: 180px; height: 180px; display: block; margin: 10px auto; }
-    .ticket-content .codigo-texto { font-size: 22px; font-weight: bold; margin: 5px 0 15px 0; letter-spacing: 3px; }
-    .ticket-content .footer { font-size: 10px; margin-top: 10px; }
+    .ticket-preview h1 { font-size: 20px; margin: 2px 0; text-transform: uppercase; font-weight: bold; }
+    .ticket-preview .divider { border-top: 1px dashed #000; margin: 9px 0; }
+    .ticket-preview .info-row { text-align: left; margin: 4px 0; word-wrap: break-word; }
+    .ticket-preview .bold { font-weight: bold; }
+    .ticket-preview .qr-container img { width: 190px; height: 190px; display: block; margin: 8px auto; }
+    .ticket-preview .codigo-texto { font-size: 26px; font-weight: bold; margin: 4px 0; letter-spacing: 4px; }
+    .ticket-preview .footer { font-size: 11px; }
+    .cupom-lado { max-width: 340px; text-align: left; }
+    .cupom-lado h2 { font-size: 1.7rem; margin: 6px 0 8px; }
+    .cupom-lado p { color: #53656e; font-size: 1rem; margin: 0 0 16px; }
+    .cupom-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 62px; border-radius: 14px; font-size: 1.2rem; font-weight: 700; cursor: pointer; text-decoration: none; margin-bottom: 10px; box-sizing: border-box; }
+    .cupom-btn.principal { background: #087f8c; color: #fff; border: 0; }
+    .cupom-btn.secundario { background: #fff; color: #17252d; border: 2px solid #cbd7da; }
 
+    @page { size: 80mm auto; margin: 0; }
     @media print {
-        body { background: white !important; }
-        .top-header, .local-page-header, .no-print { display: none !important; }
-        .content-wrapper { padding: 0 !important; }
-        .ticket-preview { width: 48mm; margin: 0; padding: 5mm 0; box-shadow: none; border-radius: 0; }
-        .ticket-content .qr-container img { width: 40mm; height: 40mm; }
+        body * { visibility: hidden !important; }
+        .ticket-preview, .ticket-preview * { visibility: visible !important; }
+        .ticket-preview { position: absolute; left: 0; top: 0; width: 72mm; padding: 3mm 0; box-shadow: none; margin: 0; }
+        .ticket-preview .qr-container img { width: 45mm; height: 45mm; }
     }
 </style>
 
-<div class="no-print" style="text-align: center; margin-bottom: 2rem;">
-    <button class="btn btn-primary" onclick="window.print()">
-        <span class="material-icons-round">print</span> Imprimir Ticket
-    </button>
-</div>
-
-<div class="ticket-preview">
-    <div class="ticket-content">
+<div class="cupom-tela">
+    <div class="ticket-preview">
         <h1>ACERVO TI</h1>
-        <div style="font-size: 14px;">TICKET DE RESERVA</div>
+        <div>TICKET DE RESERVA</div>
         <div class="divider"></div>
         <div class="info-row"><span class="bold">Solicitante:</span><br>{{ ag.solicitante }}</div>
         <div class="info-row"><span class="bold">Destino/Setor:</span><br>{{ ag.finalidade }}</div>
+        <div class="info-row"><span class="bold">Retirada:</span> {{ data_uso }} {{ hora_uso }}<br><span class="bold">Devolução:</span> {{ ag.horario_devolucao or '--:--' }}</div>
         <div class="divider"></div>
-        <div class="info-row bold">Equipamentos:</div>
-        <div class="info-row">{% if itens %}{{ itens | join(', ') }}{% else %}{{ ag.quantidade }} Item(s){% endif %}</div>
+        <div class="info-row"><span class="bold">Equipamentos:</span><br>
+            {% if itens %}
+                {{ itens | length }} item(ns)<br>{{ itens[:limite_itens] | join(', ') }}
+                {% if itens | length > limite_itens %}<br>+ {{ itens | length - limite_itens }} outros (lista completa no sistema){% endif %}
+            {% else %}
+                {{ ag.quantidade }} item(ns)
+            {% endif %}
+        </div>
         <div class="divider"></div>
-        <div style="margin-top: 10px; font-weight: bold;">Apresente no Carrinho:</div>
+        <div class="bold">Apresente no leitor:</div>
         <div class="qr-container"><img src="{{ url_for('gerar_qr', texto=codigo) }}" alt="QR Code"></div>
         <div class="codigo-texto">{{ codigo }}</div>
         <div class="divider"></div>
         <div class="footer">Gerado em: {{ data_criacao }}</div>
     </div>
-</div>
 
-<script>
-    // Dispara a impressão automaticamente ao carregar a página
-    window.onload = function() {
-        setTimeout(() => {
-            window.print();
-        }, 500);
-    };
-</script>
+    <div class="cupom-lado no-print">
+        <div style="font-size: 3.4rem;">✅</div>
+        <h2>Reserva confirmada</h2>
+        <p>Imprima o cupom e apresente o QR no leitor para liberar a porta na hora da retirada.</p>
+        <button type="button" class="cupom-btn principal" onclick="window.print()">
+            <span class="material-icons-round">print</span> Imprimir cupom
+        </button>
+        <a class="cupom-btn secundario" href="{{ url_for('kiosk_home') if request.args.get('kiosk') else url_for('agendamento') }}">
+            <span class="material-icons-round">check</span> Concluir
+        </a>
+    </div>
+</div>
 {% endblock %}

@@ -380,6 +380,25 @@ def check_license_access():
     if status in ['EXPIRED', 'INVALID'] and request.path != '/ativacao':
         return redirect(url_for('ativacao'))
 
+# --- PERFIL CLIENTE (só totem) ---
+# Quem tem perm_kiosk e NÃO é administrador (perm_config) só acessa as telas do totem.
+# Qualquer outra tela (dashboard, inventário, configurações...) volta para o /kiosk.
+PREFIXOS_CLIENTE_TOTEM = (
+    '/kiosk', '/agendamento', '/imprimir_ticket/', '/resgatar', '/sessoes/devolucao',
+    '/manutencao/novo', '/api/', '/static/', '/login', '/logout', '/favicon.ico',
+)
+
+def usuario_so_totem():
+    return bool(session.get('user_id')) and bool(session.get('perm_kiosk')) and not session.get('perm_config')
+
+@app.before_request
+def restringir_cliente_ao_totem():
+    if not usuario_so_totem():
+        return
+    if request.path.startswith(PREFIXOS_CLIENTE_TOTEM):
+        return
+    return redirect(url_for('kiosk_home'))
+
 # A rota '/bloqueado' foi removida por ser redundante.
 
 def limpar_reservas_expiradas():
@@ -953,8 +972,13 @@ def agendamento():
                 except Exception:
                     pass
 
-            import random
-            codigo_reserva = f"AG{random.randint(1000, 9999)}"
+            # Código sequencial e único: AG + (maior número já usado + 1), 6 dígitos.
+            # Códigos antigos (AG1234) continuam válidos e nunca são repetidos.
+            maior = 0
+            for (cod,) in db.session.query(Agendamento.codigo_reserva).filter(Agendamento.codigo_reserva.like('AG%')).all():
+                if cod and cod[2:].isdigit():
+                    maior = max(maior, int(cod[2:]))
+            codigo_reserva = f"AG{maior + 1:06d}"
             itens_limpos_str = ','.join(itens_validos)
 
             novo_agendamento = Agendamento(
@@ -975,7 +999,8 @@ def agendamento():
             db.session.commit() # CORREÇÃO: Salva o agendamento e a atualização de status no banco de dados.
             queue_booking_sync(novo_agendamento)
 
-            flash(f'Agendamento confirmado para <b>{solicitante}</b>!<br><div style="background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; margin: 15px 0;"><span style="color: #94a3b8; font-size: 0.9em;">Equipamentos reservados:</span><br><b style="color: #10b981; font-size: 1.1em; word-break: break-word;">{itens_formatados}</b></div>Código de Reserva:<br><span style="font-size: 1.8em; color: #10b981; letter-spacing: 2px;"><b>{codigo_reserva}</b></span>', 'success')
+            # Reserva confirmada: abre a tela do cupom (QR + código) para imprimir
+            return redirect(url_for('imprimir_ticket', codigo=codigo_reserva, kiosk=(is_kiosk or None)))
 
         if is_kiosk:
             return redirect(url_for('kiosk_home'))
@@ -1022,7 +1047,11 @@ def imprimir_ticket(codigo):
     try:
         data_criacao = ag.data_criacao.strftime('%d/%m/%Y %H:%M') if ag.data_criacao else 'N/A'
     except AttributeError:
-        data_criacao = 'N/A'
+        # data_criacao pode vir como texto (ex.: '2026-12-07 10:24:00')
+        try:
+            data_criacao = datetime.fromisoformat(str(ag.data_criacao)[:19]).strftime('%d/%m/%Y %H:%M')
+        except (ValueError, TypeError):
+            data_criacao = 'N/A'
 
     data_uso_fmt = datetime.strptime(ag.data_uso, '%Y-%m-%d').strftime('%d/%m/%Y') if ag.data_uso else 'Imediato'
     hora_ret = ag.horario_retirada if ag.horario_retirada else '--:--'

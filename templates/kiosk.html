@@ -14,6 +14,9 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="{{ url_for('static', filename='script.js') }}"></script>
     <style>
+        @font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 400; font-display: swap; src: url("{{ url_for('static', filename='fonts/atkinson-hyperlegible-latin-400.woff2') }}") format('woff2'); }
+        @font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 700; font-display: swap; src: url("{{ url_for('static', filename='fonts/atkinson-hyperlegible-latin-700.woff2') }}") format('woff2'); }
+
         .swal2-container { padding: 10px !important; }
         .swal2-popup:not(.swal2-toast) {
             width: min(82vw, 340px) !important;
@@ -89,7 +92,7 @@
             justify-content: center;
             align-items: center;
             background-color: #0f172a; /* Fundo escuro elegante */
-            font-family: Arial, sans-serif;
+            font-family: 'Atkinson Hyperlegible', Arial, sans-serif;
             overflow-y: auto; /* Permite rolagem no celular para sumir a barra nativa */
             -webkit-user-select: none; /* Bloqueia selecao de texto no touch */
             user-select: none;
@@ -104,7 +107,7 @@
         }
         .kiosk-subtitle {
             color: #94a3b8;
-            font-size: clamp(0.95rem, 2.4vmin, 2rem);
+            font-size: clamp(1.15rem, 2.8vmin, 2.2rem);
             margin-bottom: clamp(20px, 5vmin, 60px);
             text-align: center;
             padding: 0 10px;
@@ -123,7 +126,7 @@
             text-align: center;
             color: #e2e8f0;
             text-decoration: none;
-            font-size: clamp(1.1rem, 3vmin, 2.2rem);
+            font-size: clamp(1.25rem, 3.3vmin, 2.4rem);
             font-weight: bold;
             transition: all 0.3s ease;
             display: flex;
@@ -182,29 +185,30 @@
             transform: translateY(30px); transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
             box-sizing: border-box;
         }
-        .lock-box h2 { font-size: clamp(1.3rem, 3.5vmin, 2rem); }
-        .lock-box p { font-size: clamp(0.9rem, 2.4vmin, 1.1rem); }
+        .lock-box input, .lock-box button { font-family: inherit; }
+        .lock-box h2 { font-size: clamp(1.6rem, 4vmin, 2.4rem); }
+        .lock-box p { font-size: clamp(1.15rem, 2.8vmin, 1.5rem); }
         .kiosk-lock-overlay.active .lock-box { transform: translateY(0); }
         .lock-icon-container { margin-bottom: 20px; }
         .lock-input {
             width: 100%; padding: clamp(14px, 3vmin, 22px); margin-bottom: 20px; border-radius: 12px;
             border: 2px solid #334155; background: #0f172a; color: white;
-            font-size: clamp(1rem, 3vmin, 1.5rem); box-sizing: border-box; text-align: center;
+            font-size: clamp(1.15rem, 3.2vmin, 1.7rem); box-sizing: border-box; text-align: center;
             transition: border-color 0.3s;
         }
         .lock-input:focus { outline: none; border-color: #3b82f6; }
         .lock-btn {
             width: 100%; padding: clamp(14px, 3vmin, 22px); background: #3b82f6; color: white;
-            border: none; border-radius: 12px; font-size: clamp(1rem, 3vmin, 1.5rem); font-weight: bold;
+            border: none; border-radius: 12px; font-size: clamp(1.15rem, 3.2vmin, 1.7rem); font-weight: bold;
             cursor: pointer; transition: all 0.2s; margin-top: 10px;
             text-transform: uppercase; letter-spacing: 1px;
         }
         .lock-btn:active { background: #2563eb; transform: scale(0.97); }
         .lock-btn:disabled { opacity: 0.7; cursor: not-allowed; }
-        .lock-error { color: #ef4444; margin-top: 20px; display: none; font-weight: bold; font-size: 1.1rem;}
+        .lock-error { color: #ef4444; margin-top: 20px; display: none; font-weight: bold; font-size: 1.3rem;}
         
         .btn-admin-exit {
-            color: #64748b; font-size: 0.9rem; text-decoration: underline; 
+            color: #94a3b8; font-size: 1.15rem; text-decoration: underline; 
             margin-top: 20px; display: inline-block; cursor: pointer; transition: 0.2s;
         }
         .btn-admin-exit:hover { color: #ffffff; }
@@ -237,7 +241,7 @@
         <div class="lock-box">
             <div class="lock-icon-container"><span style="font-size: 5rem;">🔒</span></div>
             <h2 style="color: white; margin-bottom: 10px; font-size: 2rem;">Totem Bloqueado</h2>
-            <p style="color: #94a3b8; margin-bottom: 30px; font-size: 1.1rem;">Insira suas credenciais para acessar</p>
+            <p style="color: #94a3b8; margin-bottom: 30px; font-size: 1.3rem;">Insira suas credenciais para acessar</p>
             
             <input type="text" id="lock-username" class="lock-input" placeholder="Usuário" autocomplete="off">
             <input type="password" id="lock-password" class="lock-input" placeholder="Senha">
