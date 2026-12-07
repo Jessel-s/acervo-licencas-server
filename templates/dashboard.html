@@ -3,10 +3,288 @@
 {% block page_title %}Visão Geral{% endblock %}
 
 {% block content %}
-<!-- MÉTRICAS PRINCIPAIS -->
-<div id="sync-status" role="status" aria-live="polite" style="display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; font-size: .82rem; font-weight: 700;">
-    <span style="color: #475569;">Consultando sincronização...</span>
+<!-- CABEÇALHO DO PAINEL -->
+<section class="dash-hero">
+    <div class="dash-hero-copy">
+        <span class="dash-hero-date" id="dash-date"></span>
+        <h2 class="dash-hero-title">Olá, {{ session.username }}</h2>
+        <p class="dash-hero-text">Resumo da operação do parque de ativos.</p>
+        <div id="sync-status" role="status" aria-live="polite">
+            <span style="color: #475569;">Consultando sincronização...</span>
+        </div>
+    </div>
+    <div class="dash-hero-meter" style="--pct: {{ taxa_utilizacao }};" title="Taxa de utilização do parque">
+        <div class="dash-hero-ring"><strong>{{ taxa_utilizacao }}%</strong></div>
+        <span class="dash-hero-meter-label">Taxa de utilização</span>
+    </div>
+</section>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const el = document.getElementById('dash-date');
+        if (el) {
+            const t = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+            el.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+        }
+    });
+</script>
+
+<!-- INDICADORES PRINCIPAIS -->
+<div class="kpi-grid kpi-grid--main">
+    <div class="kpi kpi--lg kpi--info">
+        <span class="kpi-icon"><span class="material-icons-round">dns</span></span>
+        <div class="kpi-body"><span class="kpi-label">Total de Ativos</span><strong class="kpi-value">{{ total }}</strong></div>
+    </div>
+    <div class="kpi kpi--lg kpi--success">
+        <span class="kpi-icon"><span class="material-icons-round">check_circle</span></span>
+        <div class="kpi-body"><span class="kpi-label">Disponíveis</span><strong class="kpi-value">{{ disponiveis }}</strong></div>
+    </div>
+    <div class="kpi kpi--lg kpi--primary">
+        <span class="kpi-icon"><span class="material-icons-round">assignment_ind</span></span>
+        <div class="kpi-body"><span class="kpi-label">Em Uso</span><strong class="kpi-value">{{ em_uso }}</strong></div>
+    </div>
+    <div class="kpi kpi--lg kpi--violet">
+        <span class="kpi-icon"><span class="material-icons-round">bookmark_added</span></span>
+        <div class="kpi-body"><span class="kpi-label">Reservados</span><strong class="kpi-value">{{ reservados }}</strong></div>
+    </div>
 </div>
+<div class="kpi-grid kpi-grid--sub">
+    <div class="kpi kpi--sm kpi--warning">
+        <span class="kpi-icon"><span class="material-icons-round">build</span></span>
+        <div class="kpi-body"><span class="kpi-label">Em Manutenção</span><strong class="kpi-value">{{ manutencao }}</strong></div>
+    </div>
+    <div class="kpi kpi--sm kpi--danger">
+        <span class="kpi-icon"><span class="material-icons-round">schedule</span></span>
+        <div class="kpi-body"><span class="kpi-label">Devoluções em Atraso</span><strong class="kpi-value">{{ emprestimos_atrasados }}</strong></div>
+    </div>
+    <div class="kpi kpi--sm kpi--neutral kpi--link" onclick="window.location='{{ url_for('inventory.inventario') }}?status=Inativo'">
+        <span class="kpi-icon"><span class="material-icons-round">archive</span></span>
+        <div class="kpi-body"><span class="kpi-label">Inativos / Expurgados</span><strong class="kpi-value">{{ inativos }}</strong></div>
+    </div>
+</div>
+
+<div class="panel-grid">
+<section class="panel">
+        <header class="panel-head"><h3>Estado do Parque</h3></header>
+        <div class="chart-box" style="height: 280px;">
+            <canvas id="chartParque"></canvas>
+        </div>
+    </section>
+<section class="panel">
+        <header class="panel-head"><h3>Movimentação (Últimos 7 Dias)</h3></header>
+        <div class="chart-box" style="height: 300px;">
+            <canvas id="chartMovimentacao"></canvas>
+        </div>
+    </section>
+</div>
+
+<div class="panel-grid">
+<section class="panel">
+    <header class="panel-head"><h3>Distribuição por Tipo</h3></header>
+    <div class="type-bars">
+        {% for item in por_tipo %}
+        <div class="type-bar">
+            <span class="type-bar-icon">
+                {% if item['tipo'] == 'Notebook' %}
+                    <span class="material-icons-round">laptop</span>
+                {% elif item['tipo'] == 'Projetor' %}
+                    <span class="material-icons-round">videocam</span>
+                {% elif item['tipo'] == 'Tablet' %}
+                    <span class="material-icons-round">tablet_mac</span>
+                {% else %}
+                    <span class="material-icons-round">devices</span>
+                {% endif %}
+            </span>
+            <div class="type-bar-main">
+                <div class="type-bar-top"><span class="type-bar-name">{{ item['tipo'] }}</span><strong class="type-bar-qty">{{ item['qtd'] }}</strong></div>
+                <div class="type-bar-track"><div class="type-bar-fill" style="width: {{ ((item['qtd'] / total * 100) if total else 0)|round(1) }}%;"></div></div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+<section class="panel">
+        <header class="panel-head">
+            <h3>Chamados Abertos (Help Desk)</h3>
+            <span class="pill pill--danger">{{ total_chamados_abertos }}</span>
+        </header>
+        {% if chamados_abertos %}
+        <div class="panel-scroll">
+            <table class="table-std">
+                <thead>
+                    <tr>
+                        <th>Ativo</th>
+                        <th>Problema</th>
+                        <th>Prioridade</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ch in chamados_abertos %}
+                    <tr>
+                        <td class="cell-strong">{{ ch.notebook_id }}</td>
+                        <td class="cell-muted">{{ ch.tipo_problema }}</td>
+                        <td>
+                            {% if ch.prioridade == 'Alta' %}
+                                <span class="pill pill--danger">Alta</span>
+                            {% elif ch.prioridade == 'Baixa' %}
+                                <span class="pill pill--muted">Baixa</span>
+                            {% else %}
+                                <span class="pill pill--warning">Normal</span>
+                            {% endif %}
+                        </td>
+                        <td class="cell-muted">{{ ch.status }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <span class="material-icons-round">verified</span>
+            <p>Nenhum chamado aberto. Tudo em ordem!</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+
+<div class="panel-grid">
+<section class="panel">
+        <header class="panel-head">
+            <h3>Equipamentos em Uso</h3>
+            <span class="pill pill--primary">{{ em_uso_agora|length }}</span>
+        </header>
+
+        <div class="panel-scroll">
+            {% if em_uso_agora %}
+            <table class="table-std">
+                <thead>
+                    <tr>
+                        <th>Ativo</th>
+                        <th>Destino</th>
+                        <th>Saída</th>
+                        <th style="text-align: center;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in em_uso_agora %}
+                    <tr>
+                        <td class="cell-strong">{{ item['id'] }}</td>
+                        <td class="cell-muted">{{ item['localizacao'] }}</td>
+                        <td class="cell-muted">
+                            {% if item['data_saida'] %}
+                                {{ item['data_saida'][11:16] }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td style="text-align: center;">
+                            {% if item['alerta_atraso'] %}
+                                <span class="pill pill--danger" title="Possível atraso">{{ item['tempo_decorrido'] }}</span>
+                            {% else %}
+                                <span class="pill pill--primary">{{ item['tempo_decorrido'] }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="empty-state">
+                <span class="material-icons-round">check_circle_outline</span>
+                <p>Nenhum equipamento em uso no momento.</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+<section class="panel">
+        <header class="panel-head">
+            <h3>Agendamentos de Hoje</h3>
+            <span class="pill pill--info">{{ agendamentos_hoje|length }}</span>
+        </header>
+        {% if agendamentos_hoje %}
+        <div class="panel-scroll">
+            <table class="table-std">
+                <thead>
+                    <tr>
+                        <th>Solicitante</th>
+                        <th>Horário</th>
+                        <th style="text-align: center;">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ag in agendamentos_hoje %}
+                    <tr>
+                        <td class="cell-strong">
+                            {{ ag.solicitante }}
+                            {% if ag.codigo_reserva %}<br><span class="code-tag">{{ ag.codigo_reserva }}</span>{% endif %}
+                        </td>
+                        <td class="cell-muted">{{ ag.horario_retirada }} - {{ ag.horario_devolucao }}</td>
+                        <td style="text-align: center;">
+                            <div class="row-actions">
+                                {% if session.perm_config or ag.solicitante == session.username %}
+                                <a href="{{ url_for('movements.registrar_sessao', agendamento_id=ag.id) }}" class="btn btn-primary btn-icon" title="Mover para Saída">
+                                    <span class="material-icons-round">launch</span>
+                                </a>
+                                <a href="{{ url_for('cancelar_agendamento', id=ag.id) }}" class="btn btn-danger btn-icon" onclick="return confirm('ATENÇÃO: Deseja cancelar TODO o agendamento desta pessoa?')" title="Cancelar Agendamento Completo">
+                                    <span class="material-icons-round">close</span>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <span class="material-icons-round">event_available</span>
+            <p>Livre. Nenhum agendamento para hoje.</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+
+<div class="panel-grid panel-grid--single">
+<section class="panel panel--wide">
+        <header class="panel-head"><h3>Cronograma Futuro</h3></header>
+
+        {% if not previsao_agenda %}
+            <div class="empty-state">
+                <span class="material-icons-round">event_busy</span>
+                <p>Nenhuma reserva futura.</p>
+            </div>
+        {% else %}
+            <div class="panel-scroll">
+                {% for dia in previsao_agenda %}
+                <div class="agenda-day">
+                    <div class="agenda-date">
+                        <div class="agenda-date-num">{{ dia.data }}</div>
+                        <div class="agenda-date-dow">{{ dia.dia_sem }}</div>
+                    </div>
+
+                    <div class="agenda-items">
+                        {% for item in dia.itens %}
+                        <div class="agenda-item">
+                            {% if session.perm_config and item.agendamento_id %}
+                                <a href="{{ url_for('cancelar_agendamento', id=item.agendamento_id) }}" onclick="return confirm('ATENÇÃO: Ao clicar aqui, você cancelará TODO o agendamento desta pessoa. Deseja continuar?')" class="agenda-item-cancel" title="Cancelar Agendamento Completo"><span class="material-icons-round">close</span></a>
+                            {% endif %}
+                            <span class="agenda-item-time">{{ item.hora }}</span>
+                            <span class="agenda-item-id">{{ item.id }}</span>
+                            <div class="agenda-item-meta">
+                                <span>{{ item.prof }}</span>
+                                {% if item.codigo %}<span class="agenda-item-code">{{ item.codigo }}</span>{% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </section>
+</div>
+
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         const status = document.getElementById('sync-status');
@@ -61,301 +339,6 @@
         setInterval(refreshStatus, 15000);
     });
 </script>
-
-<!-- AÇÕES RÁPIDAS (atalhos grandes, estilo totem) -->
-<nav class="quick-actions" aria-label="Ações rápidas">
-    <a href="{{ url_for('movements.registrar_sessao') }}" class="quick-tile quick-tile--primary">
-        <span class="quick-tile-icon"><span class="material-icons-round">add</span></span>
-        <span class="quick-tile-label">Nova Saída</span>
-    </a>
-    <a href="#" onclick="abrirResgateAgendamento(event)" class="quick-tile quick-tile--info">
-        <span class="quick-tile-icon"><span class="material-icons-round">key</span></span>
-        <span class="quick-tile-label">Resgatar Reserva</span>
-    </a>
-    <a href="{{ url_for('movements.registrar_devolucao') }}" class="quick-tile quick-tile--success">
-        <span class="quick-tile-icon"><span class="material-icons-round">assignment_return</span></span>
-        <span class="quick-tile-label">Receber Devolução</span>
-    </a>
-    <a href="{{ url_for('inventory.cadastro') }}" class="quick-tile quick-tile--violet">
-        <span class="quick-tile-icon"><span class="material-icons-round">add_circle_outline</span></span>
-        <span class="quick-tile-label">Novo Ativo</span>
-    </a>
-    <a href="{{ url_for('atalhos_acesso') }}" class="quick-tile quick-tile--neutral" target="_blank">
-        <span class="quick-tile-icon"><span class="material-icons-round">print</span></span>
-        <span class="quick-tile-label">Imprimir QRs</span>
-    </a>
-    {% if session.perm_almoxarifado and almox_kpis %}
-    <a href="{{ url_for('storeroom.dashboard') }}" class="quick-tile quick-tile--rose">
-        <span class="quick-tile-icon"><span class="material-icons-round">inventory</span></span>
-        <span class="quick-tile-label">Almoxarifado</span>
-    </a>
-    {% endif %}
-</nav>
-
-<!-- MÉTRICAS PRINCIPAIS -->
-<div class="kpi-grid">
-    <div class="kpi kpi--info">
-        <span class="kpi-icon"><span class="material-icons-round">dns</span></span>
-        <div class="kpi-body"><span class="kpi-label">Total de Ativos</span><strong class="kpi-value">{{ total }}</strong></div>
-    </div>
-    <div class="kpi kpi--success">
-        <span class="kpi-icon"><span class="material-icons-round">check_circle</span></span>
-        <div class="kpi-body"><span class="kpi-label">Disponíveis</span><strong class="kpi-value">{{ disponiveis }}</strong></div>
-    </div>
-    <div class="kpi kpi--primary">
-        <span class="kpi-icon"><span class="material-icons-round">assignment_ind</span></span>
-        <div class="kpi-body"><span class="kpi-label">Em Uso</span><strong class="kpi-value">{{ em_uso }}</strong></div>
-    </div>
-    <div class="kpi kpi--warning">
-        <span class="kpi-icon"><span class="material-icons-round">build</span></span>
-        <div class="kpi-body"><span class="kpi-label">Em Manutenção</span><strong class="kpi-value">{{ manutencao }}</strong></div>
-    </div>
-    <div class="kpi kpi--violet">
-        <span class="kpi-icon"><span class="material-icons-round">bookmark_added</span></span>
-        <div class="kpi-body"><span class="kpi-label">Reservados</span><strong class="kpi-value">{{ reservados }}</strong></div>
-    </div>
-    <div class="kpi kpi--neutral kpi--link" onclick="window.location='{{ url_for('inventory.inventario') }}?status=Inativo'">
-        <span class="kpi-icon"><span class="material-icons-round">archive</span></span>
-        <div class="kpi-body"><span class="kpi-label">Inativos / Expurgados</span><strong class="kpi-value">{{ inativos }}</strong></div>
-    </div>
-    <div class="kpi kpi--danger">
-        <span class="kpi-icon"><span class="material-icons-round">schedule</span></span>
-        <div class="kpi-body"><span class="kpi-label">Devoluções em Atraso</span><strong class="kpi-value">{{ emprestimos_atrasados }}</strong></div>
-    </div>
-    <div class="kpi kpi--primary">
-        <span class="kpi-icon"><span class="material-icons-round">trending_up</span></span>
-        <div class="kpi-body"><span class="kpi-label">Taxa de Utilização</span><strong class="kpi-value">{{ taxa_utilizacao }}%</strong></div>
-    </div>
-</div>
-
-<h3 class="section-title">Distribuição por Tipo</h3>
-<div class="type-grid">
-    {% for item in por_tipo %}
-    <div class="type-chip">
-        <span class="type-chip-icon">
-            {% if item['tipo'] == 'Notebook' %}
-                <span class="material-icons-round">laptop</span>
-            {% elif item['tipo'] == 'Projetor' %}
-                <span class="material-icons-round">videocam</span>
-            {% elif item['tipo'] == 'Tablet' %}
-                <span class="material-icons-round">tablet_mac</span>
-            {% else %}
-                <span class="material-icons-round">devices</span>
-            {% endif %}
-        </span>
-        <div>
-            <div class="type-chip-name">{{ item['tipo'] }}</div>
-            <div class="type-chip-qty">{{ item['qtd'] }}</div>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
-<!-- PAINEL GERENCIAL: ESTADO DO PARQUE + CHAMADOS -->
-<div class="panel-grid">
-    <section class="panel">
-        <header class="panel-head"><h3>Estado do Parque</h3></header>
-        <div class="chart-box" style="height: 280px;">
-            <canvas id="chartParque"></canvas>
-        </div>
-    </section>
-
-    <section class="panel">
-        <header class="panel-head">
-            <h3>Chamados Abertos (Help Desk)</h3>
-            <span class="pill pill--danger">{{ total_chamados_abertos }}</span>
-        </header>
-        {% if chamados_abertos %}
-        <div class="panel-scroll">
-            <table class="table-std">
-                <thead>
-                    <tr>
-                        <th>Ativo</th>
-                        <th>Problema</th>
-                        <th>Prioridade</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for ch in chamados_abertos %}
-                    <tr>
-                        <td class="cell-strong">{{ ch.notebook_id }}</td>
-                        <td class="cell-muted">{{ ch.tipo_problema }}</td>
-                        <td>
-                            {% if ch.prioridade == 'Alta' %}
-                                <span class="pill pill--danger">Alta</span>
-                            {% elif ch.prioridade == 'Baixa' %}
-                                <span class="pill pill--muted">Baixa</span>
-                            {% else %}
-                                <span class="pill pill--warning">Normal</span>
-                            {% endif %}
-                        </td>
-                        <td class="cell-muted">{{ ch.status }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="empty-state">
-            <span class="material-icons-round">verified</span>
-            <p>Nenhum chamado aberto. Tudo em ordem!</p>
-        </div>
-        {% endif %}
-    </section>
-</div>
-
-<!-- ÁREA DE INTELIGÊNCIA E MONITORAMENTO -->
-<div class="panel-grid">
-
-    <!-- 1. Gráfico de Movimentação -->
-    <section class="panel">
-        <header class="panel-head"><h3>Movimentação (Últimos 7 Dias)</h3></header>
-        <div class="chart-box" style="height: 300px;">
-            <canvas id="chartMovimentacao"></canvas>
-        </div>
-    </section>
-
-    <!-- 2. Lista de Empréstimos Ativos -->
-    <section class="panel">
-        <header class="panel-head">
-            <h3>Equipamentos em Uso</h3>
-            <span class="pill pill--primary">{{ em_uso_agora|length }}</span>
-        </header>
-
-        <div class="panel-scroll">
-            {% if em_uso_agora %}
-            <table class="table-std">
-                <thead>
-                    <tr>
-                        <th>Ativo</th>
-                        <th>Destino</th>
-                        <th>Saída</th>
-                        <th style="text-align: center;">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in em_uso_agora %}
-                    <tr>
-                        <td class="cell-strong">{{ item['id'] }}</td>
-                        <td class="cell-muted">{{ item['localizacao'] }}</td>
-                        <td class="cell-muted">
-                            {% if item['data_saida'] %}
-                                {{ item['data_saida'][11:16] }}
-                            {% else %}
-                                -
-                            {% endif %}
-                        </td>
-                        <td style="text-align: center;">
-                            {% if item['alerta_atraso'] %}
-                                <span class="pill pill--danger" title="Possível atraso">{{ item['tempo_decorrido'] }}</span>
-                            {% else %}
-                                <span class="pill pill--primary">{{ item['tempo_decorrido'] }}</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-            {% else %}
-            <div class="empty-state">
-                <span class="material-icons-round">check_circle_outline</span>
-                <p>Nenhum equipamento em uso no momento.</p>
-            </div>
-            {% endif %}
-        </div>
-    </section>
-</div>
-
-<!-- 3. Agendamentos e Calendário Visual -->
-<div class="panel-grid">
-    <section class="panel">
-        <header class="panel-head">
-            <h3>Agendamentos de Hoje</h3>
-            <span class="pill pill--info">{{ agendamentos_hoje|length }}</span>
-        </header>
-        {% if agendamentos_hoje %}
-        <div class="panel-scroll">
-            <table class="table-std">
-                <thead>
-                    <tr>
-                        <th>Solicitante</th>
-                        <th>Horário</th>
-                        <th style="text-align: center;">Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for ag in agendamentos_hoje %}
-                    <tr>
-                        <td class="cell-strong">
-                            {{ ag.solicitante }}
-                            {% if ag.codigo_reserva %}<br><span class="code-tag">{{ ag.codigo_reserva }}</span>{% endif %}
-                        </td>
-                        <td class="cell-muted">{{ ag.horario_retirada }} - {{ ag.horario_devolucao }}</td>
-                        <td style="text-align: center;">
-                            <div class="row-actions">
-                                {% if session.perm_config or ag.solicitante == session.username %}
-                                <a href="{{ url_for('movements.registrar_sessao', agendamento_id=ag.id) }}" class="btn btn-primary btn-icon" title="Mover para Saída">
-                                    <span class="material-icons-round">launch</span>
-                                </a>
-                                <a href="{{ url_for('cancelar_agendamento', id=ag.id) }}" class="btn btn-danger btn-icon" onclick="return confirm('ATENÇÃO: Deseja cancelar TODO o agendamento desta pessoa?')" title="Cancelar Agendamento Completo">
-                                    <span class="material-icons-round">close</span>
-                                </a>
-                                {% endif %}
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="empty-state">
-            <span class="material-icons-round">event_available</span>
-            <p>Livre. Nenhum agendamento para hoje.</p>
-        </div>
-        {% endif %}
-    </section>
-
-    <section class="panel">
-        <header class="panel-head"><h3>Cronograma Futuro</h3></header>
-
-        {% if not previsao_agenda %}
-            <div class="empty-state">
-                <span class="material-icons-round">event_busy</span>
-                <p>Nenhuma reserva futura.</p>
-            </div>
-        {% else %}
-            <div class="panel-scroll">
-                {% for dia in previsao_agenda %}
-                <div class="agenda-day">
-                    <div class="agenda-date">
-                        <div class="agenda-date-num">{{ dia.data }}</div>
-                        <div class="agenda-date-dow">{{ dia.dia_sem }}</div>
-                    </div>
-
-                    <div class="agenda-items">
-                        {% for item in dia.itens %}
-                        <div class="agenda-item">
-                            {% if session.perm_config and item.agendamento_id %}
-                                <a href="{{ url_for('cancelar_agendamento', id=item.agendamento_id) }}" onclick="return confirm('ATENÇÃO: Ao clicar aqui, você cancelará TODO o agendamento desta pessoa. Deseja continuar?')" class="agenda-item-cancel" title="Cancelar Agendamento Completo"><span class="material-icons-round">close</span></a>
-                            {% endif %}
-                            <span class="agenda-item-time">{{ item.hora }}</span>
-                            <span class="agenda-item-id">{{ item.id }}</span>
-                            <div class="agenda-item-meta">
-                                <span>{{ item.prof }}</span>
-                                {% if item.codigo %}<span class="agenda-item-code">{{ item.codigo }}</span>{% endif %}
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-        {% endif %}
-    </section>
-</div>
-
 
 <!-- Chart.js CDN -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
