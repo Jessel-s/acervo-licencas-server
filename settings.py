@@ -44,9 +44,22 @@ def configuracoes():
     colegio_id = os.environ.get('COLEGIO_ID', 'Não ativado')
     serial_pdv = os.environ.get('PDV_SERIAL', 'Não ativado')
 
+    try:
+        import email_cupom
+    except ImportError:  # pacote sem o modulo de e-mail: a secao fica apenas desativada
+        email_cupom = None
+
+    def _cfg(chave):
+        item = db.session.get(ConfiguracaoSistema, chave)
+        return item.valor if item and item.valor is not None else ''
+
     return render_template(
         'configuracoes.html',
         users=users,
+        email_disponivel=email_cupom is not None,
+        email_cupom_ativo=bool(email_cupom) and _cfg(email_cupom.CHAVE_ATIVO) == '1',
+        email_nome_remetente=_cfg(email_cupom.CHAVE_NOME) if email_cupom else '',
+        email_responder_para=_cfg(email_cupom.CHAVE_RESPONDER) if email_cupom else '',
         status=g.license_status,
         days=g.days_left,
         url_acesso=url_acesso,
@@ -70,6 +83,34 @@ def salvar_iot():
     db.session.add(config)
     db.session.commit()
     flash(f'Porta USB do ESP32 salva: {porta}.', 'success')
+    return redirect(url_for('settings.configuracoes'))
+
+@settings_bp.route('/configuracoes/salvar_email', methods=['POST'])
+@permission_required('perm_config')
+def salvar_email():
+    """Opcoes do e-mail do cupom. Nenhuma chave/senha e guardada aqui: o envio usa a Edge Function."""
+    try:
+        import email_cupom
+    except ImportError:
+        flash('Este pacote não inclui o envio de e-mail do cupom.', 'error')
+        return redirect(url_for('settings.configuracoes'))
+    ativo = '1' if request.form.get('email_cupom_ativo') else '0'
+    nome = email_cupom.limpar_nome(request.form.get('email_nome_remetente', ''))
+    responder = (request.form.get('email_responder_para') or '').strip()
+    if responder and not email_cupom.email_valido(responder):
+        flash('O e-mail para respostas parece inválido. Confira e tente de novo.', 'error')
+        return redirect(url_for('settings.configuracoes'))
+
+    for chave, valor in (
+        (email_cupom.CHAVE_ATIVO, ativo),
+        (email_cupom.CHAVE_NOME, nome),
+        (email_cupom.CHAVE_RESPONDER, responder),
+    ):
+        config = db.session.get(ConfiguracaoSistema, chave) or ConfiguracaoSistema(chave=chave)
+        config.valor = valor
+        db.session.add(config)
+    db.session.commit()
+    flash('Configuração de e-mail do cupom salva.', 'success')
     return redirect(url_for('settings.configuracoes'))
 
 @settings_bp.route('/configuracoes/fixar_totem', methods=['POST'])

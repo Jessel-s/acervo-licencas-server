@@ -26,6 +26,7 @@
     .cupom-lado p { color: #53656e; font-size: 1rem; margin: 0 0 16px; }
     .cupom-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 62px; border-radius: 14px; font-size: 1.2rem; font-weight: 700; cursor: pointer; text-decoration: none; margin-bottom: 10px; box-sizing: border-box; }
     .cupom-btn.principal { background: #087f8c; color: #fff; border: 0; }
+    .cupom-email-msg { min-height: 1.4em; margin: 0 0 12px; color: #5a6c73; font-size: 1rem; text-align: center; }
     .cupom-btn.secundario { background: #fff; color: #17252d; border: 2px solid #cbd7da; }
 
     @page { size: 80mm auto; margin: 0; }
@@ -66,12 +67,44 @@
         <div style="font-size: 3.4rem;">✅</div>
         <h2>Reserva confirmada</h2>
         <p>Imprima o cupom e apresente o QR no leitor para liberar a porta na hora da retirada.</p>
-        <button type="button" class="cupom-btn principal" onclick="window.print()">
+        <button type="button" class="cupom-btn principal" onclick="imprimirCupom()">
             <span class="material-icons-round">print</span> Imprimir cupom
         </button>
+        <p id="cupomEmailMsg" class="cupom-email-msg" role="status" aria-live="polite"></p>
         <a class="cupom-btn secundario" href="{{ url_for('kiosk_home') if request.args.get('kiosk') else url_for('agendamento') }}">
             <span class="material-icons-round">check</span> Concluir
         </a>
     </div>
 </div>
+
+<script>
+    // Imprime na hora. O pedido de copia por e-mail vai em segundo plano e NUNCA atrasa nem
+    // impede a impressao (se der erro ou estiver sem internet, o sistema tenta de novo depois).
+    (function () {
+        var url = "{{ url_for('enviar_cupom_email', codigo=codigo) }}";
+        var token = "{{ csrf_token() }}";
+        var pedido = false;
+        var textos = {
+            enfileirado: function (d) { return 'Uma cópia será enviada para ' + d.email + '.'; },
+            ja_pendente: function (d) { return 'A cópia para ' + d.email + ' já está a caminho.'; },
+            ja_enviado: function (d) { return 'A cópia deste cupom já foi enviada para ' + d.email + '.'; },
+            sem_email: function () { return 'Seu usuário não tem e-mail cadastrado; a cópia não foi enviada.'; }
+        };
+        window.imprimirCupom = function () {
+            if (!pedido) {
+                pedido = true;
+                try {   // assincrono: sai antes do print() e nao atrasa a impressao
+                    fetch(url, { method: 'POST', headers: { 'X-CSRFToken': token }, keepalive: true, credentials: 'same-origin' })
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) {
+                            var f = textos[d && d.estado];
+                            if (f) document.getElementById('cupomEmailMsg').textContent = f(d);
+                        })
+                        .catch(function () {});
+                } catch (e) { /* ignora: a impressao segue normalmente */ }
+            }
+            window.print();
+        };
+    })();
+</script>
 {% endblock %}

@@ -58,6 +58,7 @@ jobs:
           - webhook-pagamento
           - gerenciar-clientes
           - sincronizar-operacoes
+          - enviar-cupom
     steps:
       - name: Baixar codigo
         uses: actions/checkout@v4

@@ -29,7 +29,7 @@ from movements import movements_bp # Importa o novo Blueprint de Movimentações
 from maintenance import maintenance_bp # Importa o novo Blueprint de Manutenção
 from settings import settings_bp # Importa o novo Blueprint de Configurações
 from storeroom import storeroom_bp # Importa o Blueprint de Almoxarifado
-from models import db, Ativo, Historico, SessaoUso, Agendamento, AlmoxProduto, Problema # Importação já existe
+from models import db, Ativo, Historico, SessaoUso, Agendamento, AlmoxProduto, Problema, ConfiguracaoSistema # Importação já existe
 from utils import trigger_iot_relay
 from availability import is_available_after_return, parse_datetime_value, schedule_start
 from backup import create_database_backup
@@ -107,6 +107,18 @@ def start_background_sync():
         SYNC_INTERVAL_SECONDS,
         app.logger.info,
     )
+
+
+def start_email_worker():
+    """Fila de reenvio do cupom por e-mail (nunca bloqueia impressao nem reserva)."""
+    if not app.config['SUPABASE_ENABLED']:
+        return None
+    try:
+        import email_cupom
+    except ImportError:
+        app.logger.warning('Modulo email_cupom ausente neste pacote: copia do cupom por e-mail desativada.')
+        return None
+    return email_cupom.iniciar_worker(os.path.join(basedir, 'sync_queue.db'), 60, app.logger.info)
 
 
 def tentar_restauracao_automatica():
@@ -1060,6 +1072,54 @@ def imprimir_ticket(codigo):
     return render_template('ticket_58mm.html', ag=ag, itens=itens_list, codigo=codigo.upper(), data_criacao=data_criacao, data_uso=data_uso_fmt, hora_uso=hora_ret)
 
 
+@app.route('/api/enviar_cupom_email/<string:codigo>', methods=['POST'])
+@login_required
+def enviar_cupom_email(codigo):
+    """Copia do cupom por e-mail para o usuario logado.
+
+    So coloca o pedido numa fila local e retorna na hora: a impressao nunca espera o e-mail.
+    O envio (com a chave do servico) acontece na Edge Function `enviar-cupom` do Supabase.
+    """
+    try:
+        import email_cupom
+    except ImportError:
+        return jsonify({'ok': True, 'estado': 'indisponivel'})
+
+    def mascarar(email):
+        usuario, _, dominio = email.partition('@')
+        return f"{usuario[:2]}***@{dominio}"
+
+    ag = Agendamento.query.filter_by(codigo_reserva=codigo.upper()).first()
+    if not ag:
+        return jsonify({'ok': False, 'estado': 'nao_encontrado'}), 404
+
+    usuario = session.get('username') or ''
+    # Quem nao e administrador so pode pedir a copia das reservas que ele mesmo registrou.
+    if not session.get('perm_config') and ag.registrado_por != usuario:
+        return jsonify({'ok': False, 'estado': 'negado'}), 403
+
+    ativo = db.session.get(ConfiguracaoSistema, email_cupom.CHAVE_ATIVO)
+    if not (ativo and ativo.valor == '1'):
+        return jsonify({'ok': True, 'estado': 'desativado'})
+    if not app.config['SUPABASE_ENABLED']:
+        return jsonify({'ok': True, 'estado': 'indisponivel'})
+    # A copia vai sempre para o e-mail do usuario logado (o login do totem e o e-mail dele).
+    if not email_cupom.email_valido(usuario):
+        return jsonify({'ok': True, 'estado': 'sem_email'})
+
+    try:
+        itens = [x.strip() for x in str(ag.itens_reservados or '').split(',') if x.strip() and x.strip() != 'None']
+        nome = db.session.get(ConfiguracaoSistema, email_cupom.CHAVE_NOME)
+        resp = db.session.get(ConfiguracaoSistema, email_cupom.CHAVE_RESPONDER)
+        payload = email_cupom.montar_payload(ag, itens, nome.valor if nome else '', resp.valor if resp else '')
+        estado = email_cupom.enfileirar(os.path.join(basedir, 'sync_queue.db'), ag.codigo_reserva, usuario, payload)
+    except Exception:
+        # Falha aqui nunca deve atrapalhar a impressao do cupom.
+        app.logger.exception('Falha ao enfileirar cupom por e-mail da reserva %s.', codigo)
+        return jsonify({'ok': True, 'estado': 'erro'})
+    return jsonify({'ok': True, 'estado': estado, 'email': mascarar(usuario)})
+
+
 @app.route('/agendamento/cancelar/<int:id>')
 @login_required
 def cancelar_agendamento(id):
@@ -1619,6 +1679,7 @@ if __name__ == '__main__':
 
         tentar_restauracao_automatica()
         start_background_sync()
+        start_email_worker()
 
         cert_file = os.path.join(basedir, 'cert_secure.pem')
         key_file = os.path.join(basedir, 'key_secure.pem')

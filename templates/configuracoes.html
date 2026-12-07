@@ -196,6 +196,41 @@
 
         <hr style="margin: 25px 0;">
 
+        {% if email_disponivel %}
+        <div class="settings-card" style="margin-bottom: 20px;">
+            <h4 style="margin-top: 0; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
+                <span class="material-icons-round" style="color: var(--primary);">forward_to_inbox</span>
+                E-mail do cupom de reserva
+            </h4>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 15px;">
+                Ao imprimir o cupom, o sistema envia uma cópia para o e-mail de quem está logado no totem.
+                A impressão nunca espera o e-mail: se estiver sem internet, o envio é refeito depois.
+            </p>
+            <form action="{{ url_for('settings.salvar_email') }}" method="POST" style="display: grid; gap: 12px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label style="display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text-main);">
+                    <input type="checkbox" name="email_cupom_ativo" value="1" {% if email_cupom_ativo %}checked{% endif %} style="width: 20px; height: 20px;">
+                    Enviar cópia do cupom por e-mail ao imprimir
+                </label>
+                <div>
+                    <label for="email_nome_remetente" style="display: block; font-weight: 600; margin-bottom: 4px; color: var(--text-main);">Nome que aparece como remetente</label>
+                    <input type="text" id="email_nome_remetente" name="email_nome_remetente" value="{{ email_nome_remetente }}" maxlength="60" placeholder="Ex.: Colégio Exemplo" autocomplete="off" style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-body); color: var(--text-main);">
+                </div>
+                <div>
+                    <label for="email_responder_para" style="display: block; font-weight: 600; margin-bottom: 4px; color: var(--text-main);">E-mail para respostas (opcional)</label>
+                    <input type="email" id="email_responder_para" name="email_responder_para" value="{{ email_responder_para }}" maxlength="120" placeholder="Ex.: suporte@suaescola.com.br" autocomplete="off" style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-body); color: var(--text-main);">
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 5px;">
+                        <span class="material-icons-round" style="font-size: 18px;">save</span> Salvar e-mail
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <hr style="margin: 25px 0;">
+        {% endif %}
+
         <div class="support-box" style="padding: 20px; border-radius: 8px; border-left: 4px solid; margin-bottom: 25px;">
             <h4 style="margin-top: 0; color: #00d2ff; display: flex; align-items: center; gap: 8px;">
                 <span class="material-icons-round">support_agent</span> Suporte e Licenciamento

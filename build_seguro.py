@@ -18,7 +18,7 @@ arquivos_py = (
     "app.py auth.py database.py inventory.py maintenance.py movements.py settings.py "
     "storeroom.py utils.py models.py availability.py backup.py database_local.py "
     "licenca_manager.py supabase_login.py supabase_session.py sync_queue.py "
-    "sync_supabase.py restaurar_supabase.py configurar_cliente.py"
+    "sync_supabase.py restaurar_supabase.py configurar_cliente.py email_cupom.py"
 )
 subprocess.run(f"pyarmor gen -O blindado {arquivos_py}", shell=True)
 
@@ -85,7 +85,7 @@ pyinstaller_args = [
     '--hidden-import', 'utils', '--hidden-import', 'maintenance', '--hidden-import', 'movements', '--hidden-import', 'storeroom',
     '--hidden-import', 'settings', '--hidden-import', 'models', '--hidden-import', 'availability', '--hidden-import', 'backup',
     '--hidden-import', 'database_local', '--hidden-import', 'licenca_manager', '--hidden-import', 'supabase_login',
-    '--hidden-import', 'supabase_session', '--hidden-import', 'sync_queue', '--hidden-import', 'sync_supabase',
+    '--hidden-import', 'supabase_session', '--hidden-import', 'sync_queue', '--hidden-import', 'sync_supabase', '--hidden-import', 'email_cupom',
     # Arquivo de entrada
     'app.py'
 ]
