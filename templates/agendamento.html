@@ -95,6 +95,14 @@
     .device-id { font-size: 1.35rem; font-weight: 800; color: var(--ag-ink); }
     .device-model { font-size: .78rem; color: var(--ag-mute); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
     .device-card.selecionado { border-color: var(--ag-teal); background: var(--ag-teal-soft); }
+    /* Indisponiveis (reservados/em manutencao): aparecem em vermelho, sem poder selecionar */
+    .device-card.indisp { background: #fef2f2; border-color: #fecaca; cursor: not-allowed; }
+    .device-card.indisp:hover, .device-card.indisp:active { border-color: #fecaca; transform: none; }
+    .device-card.indisp .device-icon, .device-card.indisp .device-id { color: #b91c1c; }
+    .device-card.indisp .device-model { color: #b91c1c; opacity: .8; }
+    .indisp-tag { font-size: .8rem; font-weight: 800; color: #b91c1c; background: #fee2e2; border-radius: 999px; padding: 2px 10px; }
+    .ag-resumo-disp { font-size: 1rem; font-weight: 700; color: var(--ag-mute); margin: 8px 0 0; }
+    .ag-resumo-disp .ruim { color: #b91c1c; }
     .check-badge { position: absolute; top: 8px; right: 8px; background: var(--ag-teal); color: #fff; width: 28px; height: 28px; border-radius: 50%; display: none; align-items: center; justify-content: center; }
     .device-card.selecionado .check-badge { display: flex; }
     .ag-sum { background: #fff; border-radius: 16px; padding: 18px; font-size: 1.1rem; }
@@ -218,6 +226,7 @@
             <section class="ag-step" data-step="1">
                 <div class="ag-h">2. {% if modo == 'express' %}Toque no equipamento para retirar{% else %}Toque nos equipamentos desejados{% endif %}</div>
                 <div class="ag-pill" id="agPillQuando" style="display:none;"></div>
+                <div class="ag-resumo-disp" id="resumoDisp"></div>
                 <div class="ag-tools">
                     <div id="catChips" style="display:flex; gap:10px; flex-wrap:wrap;"></div>
                     <button type="button" class="ag-chip" onclick="selecionarTodos()" id="btnSelecionarTodos" style="margin-left:auto;">
@@ -280,6 +289,7 @@
     let selecionados = new Set();
     let todosItens = [];
     let itensFiltrados = [];
+    let itensIndisponiveis = [];
     let availabilityDelay;
     let availabilityRequestController;
     let availabilityRequestSequence = 0;
@@ -366,7 +376,7 @@
 
     function renderizarCategorias() {
         const box = document.getElementById('catChips');
-        const tipos = [...new Set(todosItens.filter(i => i.status_visual === 'livre').map(i => (i.tipo || '').trim()).filter(Boolean))];
+        const tipos = [...new Set(todosItens.map(i => (i.tipo || '').trim()).filter(Boolean))];
         if (tipos.length < 2) { box.innerHTML = ''; return; }
         const mk = (valor, rotulo) => `<button type="button" class="ag-chip${tipoFiltro === valor ? ' ativo' : ''}" data-tipo="${encodeURIComponent(valor)}">${rotulo}</button>`;
         box.innerHTML = mk('', 'Todos') + tipos.map(t => mk(t, t.replace(/</g, '&lt;'))).join('');
@@ -378,14 +388,15 @@
     function filtrarGrid() {
         const termo = document.getElementById('filtroGrid').value.toLowerCase();
 
-        // Itens indisponíveis/reservados não aparecem para não poluir (regra mantida)
-        let apenasLivres = todosItens.filter(item => item.status_visual === 'livre');
-
-        itensFiltrados = apenasLivres.filter(item => {
+        const combina = item => {
             const texto = (item.id + ' ' + item.carrinho + ' ' + item.tipo + ' ' + item.modelo).toLowerCase();
             const okTipo = !tipoFiltro || (item.tipo || '').trim() === tipoFiltro;
             return okTipo && texto.includes(termo);
-        });
+        };
+        // Só os livres podem ser selecionados (e entram no "Selecionar Tudo" e na contagem).
+        itensFiltrados = todosItens.filter(item => item.status_visual === 'livre' && combina(item));
+        // Reservados / em manutenção aparecem em vermelho ao final, sem poder tocar.
+        itensIndisponiveis = todosItens.filter(item => item.status_visual !== 'livre' && combina(item));
 
         renderizarGrid();
     }
@@ -393,14 +404,21 @@
     function renderizarGrid() {
         const grid = document.getElementById('gridEquipamentos');
         grid.innerHTML = '';
+        const resumo = document.getElementById('resumoDisp');
+        const totalLivres = todosItens.filter(i => i.status_visual === 'livre').length;
+        const totalIndisp = todosItens.length - totalLivres;
+        if (resumo) {
+            resumo.innerHTML = todosItens.length
+                ? `${totalLivres} disponível(is)` + (totalIndisp ? ` · <span class="ruim">${totalIndisp} indisponível(is) neste horário</span>` : '')
+                : '';
+        }
 
         if (itensFiltrados.length === 0) {
             let mensagem = "Nenhum equipamento livre encontrado para este horário.";
             if (modo === 'express') {
                 mensagem = "Nenhum equipamento disponível para retirada.";
             }
-            grid.innerHTML = `<p style="grid-column: 1/-1; text-align:center; font-size: 1.2rem; font-weight:700; color:#64748b; padding: 50px;">${mensagem}</p>`;
-            return;
+            grid.innerHTML = `<p style="grid-column: 1/-1; text-align:center; font-size: 1.2rem; font-weight:700; color:#64748b; padding: 30px;">${mensagem}</p>`;
         }
 
         itensFiltrados.forEach(item => {
@@ -418,6 +436,22 @@
             `;
 
             card.onclick = function() { toggleItem(this, item.id); };
+            grid.appendChild(card);
+        });
+
+        // Indisponíveis: vermelho + texto (a cor não é o único sinal) e sem clique
+        itensIndisponiveis.forEach(item => {
+            const motivo = item.status_visual === 'manutencao' ? 'Manutenção' : 'Reservado';
+            const card = document.createElement('div');
+            card.className = 'device-card indisp';
+            card.setAttribute('aria-disabled', 'true');
+            card.title = `${item.id}: ${motivo} neste horário`;
+            card.innerHTML = `
+                <span class="material-icons-round device-icon">block</span>
+                <div class="device-id">${item.id}</div>
+                <div class="device-model">${item.modelo || 'Sem Modelo'}</div>
+                <span class="indisp-tag">${motivo}</span>
+            `;
             grid.appendChild(card);
         });
         atualizarContador();
