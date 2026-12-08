@@ -10,111 +10,47 @@
     .movement-items-panel { background: #eef3f4; border: 1px solid #cbd8db; border-radius: 7px; }
     @media (max-width: 700px) { .movement-card { padding: 14px !important; } }
 </style>
-{% if request.args.get('kiosk') %}
-<style>
-    /* --- MODO KIOSK (FULLSCREEN & NO HEADER) --- */
-    .top-header, .local-page-header { display: none !important; }
-    
-    body {
-        margin: 0;
-        padding-top: 120px !important; /* Compensa o header fixo */
-    }
-
-    .content-wrapper { 
-        padding: 0 !important; 
-        background: transparent !important;
-    }
-
-    /* --- CABEÇALHO DO TOTEM --- */
-    .totem-header {
-        position: fixed;
-        top: 0; left: 0; width: 100%;
-        box-sizing: border-box;
-        background: #0f172a;
-        z-index: 1000;
-        padding: 20px 60px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-        border-bottom: 1px solid rgba(255,255,255,0.1);
-    }
-
-    .totem-title {
-        font-size: 2.2rem;
-        font-weight: 800;
-        color: #ffffff;
-        display: flex;
-        align-items: center;
-        gap: 15px;
-        letter-spacing: -0.5px;
-    }
-
-    .totem-btn-cancelar {
-        background: #ef4444;
-        color: #ffffff;
-        padding: 12px 25px;
-        font-size: 1.1rem;
-        font-weight: 700;
-        border-radius: 50px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        text-decoration: none;
-        box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
-        transition: 0.3s;
-    }
-    .totem-btn-cancelar:hover {
-        background: #dc2626;
-        box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
-        transform: translateY(-2px);
-    }
-
-    .kiosk-btn-voltar { display: none !important; }
-</style>
-
-<div class="totem-header">
-    <div class="totem-title">
-        <span class="material-icons-round" style="font-size: 2.8rem; color: #10b981;">move_to_inbox</span>
-        Devolução Rápida
-    </div>
-    <a href="{{ url_for('kiosk_home') }}" class="totem-btn-cancelar">
-        <span class="material-icons-round">cancel</span> Cancelar e Voltar
-    </a>
+{% set k = request.args.get('kiosk') %}
+{% if k %}
+<style>body { background: #e6edef !important; margin: 0; overflow-x: hidden; }</style>
+<div class="tm">
+<div class="tm-top">
+    <div class="tm-top-title"><span class="material-icons-round">move_to_inbox</span> Devolução Rápida</div>
+    <a href="{{ url_for('kiosk_home') }}" class="tm-cancel"><span class="material-icons-round">close</span> Cancelar e Voltar</a>
 </div>
+<div class="tm-wrap">
 {% endif %}
 
-<div class="d-flex" style="justify-content: center; {% if request.args.get('kiosk') %}margin-top: 20px;{% endif %}">
-    <div class="form-container card movement-card" style="max-width: 800px; width: 100%;">
+<div class="d-flex" style="justify-content: center;">
+    <div class="{{ 'tm-card' if k else 'form-container card movement-card' }}" style="max-width: 900px; width: 100%;">
         
-        <div class="alert info" style="margin-bottom: 20px;">
+        <div class="{{ 'tm-info' if k else 'alert info' }}" style="margin-bottom: 20px;">
             <span class="material-icons-round" style="vertical-align: bottom;">info</span>
-            <strong>Modo Devolução:</strong> Os itens escaneados serão marcados como <strong>"Disponível"</strong>.
+            <span><strong>Modo Devolução:</strong> Os itens escaneados serão marcados como <strong>"Disponível"</strong>.</span>
         </div>
 
         <form method="POST" id="form-devolucao" action="{{ url_for('movements.registrar_devolucao', kiosk=request.args.get('kiosk')) }}" onsubmit="return window.btnClicked === true;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             
             <!-- Área de Escaneamento -->
-            <div class="row">
-                <div class="movement-scan-area" style="flex: 1; min-width: 300px; margin-right: 20px;">
-                    <label style="font-weight: 600; margin-bottom: 10px; display: block;">Adicionar Equipamentos para Devolução</label>
+            <div class="{{ 'tm-cols' if k else 'row' }}">
+                <div class="movement-scan-area" style="flex: 1; min-width: 300px; {% if not k %}margin-right: 20px;{% endif %}">
+                    <label class="{{ 'tm-lbl' if k else '' }}" style="font-weight: 600; margin-bottom: 10px; display: block;">Adicionar Equipamentos para Devolução</label>
 
                     <div style="display: flex; gap: 10px;">
-                        <input type="text" id="manual_input" placeholder="Digitar ou Bipar USB..." autofocus style="flex: 1; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; text-transform: uppercase;" onkeyup="if(event.key === 'Enter') addManual()">
-                        <button type="button" class="btn btn-primary" onclick="addManual()">Add</button>
+                        <input type="text" id="manual_input" class="{{ 'tm-input' if k else '' }}" placeholder="Digitar ou Bipar USB..." autofocus style="flex: 1; {% if not k %}padding: 10px; border: 1px solid var(--border-color); border-radius: 6px;{% endif %} text-transform: uppercase;" onkeyup="if(event.key === 'Enter') addManual()">
+                        <button type="button" class="{{ 'tm-btn tm-btn-pri' if k else 'btn btn-primary' }}" onclick="addManual()">Adicionar</button>
                     </div>
                 </div>
 
-                <div class="movement-items-panel" style="flex: 1; min-width: 300px; padding: 15px; max-height: 400px; overflow-y: auto;">
+                <div class="{{ 'tm-lista' if k else 'movement-items-panel' }}" style="flex: 1; min-width: 300px; {% if not k %}padding: 15px; max-height: 400px; overflow-y: auto;{% endif %}">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                         <label style="font-weight: 600; margin: 0;">Itens para Devolução</label>
-                        <span class="badge bg-primary" id="count-badge">0</span>
+                        <span class="{{ 'tm-badge' if k else 'badge bg-primary' }}" id="count-badge">0</span>
                     </div>
                     
                     <ul id="lista-itens" style="list-style: none; padding: 0; margin: 0;">
-                        <li style="color: var(--text-muted); text-align: center; padding: 20px;" id="empty-msg">Nenhum item adicionado</li>
+                        <li class="{{ 'tm-vazio' if k else '' }}" style="color: var(--text-muted); text-align: center; padding: 20px; list-style: none;" id="empty-msg">Nenhum item adicionado</li>
                     </ul>
                 </div>
             </div>
@@ -122,8 +58,8 @@
             <input type="hidden" name="lista_ids" id="lista_ids">
 
             <div class="form-group" style="margin-top: 20px;">
-                <label for="responsavel_devolucao">Responsável pela Devolução</label>
-                <input type="text" id="responsavel_devolucao" name="responsavel_devolucao"
+                <label for="responsavel_devolucao" class="{{ 'tm-lbl' if k else '' }}">Responsável pela Devolução</label>
+                <input type="text" id="responsavel_devolucao" name="responsavel_devolucao" class="{{ 'tm-input' if k else '' }}"
                        value="{{ session.username | upper }}" required
                        style="text-transform: uppercase; {% if not session.perm_config %}background-color: var(--bg-body); cursor: not-allowed;{% endif %}"
                        oninput="this.value = this.value.toUpperCase()"
@@ -134,8 +70,8 @@
             </div>
 
             <div class="form-group" style="margin-top: 20px;">
-                <label>Observações (Opcional)</label>
-                <input type="text" name="observacoes" list="listaObs" class="form-input-std" placeholder="Alguma observação sobre a devolução? Ex: Item com defeito." style="width: 100%; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                <label class="{{ 'tm-lbl' if k else '' }}">Observações (Opcional)</label>
+                <input type="text" name="observacoes" list="listaObs" class="form-input-std {{ 'tm-input' if k else '' }}" placeholder="Alguma observação sobre a devolução? Ex: Item com defeito." style="width: 100%; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
                 
                 <datalist id="listaObs">
                     {% for obs in obs_historico %}
@@ -144,13 +80,15 @@
                 </datalist>
             </div>
 
-            <div class="actions" style="margin-top: 30px;">
-                <button type="submit" class="btn btn-primary" style="flex: 1;" onclick="if(prepararEnvio()){ window.btnClicked = true; return true; } else { return false; }">Confirmar Devolução</button>
-                <a href="{% if request.args.get('kiosk') %}{{ url_for('kiosk_home') }}{% else %}{{ url_for('dashboard') }}{% endif %}" class="btn btn-outline" style="flex: 1;">Cancelar</a>
+            <div class="{{ 'tm-actions' if k else 'actions' }}" style="margin-top: 30px;">
+                <button type="submit" class="{{ 'tm-btn tm-btn-pri' if k else 'btn btn-primary' }}" style="flex: 1;" onclick="if(prepararEnvio()){ window.btnClicked = true; return true; } else { return false; }">Confirmar Devolução</button>
+                <a href="{% if k %}{{ url_for('kiosk_home') }}{% else %}{{ url_for('dashboard') }}{% endif %}" class="{{ 'tm-btn tm-btn-sec' if k else 'btn btn-outline' }}" style="flex: 1;">Cancelar</a>
             </div>
         </form>
     </div>
 </div>
+
+{% if k %}</div></div>{% endif %}
 
 <script>
     let scannedItems = new Set();
@@ -253,12 +191,13 @@
     function renderList() {
         const list = document.getElementById('lista-itens');
         const badge = document.getElementById('count-badge');
-        list.innerHTML = scannedItems.size === 0 ? '<li style="color: var(--text-muted); text-align: center; padding: 20px;" id="empty-msg">Nenhum item adicionado</li>' : '';
+        list.innerHTML = scannedItems.size === 0 ? '<li class="{{ 'tm-vazio' if k else '' }}" style="color: var(--text-muted); text-align: center; padding: 20px; list-style: none;" id="empty-msg">Nenhum item adicionado</li>' : '';
         
         scannedItems.forEach(id => {
             const li = document.createElement('li');
-            li.style.cssText = 'padding: 10px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); color: var(--text-main);';
-            li.innerHTML = `<strong>${id}</strong><button type="button" onclick="removeItem('${id}')" style="background: none; border: none; color: var(--danger); cursor: pointer;"><span class="material-icons-round">delete</span></button>`;
+            {% if k %}li.className = 'tm-item'; li.innerHTML = `<span>${id}</span><button type="button" aria-label="Remover" onclick="removeItem('${id}')"><span class="material-icons-round">delete</span></button>`;
+            {% else %}li.style.cssText = 'padding: 10px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); color: var(--text-main);';
+            li.innerHTML = `<strong>${id}</strong><button type="button" onclick="removeItem('${id}')" style="background: none; border: none; color: var(--danger); cursor: pointer;"><span class="material-icons-round">delete</span></button>`;{% endif %}
             list.appendChild(li);
         });
         badge.innerText = scannedItems.size;
@@ -295,16 +234,16 @@
             if (data.sucesso) {
                 Swal.fire({
                     icon: 'success', title: 'Porta Liberada!',
-                    html: `<div style="font-size: 1.2rem; color: #cbd5e1; margin-bottom: 15px;">Devolução confirmada! <b>${data.qtd} itens</b>.</div>
-                           <div style="background: rgba(59, 130, 246, 0.1); border: 2px solid rgba(59, 130, 246, 0.3); border-radius: 20px; padding: 20px; margin-bottom: 20px;">
-                               <span style="color: #94a3b8; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;">Endereços para Guardar</span><br>
-                               <div style="color: #3b82f6; font-size: 2.8rem; font-weight: 900; letter-spacing: 2px; margin-top: 5px; word-break: break-word; line-height: 1.1;">${data.slots}</div>
+                    html: `<div style="font-size: 1.2rem; color: #17252d; margin-bottom: 15px;">Devolução confirmada! <b>${data.qtd} itens</b>.</div>
+                           <div style="background: #e0f1f3; border: 2px solid #087f8c; border-radius: 20px; padding: 20px; margin-bottom: 20px;">
+                               <span style="color: #53656e; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;">Endereços para Guardar</span><br>
+                               <div style="color: #087f8c; font-size: 2.8rem; font-weight: 900; letter-spacing: 2px; margin-top: 5px; word-break: break-word; line-height: 1.1;">${data.slots}</div>
                            </div>
                            <div style="background: #ef4444; color: white; border-radius: 16px; padding: 18px; font-weight: 900; font-size: 1.4rem; letter-spacing: 1px; box-shadow: 0 10px 30px rgba(239, 68, 68, 0.4); animation: piscarVermelho 1.5s infinite; text-align: center;">
                                POR FAVOR, FECHE A PORTA
                            </div>
                            <style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>`,
-                    showConfirmButton: true, confirmButtonText: 'JÁ FECHEI A PORTA', confirmButtonColor: '#3b82f6', allowOutsideClick: false, backdrop: `rgba(15, 23, 42, 0.95)`
+                    showConfirmButton: true, confirmButtonText: 'JÁ FECHEI A PORTA', confirmButtonColor: '#087f8c', allowOutsideClick: false, backdrop: `rgba(23, 37, 45, 0.85)`
                 }).then((result) => { if(result.isConfirmed) { window.location.href = '/kiosk'; } });
             } else { Swal.fire('Erro', data.mensagem, 'error'); }
         }).catch(() => { 

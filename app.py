@@ -1268,6 +1268,7 @@ def iot_confirmar_saida():
     return {
         "sucesso": True,
         "rele_acionado": rele_acionado,
+        "iot_ativo": bool(session.get('modules', {}).get('iot', False)),
         "mensagem": "Saída registrada." if rele_acionado else "Saída registrada, mas o ESP32 não confirmou a abertura da fechadura.",
     }
 

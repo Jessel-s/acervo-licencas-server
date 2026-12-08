@@ -4,73 +4,32 @@
 
 {% block content %}
 <style>
-    /* Força o modo tela cheia e oculta o cabeçalho no modo Kiosk para ficar parecendo um Totem/Caixa Eletrônico */
     {% if request.args.get('kiosk') %}
-    .top-header { display: none !important; }
-    .content-wrapper { padding: 0 !important; max-width: 100% !important; height: 100vh !important; display: flex; flex-direction: column; padding-top: 100px !important; }
-    body { background: radial-gradient(circle at 50% 50%, #1e293b 0%, #020617 100%) !important; overflow: hidden; }
-
-    /* --- CABEÇALHO DO TOTEM --- */
-    .totem-header {
-        position: fixed;
-        top: 0; left: 0; width: 100%;
-        box-sizing: border-box;
-        background: #0f172a;
-        z-index: 1000;
-        padding: 20px 60px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-        border-bottom: 1px solid rgba(255,255,255,0.1);
-    }
-
-    .totem-title {
-        font-size: 2.2rem;
-        font-weight: 800;
-        color: #ffffff;
-        display: flex;
-        align-items: center;
-        gap: 15px;
-        letter-spacing: -0.5px;
-    }
-
-    .totem-btn-cancelar {
-        background: #ef4444;
-        color: #ffffff;
-        padding: 12px 25px;
-        font-size: 1.1rem;
-        font-weight: 700;
-        border-radius: 50px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        text-decoration: none;
-        box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
-        transition: 0.3s;
-    }
-    .totem-btn-cancelar:hover {
-        background: #dc2626;
-        box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
-        transform: translateY(-2px);
-    }
-
-    .kiosk-btn-voltar { display: none !important; }
+    body { background: #e6edef !important; margin: 0; overflow-x: hidden; }
     {% endif %}
 </style>
 
 {% if request.args.get('kiosk') %}
-<div class="totem-header">
-    <div class="totem-title">
-        <span class="material-icons-round" style="font-size: 2.8rem; color: #10b981;">qr_code_scanner</span>
-        Resgatar Reserva
-    </div>
-    <a href="{{ url_for('kiosk_home') }}" class="totem-btn-cancelar">
-        <span class="material-icons-round">cancel</span> Cancelar e Voltar
-    </a>
+<div class="tm">
+<div class="tm-top">
+    <div class="tm-top-title"><span class="material-icons-round">qr_code_scanner</span> Resgatar Reserva</div>
+    <a href="{{ url_for('kiosk_home') }}" class="tm-cancel"><span class="material-icons-round">close</span> Cancelar e Voltar</a>
 </div>
-{% endif %}
+<div class="tm-wrap">
+  <div class="tm-card tm-scan">
+    <span class="material-icons-round big-ic">qr_code_scanner</span>
+    <div class="tm-h">Resgatar Reserva</div>
+    <p class="tm-sub">Aponte o leitor para o QR Code da reserva<br>ou digite o código de acesso abaixo.</p>
+    <form id="formResgate" onsubmit="processarCodigo(event)">
+        <input type="text" id="codigo_reserva" name="codigo_reserva" class="tm-input" placeholder="Ex: AG000123" autocomplete="off" autofocus>
+    </form>
+    {% if request.args.get('success_msg') %}
+    <div class="tm-ok"><span class="material-icons-round">verified</span> {{ request.args.get('success_msg') }}</div>
+    {% endif %}
+  </div>
+</div>
+</div>
+{% else %}
 
 <div class="kiosk-container" style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; min-height: 75vh; text-align: center; padding: 20px; position: relative;">
     
@@ -102,6 +61,8 @@
         {% endif %}
     </div>
 </div>
+
+{% endif %}
 
 <script>
     // Força o input a estar sempre focado, perfeito para carrinhos com leitor USB "Metralhadora"

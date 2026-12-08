@@ -543,67 +543,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const resgateInput = document.getElementById('codigo_reserva');
                 if (resgateInput) resgateInput.value = '';
 
-                window.showLoader('Validando QRCode...');
-                
-                // Faz a comunicação invisível e automática (Sem mudar de tela)
-                fetch(`/api/iot/validar_reserva/${codigoLimpo}`)
-                .then(r => r.json())
-                .then(res => {
-                    if(res.autorizado) {
-                        if (res.tipo === 'saida') {
-                            fetch('/api/iot/confirmar_saida', {
-                                method: 'POST',
-                                headers: {'Content-Type': 'application/json'},
-                                body: JSON.stringify({agendamento_id: res.agendamento_id})
-                            }).then(r2 => r2.json()).then(out => {
-                                window.hideLoader();
-                                const slotsSaida = res.slots && res.slots.length > 0 ? res.slots.join(', ') : 'Qualquer';
-                                if(out.sucesso && out.rele_acionado) {
-                                    Swal.fire({
-                                        icon: 'success',
-                                        title: 'Porta Liberada!',
-                                        html: `<div style="font-size: 1.2rem; color: #cbd5e1; margin-bottom: 15px;">Saída confirmada para <b>${res.usuario}</b>.</div>
-                                               <div style="background: rgba(16, 185, 129, 0.1); border: 2px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 20px; margin-bottom: 20px;">
-                                                   <span style="color: #94a3b8; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;">Endereços para Retirar</span><br>
-                                                   <div style="color: #10b981; font-size: 2.8rem; font-weight: 900; letter-spacing: 2px; margin-top: 5px; word-break: break-word; line-height: 1.1;">${slotsSaida}</div>
-                                               </div>
-                                               <div style="background: #ef4444; color: white; border-radius: 16px; padding: 18px; font-weight: 900; font-size: 1.4rem; letter-spacing: 1px; box-shadow: 0 10px 30px rgba(239, 68, 68, 0.4); animation: piscarVermelho 1.5s infinite; text-align: center;">
-                                                   POR FAVOR, FECHE A PORTA
-                                               </div>
-                                               <style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>`,
-                                        showConfirmButton: true, confirmButtonText: 'JÁ FECHEI A PORTA', confirmButtonColor: '#10b981', allowOutsideClick: false, backdrop: `rgba(15, 23, 42, 0.95)`
-                                    }).then((result) => { if(result.isConfirmed) { window.location.href = '/kiosk'; } });
-                                } else if (out.sucesso) {
-                                    Swal.fire({
-                                        icon: 'warning',
-                                        title: 'Saída registrada, fechadura não acionada',
-                                        text: 'Não force a porta. Avise o responsável para verificar o cabo USB e a porta COM do ESP32.',
-                                        confirmButtonText: 'Entendi',
-                                        confirmButtonColor: '#f59e0b',
-                                        allowOutsideClick: false
-                                    }).then(() => { window.location.href = '/kiosk'; });
-                                } else {
-                                    Swal.fire('Erro', out.mensagem, 'error');
-                                }
-                            });
-                        } else if (res.tipo === 'devolucao') {
-                            window.hideLoader();
-                            Swal.fire({
-                                icon: 'info',
-                                title: 'Ação Correta',
-                                html: 'Para devolver os equipamentos, acesse a tela de <b>"Devolução Rápida"</b> no menu e confirme os itens.',
-                                confirmButtonText: 'ENTENDI',
-                                confirmButtonColor: '#3b82f6'
-                            });
-                        }
-                    } else {
-                        window.hideLoader();
-                        Swal.fire('Acesso Negado', res.mensagem, 'error');
-                    }
-                }).catch(() => {
-                    window.hideLoader();
-                    Swal.fire('Erro de Conexão', 'Não foi possível comunicar com o servidor IoT.', 'error');
-                });
+                window.resgatarReservaKiosk(codigoLimpo);
             }
             
             // 1.C Se ler o Ticket AG em outra tela, bloqueia para não fazer bagunça
@@ -840,6 +780,80 @@ window.onScanSuccess = function(decodedText, decodedResult) {
     }
 };
 
+// Resgate no totem: valida a reserva, registra a saida, aciona a fechadura e mostra o aviso 'Porta Liberada'.
+window.resgatarReservaKiosk = function(codigoLimpo) {
+    window.showLoader('Validando QRCode...');
+
+                    // Faz a comunicação invisível e automática (Sem mudar de tela)
+                    fetch(`/api/iot/validar_reserva/${codigoLimpo}`)
+                    .then(r => r.json())
+                    .then(res => {
+                        if(res.autorizado) {
+                            if (res.tipo === 'saida') {
+                                fetch('/api/iot/confirmar_saida', {
+                                    method: 'POST',
+                                    headers: {'Content-Type': 'application/json'},
+                                    body: JSON.stringify({agendamento_id: res.agendamento_id})
+                                }).then(r2 => r2.json()).then(out => {
+                                    window.hideLoader();
+                                    const slotsSaida = res.slots && res.slots.length > 0 ? res.slots.join(', ') : 'Qualquer';
+                                    if(out.sucesso && out.rele_acionado) {
+                                        Swal.fire({
+                                            icon: 'success',
+                                            title: 'Porta Liberada!',
+                                            html: `<div style="font-size: 1.2rem; color: #17252d; margin-bottom: 15px;">Saída confirmada para <b>${res.usuario}</b>.</div>
+                                                   <div style="background: #e0f1f3; border: 2px solid #087f8c; border-radius: 20px; padding: 20px; margin-bottom: 20px;">
+                                                       <span style="color: #53656e; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;">Endereços para Retirar</span><br>
+                                                       <div style="color: #087f8c; font-size: 2.8rem; font-weight: 900; letter-spacing: 2px; margin-top: 5px; word-break: break-word; line-height: 1.1;">${slotsSaida}</div>
+                                                   </div>
+                                                   <div style="background: #ef4444; color: white; border-radius: 16px; padding: 18px; font-weight: 900; font-size: 1.4rem; letter-spacing: 1px; box-shadow: 0 10px 30px rgba(239, 68, 68, 0.4); animation: piscarVermelho 1.5s infinite; text-align: center;">
+                                                       POR FAVOR, FECHE A PORTA
+                                                   </div>
+                                                   <style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>`,
+                                            showConfirmButton: true, confirmButtonText: 'JÁ FECHEI A PORTA', confirmButtonColor: '#087f8c', allowOutsideClick: false, backdrop: `rgba(23, 37, 45, 0.85)`
+                                        }).then((result) => { if(result.isConfirmed) { window.location.href = '/kiosk'; } });
+                                    } else if (out.sucesso && out.iot_ativo === false) {
+                                        // Sem modulo IoT/fechadura: so confirma o registro da retirada
+                                        Swal.fire({
+                                            icon: 'success',
+                                            title: 'Retirada Registrada!',
+                                            html: `<div style="font-size: 1.3rem; color: #17252d;">Saída confirmada para <b>${res.usuario}</b>.</div>
+                                                   <div style="font-size: 1.1rem; color: #53656e; margin-top: 10px;">Pode retirar os equipamentos${res.slots && res.slots.length ? ' nos endereços: <b>' + res.slots.join(', ') + '</b>' : ''}.</div>`,
+                                            confirmButtonText: 'OK', confirmButtonColor: '#087f8c', allowOutsideClick: false
+                                        }).then(() => { window.location.href = '/kiosk'; });
+                                    } else if (out.sucesso) {
+                                        Swal.fire({
+                                            icon: 'warning',
+                                            title: 'Saída registrada, fechadura não acionada',
+                                            text: 'Não force a porta. Avise o responsável para verificar o cabo USB e a porta COM do ESP32.',
+                                            confirmButtonText: 'Entendi',
+                                            confirmButtonColor: '#f59e0b',
+                                            allowOutsideClick: false
+                                        }).then(() => { window.location.href = '/kiosk'; });
+                                    } else {
+                                        Swal.fire('Erro', out.mensagem, 'error');
+                                    }
+                                });
+                            } else if (res.tipo === 'devolucao') {
+                                window.hideLoader();
+                                Swal.fire({
+                                    icon: 'info',
+                                    title: 'Ação Correta',
+                                    html: 'Para devolver os equipamentos, acesse a tela de <b>"Devolução Rápida"</b> no menu e confirme os itens.',
+                                    confirmButtonText: 'ENTENDI',
+                                    confirmButtonColor: '#087f8c'
+                                });
+                            }
+                        } else {
+                            window.hideLoader();
+                            Swal.fire('Acesso Negado', res.mensagem, 'error');
+                        }
+                    }).catch(() => {
+                        window.hideLoader();
+                        Swal.fire('Erro de Conexão', 'Não foi possível comunicar com o servidor IoT.', 'error');
+                    });
+};
+
 // --- TELA INTELIGENTE DE RESGATE DE RESERVA (1-CLICK CHECKOUT) ---
 window.abrirResgateAgendamento = function(e, codigoDireto = null, preloadedData = null) {
     if (e) e.preventDefault();
@@ -850,8 +864,7 @@ window.abrirResgateAgendamento = function(e, codigoDireto = null, preloadedData 
         
         // AUTOMAÇÃO CARRINHO INTELIGENTE: Se leu no Kiosk, não pergunta, abre a porta e registra direto!
         if (isKiosk && codigoDireto) {
-            if (document.getElementById('globalLoader')) document.getElementById('globalLoader').classList.add('active');
-            window.location.href = `/sessoes/efetivar_codigo/${data.codigo}?kiosk=1`;
+            window.resgatarReservaKiosk(data.codigo);
             return;
         }
         const itensFormatados = data.itens && data.itens.length > 0 ? data.itens.join(', ') : 'Nenhum equipamento detalhado';
