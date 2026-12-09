@@ -9,6 +9,9 @@ body.kiosk-mode .swal2-popup:not(.swal2-toast) {
     overscroll-behavior: contain;
     padding: clamp(.7rem, 2vh, 1.2rem) !important;
     border-radius: 20px !important;
+    /* Sempre fundo claro: alguns avisos antigos pedem fundo escuro, e com o texto escuro ficava ilegível */
+    background: #ffffff !important;
+    color: #17252d !important;
     font-family: 'Atkinson Hyperlegible', 'IBM Plex Sans', Arial, sans-serif !important;
     box-shadow: 0 25px 60px rgba(0, 0, 0, .4) !important;
 }
