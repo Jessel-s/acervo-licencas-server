@@ -87,6 +87,10 @@
         e.preventDefault();
         let codigo = document.getElementById('codigo_reserva').value.trim().toUpperCase();
         
+        if (!codigo.startsWith('AG') || codigo.length < 6) {
+            if (codigo && typeof window.avisoCodigoReservaInvalido === 'function') window.avisoCodigoReservaInvalido();
+            return;
+        }
         if (codigo.startsWith('AG') && codigo.length >= 6) {
             document.getElementById('codigo_reserva').value = '';
             

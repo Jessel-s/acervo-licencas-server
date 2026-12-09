@@ -518,6 +518,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // 2. TRATAMENTO PARA EQUIPAMENTOS (Patrimônios)
         
+        // Tela de Resgatar: o que não é código de reserva dá erro, em vez de ficar sem resposta
+        if (document.getElementById('codigo_reserva')) {
+            window.avisoCodigoReservaInvalido();
+            return;
+        }
+
         // 2.A Tela de Devolução (Usa a função bonita que adiciona na lista visual)
         if (document.getElementById('form-devolucao') && typeof window.addItem === 'function') {
             window.addItem(codigoLimpo);
@@ -776,6 +782,23 @@ window.onScanSuccess = function(decodedText, decodedResult) {
             window.closeScanner(); // Fecha a câmera automaticamente
         }
     }
+};
+
+// Aviso padrão quando o código digitado/lido na tela de Resgatar não é de reserva (não começa com AG).
+window.avisoCodigoReservaInvalido = function() {
+    const campo = document.getElementById('codigo_reserva');
+    if (campo) campo.value = '';
+    if (window.playBeep) window.playBeep();
+    Swal.fire({
+        icon: 'error',
+        title: 'Código inválido',
+        html: 'O código da reserva começa com <b>AG</b> (exemplo: AG000123).<br>Confira e digite novamente.',
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#087f8c',
+        background: '#1e293b',
+        color: '#ffffff',
+        customClass: { popup: 'swal2-custom-zindex' }
+    }).then(() => { if (campo) campo.focus(); });
 };
 
 // Resgate no totem: valida a reserva, registra a saida, aciona a fechadura e mostra o aviso 'Porta Liberada'.
@@ -1043,6 +1066,15 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const idLimpo = input.value.trim().replace(/,/g, '').toUpperCase();
             if (!idLimpo) return;
+
+            // Tela de Resgatar: só aceita código de reserva. Qualquer outra coisa é erro (nunca o aviso verde "Lido").
+            if (input.id === 'codigo_reserva' && !idLimpo.startsWith('AG')) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                window.avisoCodigoReservaInvalido();
+                return;
+            }
 
             // --- MÁGICA: CÓDIGO DE RESERVA (AGXXXX) ---
             if (idLimpo.startsWith('AG')) {
