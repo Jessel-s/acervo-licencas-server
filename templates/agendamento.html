@@ -114,6 +114,10 @@
 
     /* Modo passo a passo (totem) */
     .ag-wiz .ag-step.ativo { display: block; }
+    /* Totem: barra dos passos fixa no topo e o conteúdo de cada passo centralizado na altura que sobra */
+    .ag-wiz { display: flex; flex-direction: column; }
+    .ag-wiz .ag-wrap { width: 100%; box-sizing: border-box; flex: 1; display: flex; flex-direction: column; }
+    .ag-wiz .ag-body { margin-top: auto; margin-bottom: auto; width: 100%; }
 
     /* Modo tela principal (desktop): tudo na mesma tela */
     .ag-desk .ag-steps { display: none; }

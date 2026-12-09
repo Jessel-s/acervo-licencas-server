@@ -6,10 +6,8 @@
 <style>
     {% if request.args.get('kiosk') %}
     body { background: #e6edef !important; margin: 0; overflow-x: hidden; }
-    /* Caixa do leitor centralizada no meio da tela */
-    .tm { display: flex; flex-direction: column; }
-    .tm-wrap { flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; padding-bottom: 8vh; box-sizing: border-box; }
-    .tm-wrap .tm-scan { width: min(100%, 640px); }
+    /* Caixa do leitor: largura própria (o centro da tela vem do estilo compartilhado .tm-wrap) */
+    .tm-wrap .tm-scan { width: min(100%, 640px); margin: 0 auto; }
     {% endif %}
 </style>
 

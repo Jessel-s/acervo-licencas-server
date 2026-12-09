@@ -756,7 +756,9 @@ body[data-kiosk="1"] .content-wrapper { padding:0 !important; max-width:100% !im
 .tm-top-title .material-icons-round { color:#2dc4d4; font-size:2rem; }
 .tm-cancel { background:#c23b43; color:#fff; border-radius:999px; padding:12px 22px; font-weight:600; text-decoration:none; display:flex; align-items:center; gap:8px; font-size:1.1rem; }
 .tm-cancel:hover { background:#a82f37; }
-.tm-wrap { max-width:1000px; margin:0 auto; padding:22px 20px 40px; }
+.tm { display:flex; flex-direction:column; }
+/* Conteúdo centralizado na tela (margin:auto na vertical); se for mais alto que a tela, começa no topo e rola */
+.tm-wrap { max-width:1000px; width:100%; margin:auto; padding:22px 20px 40px; box-sizing:border-box; }
 .tm-h { font-size:1.9rem; font-weight:800; margin:4px 0; }
 .tm-sub { color:#53656e; font-size:1.15rem; margin-bottom:14px; }
 .tm-card { background:#fff; border-radius:18px; padding:22px; border:2px solid #dbe4e6; }
