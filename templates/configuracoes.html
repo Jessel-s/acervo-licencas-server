@@ -35,74 +35,96 @@
     .config-section .module-upgrade-card .btn-upgrade { background: var(--primary) !important; box-shadow: none !important; text-transform: none; }
     .config-section .module-upgrade-card .btn-upgrade:hover { background: var(--primary-hover) !important; transform: none; }
     @media (max-width: 700px) { .config-grid { grid-template-columns: 1fr; } }
+    /* ---- Gerenciamento de Usuários ---- */
+    .config-section--usuarios { grid-column: 1 / -1; }
+    .usr-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .usr-topo h3 { margin: 0; padding: 0; border: 0; display: flex; align-items: center; gap: 10px; }
+    .usr-contagem { font-size: .8rem; font-weight: 700; color: var(--primary); background: #e0f1f3; border-radius: 999px; padding: 3px 10px; }
+    .usr-lista { display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; background: #fff; }
+    .usr-linha { display: grid; grid-template-columns: minmax(220px, 1.1fr) minmax(0, 2fr) auto; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--border-color); }
+    .usr-linha:last-child { border-bottom: 0; }
+    .usr-linha:hover { background: #f6fafb; }
+    .usr-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .usr-avatar { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: #087f8c; text-transform: uppercase; }
+    .usr-avatar--admin { background: linear-gradient(145deg, #0a98a8, #087f8c); }
+    .usr-avatar--totem { background: #d97706; }
+    .usr-avatar--op { background: #64748b; }
+    .usr-nome { display: block; font-weight: 700; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .usr-sub { display: block; white-space: nowrap; font-size: .78rem; color: var(--text-muted); }
+    .usr-voce { font-size: .68rem; font-weight: 800; color: #087f8c; background: #e0f1f3; border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
+    .usr-perms { display: flex; flex-wrap: wrap; gap: 6px; }
+    .usr-chip { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #eef2f3; color: #3b4d55; }
+    .usr-chip .material-icons-round { font-size: 15px; }
+    .usr-chip--admin { background: #dff3f5; color: #066b77; }
+    .usr-chip--totem { background: #fdf0d9; color: #965a07; }
+    .usr-chip--almox { background: #fde4ea; color: #b0204a; }
+    .usr-vazio { font-size: .8rem; color: var(--text-muted); font-style: italic; }
+    .usr-acoes { display: flex; gap: 6px; justify-content: flex-end; }
+    .usr-acoes form { margin: 0; }
+    .usr-btn { width: 38px; height: 38px; display: inline-grid; place-items: center; border-radius: 10px; border: 1px solid var(--border-color); background: #fff; color: #3b4d55; cursor: pointer; text-decoration: none; transition: .15s; padding: 0; }
+    .usr-btn .material-icons-round { font-size: 20px; }
+    .usr-btn:hover { border-color: #087f8c; color: #087f8c; background: #e0f1f3; }
+    .usr-btn--perigo:hover { border-color: #c23b43; color: #c23b43; background: #fbe9ea; }
+    @media (max-width: 900px) { .usr-linha { grid-template-columns: 1fr auto; } .usr-perms { grid-column: 1 / -1; order: 3; } }
 </style>
 <div class="config-grid">
     <!-- Seção de Usuários -->
-    <div class="config-section">
-        <h3>Gerenciamento de Usuários</h3>
-        <div style="margin-bottom: 15px; text-align: right;">
+    <div class="config-section config-section--usuarios">
+        <div class="usr-topo">
+            <h3>Gerenciamento de Usuários <span class="usr-contagem">{{ users|length }}</span></h3>
             <a href="{{ url_for('settings.add_user') }}" class="btn btn-primary">
-                <span class="material-icons-round">add</span> Novo Usuário
+                <span class="material-icons-round">person_add</span> Novo Usuário
             </a>
         </div>
-        <div style="overflow-x: auto;">
-            <table class="user-table">
-                <thead>
-                    <tr>
-                        <th>Usuário</th>
-                        <th class="perm-header" title="Movimentação">Mov.</th>
-                        <th class="perm-header" title="Cadastro">Cad.</th>
-                        <th class="perm-header" title="Configurações">Conf.</th>
-                        <th class="perm-header" title="Modo Totem (Kiosk)">Kiosk</th>
-                        <th class="perm-header" title="Help Desk">Help Desk</th>
-                        <th class="perm-header" title="Manual de Ajuda">Ajuda</th>
-                        <th class="perm-header" title="Almoxarifado">Almox.</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for user in users %}
-                    <tr>
-                        <td><strong>{{ user.username }}</strong></td>
-                        <td class="perm-cell">
-                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_movimentacao else 'inactive' }}">swap_horiz</span>
-                        </td>
-                        <td class="perm-cell">
-                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_cadastro else 'inactive' }}">edit</span>
-                        </td>
-                        <td class="perm-cell">
-                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_config else 'inactive' }}">settings</span>
-                        </td>
-                        <td class="perm-cell">
-                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_kiosk else 'inactive' }}" style="color: var(--warning);">tablet_mac</span>
-                        </td>
-                        <td class="perm-cell">
-                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_chamados else 'inactive' }}">support_agent</span>
-                        </td>
-                        <td class="perm-cell">
-                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_ajuda else 'inactive' }}">help_outline</span>
-                        </td>
-                        <td class="perm-cell">
-                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_almoxarifado else 'inactive' }}" style="color: #f43f5e;">inventory</span>
-                        </td>
-                        <td>
-                            <a href="{{ url_for('settings.edit_user', user_id=user.id) }}" class="btn btn-sm btn-secondary">Editar</a>
-                            {% if user.id|string != session.get('user_id')|string %}
-                            <form action="{{ url_for('settings.remove_user', user_id=user.id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Tem certeza que deseja remover este usuário?');">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn-sm btn-danger">Remover</button>
-                            </form>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="usr-lista">
+            {% for user in users %}
+            {% set eh_admin = user.perm_config %}
+            {% set eh_totem = user.perm_kiosk and not user.perm_config %}
+            {% set sou_eu = user.id|string == session.get('user_id')|string %}
+            {% set ult = (user.last_login or '')|string %}
+            <div class="usr-linha">
+                <div class="usr-id">
+                    <span class="usr-avatar {{ 'usr-avatar--admin' if eh_admin else ('usr-avatar--totem' if eh_totem else 'usr-avatar--op') }}">{{ user.username[:1] }}</span>
+                    <div style="min-width: 0;">
+                        <span class="usr-nome">{{ user.username }}{% if sou_eu %}<span class="usr-voce">Você</span>{% endif %}</span>
+                        <span class="usr-sub">
+                            {{ 'Administrador' if eh_admin else ('Totem' if eh_totem else 'Operador') }}
+                            · {% if ult|length >= 16 %}acesso em {{ ult[8:10] }}/{{ ult[5:7] }}/{{ ult[0:4] }} {{ ult[11:16] }}{% else %}nunca acessou{% endif %}
+                        </span>
+                    </div>
+                </div>
+                <div class="usr-perms">
+                    {% if user.perm_config %}<span class="usr-chip usr-chip--admin"><span class="material-icons-round">settings</span>Administrador</span>{% endif %}
+                    {% if user.perm_movimentacao %}<span class="usr-chip"><span class="material-icons-round">swap_horiz</span>Movimentação</span>{% endif %}
+                    {% if user.perm_cadastro %}<span class="usr-chip"><span class="material-icons-round">edit</span>Cadastro</span>{% endif %}
+                    {% if user.perm_kiosk %}<span class="usr-chip usr-chip--totem"><span class="material-icons-round">tablet_mac</span>Totem</span>{% endif %}
+                    {% if user.perm_chamados %}<span class="usr-chip"><span class="material-icons-round">support_agent</span>Help Desk</span>{% endif %}
+                    {% if user.perm_almoxarifado %}<span class="usr-chip usr-chip--almox"><span class="material-icons-round">inventory</span>Almoxarifado</span>{% endif %}
+                    {% if user.perm_ajuda %}<span class="usr-chip"><span class="material-icons-round">help_outline</span>Ajuda</span>{% endif %}
+                    {% if not (user.perm_config or user.perm_movimentacao or user.perm_cadastro or user.perm_kiosk or user.perm_chamados or user.perm_almoxarifado or user.perm_ajuda) %}
+                    <span class="usr-vazio">Sem nenhuma permissão</span>
+                    {% endif %}
+                </div>
+                <div class="usr-acoes">
+                    <a href="{{ url_for('settings.edit_user', user_id=user.id) }}" class="usr-btn" title="Editar usuário e permissões" aria-label="Editar {{ user.username }}">
+                        <span class="material-icons-round">edit</span>
+                    </a>
+                    {% if not sou_eu %}
+                    <form action="{{ url_for('settings.remove_user', user_id=user.id) }}" method="POST" onsubmit="return confirm('Remover o usuário {{ user.username|e }}? Essa ação não pode ser desfeita.');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="usr-btn usr-btn--perigo" title="Remover usuário" aria-label="Remover {{ user.username }}">
+                            <span class="material-icons-round">delete</span>
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
         </div>
     </div>
 
     <!-- Seção de Licença e Sistema -->
-    <div class="config-section">
+    <div class="config-section" style="grid-column: 1 / -1;">
         <h3>Licença e Sistema</h3>
 
         <!-- Painel de Status Elegante -->
