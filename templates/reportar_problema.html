@@ -32,18 +32,17 @@
 
             {% if not notebook %}
             <div class="form-group">
-                <label class="{{ 'tm-lbl' if k else '' }}">Patrimônio do Equipamento {% if not session.modules or not session.modules.helpdesk %}(Obrigatório){% else %}(Opcional){% endif %}</label>
+                <label class="{{ 'tm-lbl' if k else '' }}">Patrimônio do Equipamento (Opcional)</label>
                 <div class="input-with-icon">
                     <span class="material-icons-round">qr_code_scanner</span>
-                    <input type="text" name="patrimonio" class="{{ 'tm-input' if k else '' }}" placeholder="Bipe o QR Code ou digite o ID..." {% if not session.modules or not session.modules.helpdesk %}required{% endif %} style="text-transform: uppercase; font-weight: bold; color: var(--primary); font-size: 1.1rem;" oninput="this.value = this.value.toUpperCase()" autofocus>
+                    <input type="text" name="patrimonio" class="{{ 'tm-input' if k else '' }}" placeholder="Bipe o QR Code ou digite o ID..." style="text-transform: uppercase; font-weight: bold; color: var(--primary); font-size: 1.1rem;" oninput="this.value = this.value.toUpperCase()" autofocus>
                 </div>
             </div>
             {% else %}
             <input type="hidden" name="patrimonio" value="{{ notebook['id'] }}">
             {% endif %}
 
-            {% if session.modules and session.modules.helpdesk %}
-                <!-- MÓDULO HELP DESK ATIVO: Exibe todos os campos avançados de chamados -->
+            {# Manutenção e Help Desk são um módulo só: o formulário é sempre o completo #}
                 <div class="form-row">
                     <div class="form-group">
                         <label class="{{ 'tm-lbl' if k else '' }}">Local / Setor do Incidente</label>
@@ -72,12 +71,6 @@
                         <option value="Crítica" style="color: var(--danger); font-weight: bold;">Crítica (Urgente)</option>
                     </select>
                 </div>
-            {% else %}
-                <!-- MODO MANUTENÇÃO SIMPLES: Oculta a burocracia de tickets e envia valores padrão -->
-                <input type="hidden" name="local_incidente" value="{{ notebook['localizacao'] if notebook else 'NÃO INFORMADO' }}">
-                <input type="hidden" name="categoria" value="EQUIPAMENTOS / TI">
-                <input type="hidden" name="prioridade" value="Normal">
-            {% endif %}
 
             <div class="form-group">
                 <label class="{{ 'tm-lbl' if k else '' }}">Resumo do Problema</label>

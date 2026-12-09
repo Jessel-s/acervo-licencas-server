@@ -1137,3 +1137,22 @@ body .top-header .user-btn { min-height: 38px; font-size: .85rem; }
 body .top-header .help-nav-btn { padding: 4px 14px !important; }
 body .top-header .user-btn { padding: 3px 5px 3px 14px !important; }
 body .top-header .user-btn .avatar { width: 30px !important; height: 30px !important; font-size: .8rem; }
+
+
+/* Menu em tela estreita (tablet/janela menor): o submenu mantém o mesmo fundo escuro do menu largo */
+@media (max-width: 1250px) {
+    .main-nav .nav-item-dropdown .nav-submenu,
+    .main-nav .nav-item-dropdown.menu-aberto .nav-submenu {
+        background: rgba(255, 255, 255, 0.05);
+        border: none;
+        border-radius: var(--v2-radius-md);
+        box-shadow: none;
+        padding: 0.3rem;
+        margin: 0.25rem 0 0.1rem;
+        box-sizing: border-box;
+    }
+    .main-nav .nav-submenu a { color: #cfdcdf; border-radius: var(--v2-radius-sm); padding: 0.6rem 1rem; }
+    .main-nav .nav-submenu a:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+    .main-nav .nav-submenu a.active { background: rgba(255, 255, 255, 0.06); color: #2dc4d4; box-shadow: none; border-left: none; }
+    .main-nav .nav-submenu a.active .material-icons-round { color: #2dc4d4 !important; }
+}

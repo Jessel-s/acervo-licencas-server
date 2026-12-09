@@ -329,13 +329,8 @@
                             {% endif %}
                             {% if session.perm_chamados %}
                             <a href="{{ url_for('maintenance.problemas') }}" class="{{ 'active' if request.endpoint == 'maintenance.problemas' else '' }}"><span class="material-icons-round c-help">handyman</span> Em Manutenção</a>
-                            {% endif %}
-                            
-                            <!-- MÓDULO PREMIUM -->
-                            {% if session.modules and session.modules.helpdesk and session.perm_chamados %}
-                            <div style="padding: 15px 15px 5px 15px; font-size: 0.7rem; font-weight: bold; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;">Módulo Help Desk</div>
-                            <a href="{{ url_for('maintenance.dashboard') }}" class="{{ 'active' if request.endpoint == 'maintenance.dashboard' else '' }}"><span class="material-icons-round c-help">analytics</span> Painel de Indicadores</a>
                             <a href="{{ url_for('maintenance.historico_chamados') }}" class="{{ 'active' if request.endpoint == 'maintenance.historico_chamados' else '' }}"><span class="material-icons-round c-help">fact_check</span> Histórico de Chamados</a>
+                            <a href="{{ url_for('maintenance.dashboard') }}" class="{{ 'active' if request.endpoint == 'maintenance.dashboard' else '' }}"><span class="material-icons-round c-help">analytics</span> Painel de Indicadores</a>
                             {% endif %}
                         </div>
                     </div>
