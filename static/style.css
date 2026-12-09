@@ -335,7 +335,7 @@ ul { list-style: none; }
         position: fixed;
         left: 5rem;
         width: 15rem;
-        margin-top: -3.1rem;
+        margin-top: 0;
         padding: 0.5rem 0;
         background: #f5f8f8;
         border: 1px solid var(--border-color);

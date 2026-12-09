@@ -1,0 +1,54 @@
+/* ---------- POP-UPS DO TOTEM (padrão único para todas as telas do totem) ----------
+   Largura fixa de 580 px no máximo, letras proporcionais à altura da tela e sem rolagem
+   interna: o que importa (código da reserva, endereços, "feche a porta") sempre aparece. */
+body.kiosk-mode .swal2-container { padding: 10px !important; }
+body.kiosk-mode .swal2-popup:not(.swal2-toast) {
+    width: min(94vw, 500px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    padding: clamp(.7rem, 2vh, 1.2rem) !important;
+    border-radius: 20px !important;
+    font-family: 'Atkinson Hyperlegible', 'IBM Plex Sans', Arial, sans-serif !important;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, .4) !important;
+}
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-title {
+    font-size: clamp(1.1rem, 2.8vh, 1.45rem) !important;
+    font-weight: 800 !important;
+    color: #17252d !important;
+    padding: .1rem 0 0 !important;
+    margin: .2rem 0 !important;
+}
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container {
+    max-height: none !important;
+    overflow: visible !important;
+    font-size: clamp(.9rem, 1.9vh, 1rem) !important;
+    line-height: 1.35 !important;
+    color: #17252d !important;
+    margin: .35rem 0 !important;
+    padding: 0 .2rem !important;
+}
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-icon {
+    width: clamp(2.8em, 7vh, 4em) !important;
+    height: clamp(2.8em, 7vh, 4em) !important;
+    margin: .3em auto .1em !important;
+}
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-icon .swal2-icon-content { font-size: clamp(2em, 5vh, 2.9em) !important; }
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-actions {
+    flex-shrink: 0 !important;
+    gap: .5rem !important;
+    margin: .6rem auto 0 !important;
+    width: 100% !important;
+}
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-styled {
+    min-height: 46px;
+    margin: .15rem !important;
+    padding: .6rem 1.4rem !important;
+    font-size: .95rem !important;
+    font-weight: 800 !important;
+    border-radius: 12px !important;
+    font-family: inherit !important;
+}
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container img { width: min(110px, 15vh) !important; height: auto !important; margin: 5px auto !important; }
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container h1 { font-size: clamp(1.3rem, 3.8vh, 1.8rem) !important; letter-spacing: .06em !important; margin: 5px 0 !important; }
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container p { font-size: clamp(.85rem, 1.8vh, .95rem) !important; letter-spacing: 0 !important; margin: .25rem 0 !important; }

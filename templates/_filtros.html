@@ -1,0 +1,71 @@
+{#
+  Componentes padrão da barra de filtros das tabelas.
+  Uso (dentro de {% block content %}):
+
+    {% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
+    {% call filtros(url_for('rota')) %}
+        {{ f_periodo(data_inicio, data_fim) }}
+        {{ f_select('status', 'Todos os status', [('Aberto', 'Abertos')], filtro_status) }}
+        {{ f_busca(filtro_busca, 'Buscar ...') }}
+        {{ f_acoes(url_for('rota')) }}
+    {% endcall %}
+
+  Ordem padrão: Período -> Selects -> Busca -> Filtrar/Limpar -> ação principal da tela.
+  - Campo com `nome` é enviado ao servidor (botão Filtrar). Sem `nome` filtra só as linhas já carregadas.
+  - f_busca também filtra as linhas da tabela enquanto se digita (data-busca-tabela).
+  - f_select com `coluna` filtra a coluna da tabela na hora; sem opções, elas são
+    montadas sozinhas a partir dos valores da coluna (script.js: iniciarFiltrosDaTabela).
+#}
+
+{% macro filtros(action='') -%}
+<form method="GET" action="{{ action }}" class="table-toolbar filtros-padrao">
+    <div class="filter-body">
+        {{ caller() }}
+    </div>
+</form>
+{%- endmacro %}
+
+{% macro f_periodo(data_inicio, data_fim) -%}
+<div class="filtro-periodo">
+    <div class="input-with-icon">
+        <input type="date" name="data_inicio" value="{{ data_inicio }}" title="Data inicial" aria-label="Data inicial">
+    </div>
+    <span class="filtro-ate">até</span>
+    <div class="input-with-icon">
+        <input type="date" name="data_fim" value="{{ data_fim }}" title="Data final" aria-label="Data final">
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro f_select(nome, rotulo_todos, opcoes=[], atual='', coluna=None) -%}
+<div class="input-with-icon filtro-select">
+    <select {% if nome %}name="{{ nome }}"{% endif %}{% if coluna is not none %} data-coluna="{{ coluna }}"{% endif %} aria-label="{{ rotulo_todos }}">
+        <option value="">{{ rotulo_todos }}</option>
+        {% for o in opcoes %}
+            {% if o is string %}
+            <option value="{{ o }}" {% if o == atual %}selected{% endif %}>{{ o }}</option>
+            {% else %}
+            <option value="{{ o[0] }}" {% if o[0] == atual %}selected{% endif %}>{{ o[1] }}</option>
+            {% endif %}
+        {% endfor %}
+    </select>
+</div>
+{%- endmacro %}
+
+{% macro f_busca(valor='', placeholder='Buscar...', nome=None, id=None) -%}
+<div class="input-with-icon filtro-busca">
+    <span class="material-icons-round">search</span>
+    <input type="text" {% if nome %}name="{{ nome }}"{% endif %}{% if id %} id="{{ id }}"{% endif %} value="{{ valor or '' }}" placeholder="{{ placeholder }}" autocomplete="off" aria-label="{{ placeholder }}" data-busca-tabela>
+</div>
+{%- endmacro %}
+
+{% macro f_acoes(url_limpar) -%}
+<div class="filtro-acoes">
+    <button type="submit" class="btn btn-primary">
+        <span class="material-icons-round">filter_alt</span> Filtrar
+    </button>
+    <a href="{{ url_limpar }}" class="btn btn-outline">
+        <span class="material-icons-round">filter_alt_off</span> Limpar
+    </a>
+</div>
+{%- endmacro %}

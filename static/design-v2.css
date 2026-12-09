@@ -114,6 +114,56 @@ body {
         border-left: none;
         padding-left: 1rem;
     }
+    /* Titulos de grupo (Reservas, Patrimonio, Operacao, Suporte) */
+    .main-nav .nav-group-label {
+        display: block;
+        margin: 0.85rem 0 0.15rem;
+        padding: 0 0.9rem;
+        color: #6f8991;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+    }
+    /* Item ativo mais evidente: faixa clara a esquerda + degrade */
+    .main-nav .nav-link.active,
+    .main-nav .nav-dropdown-btn.active {
+        background: linear-gradient(90deg, #0b8f9e 0%, #087f8c 100%);
+        box-shadow: 0 6px 16px rgba(8, 127, 140, 0.35), inset 3px 0 0 #2dc4d4;
+    }
+    .main-nav .nav-link.active .material-icons-round,
+    .main-nav .nav-dropdown-btn.active .material-icons-round:not(.arrow-icon) { color: #ffffff !important; }
+    .main-nav .nav-submenu a.active { box-shadow: inset 3px 0 0 #2dc4d4; }
+    /* Cartao de licenca no rodape do menu */
+    .main-nav .nav-license {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        margin-top: auto;
+        padding: 0.8rem 0.9rem;
+        border-radius: var(--v2-radius-md);
+        background: rgba(45, 196, 212, 0.10);
+        border: 1px solid rgba(45, 196, 212, 0.22);
+        color: #dbe6e8;
+    }
+    .main-nav .nav-license-ic { color: #2dc4d4; font-size: 24px; margin: 0; }
+    .main-nav .nav-license-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+    .main-nav .nav-license-txt strong { font-size: 0.86rem; font-weight: 700; color: #ffffff; }
+    .main-nav .nav-license-txt small { font-size: 0.75rem; color: #9fb4b9; }
+    .main-nav .nav-license.aviso { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.35); }
+    .main-nav .nav-license.aviso .nav-license-ic { color: #f5b942; }
+    .main-nav .nav-license.erro { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); }
+    .main-nav .nav-license.erro .nav-license-ic { color: #ff7b7b; }
+    body.sidebar-collapsed .main-nav .nav-group-label { height: 1px; margin: 0.6rem 0.7rem; padding: 0; font-size: 0; background: rgba(255, 255, 255, 0.1); }
+    body.sidebar-collapsed .main-nav .nav-license { justify-content: center; padding: 0.7rem 0; }
+    body.sidebar-collapsed .main-nav .nav-license-txt { display: none; }
+    /* Menu recolhido: janelinha dos submenus com o mesmo grafite do menu */
+    body.sidebar-collapsed .main-nav .nav-submenu {
+        background: #1b2c35;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 14px 30px rgba(23, 37, 45, 0.35);
+        padding: 0.4rem;
+    }
     body.sidebar-collapsed .content-wrapper { padding-left: 7.5rem; }
     body.sidebar-collapsed .main-nav { width: 5.25rem; }
     body.sidebar-collapsed .main-nav .nav-link,
@@ -129,16 +179,21 @@ body {
     border-bottom: none;
 }
 .local-page-header::before { display: none; }
-.page-icon {
-    width: 52px;
-    height: 52px;
-    flex: 0 0 52px;
+.local-page-header .page-icon {
+    /* A classe da fonte de icones forca display:block e 24px; aqui o desenho fica centralizado */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    flex: 0 0 54px;
     border: none;
-    border-radius: var(--v2-radius-lg);
-    background: var(--primary);
+    border-radius: 16px;
+    background: linear-gradient(145deg, #0a98a8 0%, var(--primary) 100%);
     color: #ffffff;
-    font-size: 1.7rem;
-    box-shadow: 0 8px 18px rgba(8, 127, 140, 0.32);
+    font-size: 30px;
+    line-height: 1;
+    box-shadow: 0 8px 18px rgba(8, 127, 140, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 .page-title { font-size: clamp(1.6rem, 2.2vw, 2rem); font-weight: 700; }
 .page-subtitle { font-size: 0.95rem; }
@@ -723,7 +778,7 @@ textarea.tm-input { height:auto; min-height:130px; padding:14px 18px; line-heigh
 .tm-ok { background:#e6f6ee; border:2px solid #2f9e6b; color:#17633f; border-radius:14px; padding:16px; font-weight:800; font-size:1.2rem; display:flex; gap:10px; align-items:center; justify-content:center; margin-top:22px; }
 .tm-cols { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
 @media (max-width: 960px) { .tm-cols { grid-template-columns:1fr; } }
-.tm-lista { background:#f3f7f8; border:2px solid #dbe4e6; border-radius:14px; padding:14px; max-height:380px; overflow-y:auto; }
+.tm-lista { background:#f3f7f8; border:2px solid #dbe4e6; border-radius:14px; padding:14px; max-height:clamp(150px, 30vh, 380px); overflow-y:auto; }
 .tm-lista-cab { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-weight:700; font-size:1.1rem; }
 .tm-badge { background:#2dc4d4; color:#17252d; font-weight:800; border-radius:999px; min-width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; font-size:1.15rem; }
 .tm-item { background:#fff; border:2px solid #dbe4e6; border-radius:12px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:1.3rem; font-weight:800; }
@@ -764,3 +819,294 @@ textarea.tm-input { height:auto; min-height:130px; padding:14px 18px; line-heigh
 body[data-kiosk="1"] .dt-btn { width: 46px; height: 46px; }
 body[data-kiosk="1"] .dt-col button { height: 48px; }
 body[data-kiosk="1"] .dt-cal-grade button { height: 46px; }
+
+/* Menu lateral: titulos de grupo so no desktop (no celular o menu e uma lista simples) */
+.nav-group-label { display: none; }
+@media (min-width: 1251px) { .main-nav .nav-group-label { display: block; } }
+.nav-license { display: none; }
+@media (min-width: 1251px) { .main-nav .nav-license { display: flex; } }
+
+/* Dica com o nome do item (menu lateral recolhido) */
+.nav-dica {
+    position: fixed; z-index: 3000; transform: translateY(-50%);
+    padding: 6px 12px; border-radius: 8px; background: #17252d; color: #fff;
+    font-size: 0.85rem; font-weight: 600; white-space: nowrap; pointer-events: none;
+    box-shadow: 0 8px 20px rgba(23, 37, 45, 0.3); opacity: 0; visibility: hidden;
+    transition: opacity 0.12s ease;
+}
+.nav-dica.show { opacity: 1; visibility: visible; }
+
+/* Submenu expandido: mesma largura do botao do grupo, recuado e sem estourar a borda */
+@media (min-width: 1251px) {
+    body:not(.sidebar-collapsed) .main-nav .nav-submenu {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        margin: 0.25rem 0 0.1rem;
+        padding: 0.3rem;
+    }
+    body:not(.sidebar-collapsed) .main-nav .nav-submenu a { width: 100%; box-sizing: border-box; }
+}
+
+/* Menu expandido: nomes sempre em uma linha e barra de rolagem discreta */
+@media (min-width: 1251px) {
+    body:not(.sidebar-collapsed) .main-nav .nav-link,
+    body:not(.sidebar-collapsed) .main-nav .nav-dropdown-btn { white-space: nowrap; font-size: 0.92rem; padding-left: 0.75rem; padding-right: 0.6rem; }
+    body:not(.sidebar-collapsed) .main-nav .nav-link .material-icons-round,
+    body:not(.sidebar-collapsed) .main-nav .nav-dropdown-btn .material-icons-round { margin-right: 8px; }
+    body:not(.sidebar-collapsed) .main-nav .nav-submenu a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .main-nav { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.18) transparent; }
+}
+
+/* Item ativo do submenu: discreto (sem cara de cartao), so texto claro e um marcador */
+@media (min-width: 1251px) {
+    .main-nav .nav-submenu a.active {
+        background: rgba(255, 255, 255, 0.06);
+        color: #2dc4d4;
+        box-shadow: none;
+        border-left: none;
+    }
+    .main-nav .nav-submenu a.active .material-icons-round { color: #2dc4d4 !important; }
+}
+
+/* Linha separando o modulo Almoxarifado do restante do menu */
+.nav-divisor { display: none; }
+@media (min-width: 1251px) {
+    .main-nav .nav-divisor { display: block; align-self: stretch; height: 1px; margin: 0.7rem 0.6rem 0.5rem; background: rgba(255, 255, 255, 0.3); flex: 0 0 1px; }
+}
+
+/* =====================================================================
+   TABELAS v2 - visual moderno global (so CSS; nao altera dados nem logica)
+   Vale para DataTables (.dataTable), .table, .table-std e .user-table
+   ===================================================================== */
+.dataTables_wrapper {
+    padding: 1.25rem 1.35rem 1rem !important;
+    border-radius: 18px !important;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(23, 37, 45, 0.04), 0 10px 28px rgba(23, 37, 45, 0.07) !important;
+}
+
+/* Cabecalho: faixa suave, sem grade, cantos arredondados */
+table.dataTable thead th, .table-std thead th, .table thead th, .user-table th {
+    background-color: #f1f6f7 !important;
+    color: #5a7178 !important;
+    font-size: 0.7rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.09em !important;
+    text-transform: uppercase;
+    padding: 0.95rem 1rem !important;
+    border: none !important;
+    border-bottom: none !important;
+    white-space: nowrap;
+}
+table.dataTable thead th:first-child, .table thead th:first-child, .table-std thead th:first-child { border-radius: 12px 0 0 12px !important; }
+table.dataTable thead th:last-child, .table thead th:last-child, .table-std thead th:last-child { border-radius: 0 12px 12px 0 !important; }
+
+/* Linhas: respiro, divisoria leve e destaque suave ao passar o mouse */
+table.dataTable tbody td, .table-std tbody td, .table tbody td, .user-table td {
+    padding: 0.9rem 1rem !important;
+    border: none !important;
+    border-bottom: 1px solid #edf2f3 !important;
+    color: #1f3139 !important;
+    font-size: 0.92rem !important;
+    vertical-align: middle;
+}
+table.dataTable tbody tr:last-child td, .table tbody tr:last-child td, .table-std tbody tr:last-child td { border-bottom: none !important; }
+table.dataTable tbody tr, .table tbody tr, .table-std tbody tr { transition: background-color 0.12s ease; }
+table.dataTable tbody tr:hover, .table tbody tr:hover, .table-std tbody tr:hover, .user-table tbody tr:hover {
+    background-color: #f3fafb !important;
+}
+table.dataTable tbody tr:hover td:first-child, .table tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 #2dc4d4; }
+table.dataTable tbody tr.selected td, table.dataTable tbody tr.selected { background-color: #e3f4f6 !important; }
+
+/* Primeira coluna (codigo/patrimonio) em destaque */
+table.dataTable tbody td:first-child a, .table tbody td:first-child a { font-weight: 700; text-decoration: none; }
+
+/* Setas de ordenacao mais discretas */
+table.dataTable thead .sorting:before, table.dataTable thead .sorting:after,
+table.dataTable thead .sorting_asc:before, table.dataTable thead .sorting_asc:after,
+table.dataTable thead .sorting_desc:before, table.dataTable thead .sorting_desc:after { font-size: 0.75em; }
+table.dataTable thead .sorting:before, table.dataTable thead .sorting:after { opacity: 0.18 !important; }
+table.dataTable thead .sorting_asc:before, table.dataTable thead .sorting_desc:after { opacity: 0.9 !important; color: var(--primary); }
+
+/* Barra superior (quantidade por pagina + busca) */
+.dataTables_wrapper .dataTables_length, .dataTables_wrapper .dataTables_filter { margin-bottom: 1rem; font-size: 0.85rem; }
+.dataTables_wrapper .dataTables_filter input {
+    height: 40px;
+    min-width: 240px;
+    padding: 0 1rem 0 2.5rem !important;
+    border: 1.5px solid #d5e1e4 !important;
+    border-radius: 999px !important;
+    background: #f7fafb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300808c' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 0.85rem center / 18px !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.dataTables_wrapper .dataTables_filter input:focus {
+    outline: none;
+    border-color: var(--primary) !important;
+    background-color: #ffffff !important;
+    box-shadow: 0 0 0 4px rgba(8, 127, 140, 0.14);
+}
+.dataTables_wrapper .dataTables_length select {
+    height: 38px;
+    border: 1.5px solid #d5e1e4 !important;
+    border-radius: 999px !important;
+    padding-left: 1rem !important;
+    background-color: #f7fafb;
+}
+
+/* Rodape: informacao + paginacao em pilulas */
+.dataTables_wrapper .dataTables_info { padding-top: 1.1rem !important; font-size: 0.82rem; }
+.dataTables_wrapper .dataTables_paginate { padding-top: 0.9rem !important; }
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+    min-width: 38px; height: 38px;
+    margin: 0 2px !important;
+    padding: 0 0.7rem !important;
+    border: none !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: #5a7178 !important;
+    font-weight: 600;
+    line-height: 38px !important;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover:not(.disabled):not(.current) {
+    background: #e8f3f5 !important;
+    color: var(--primary) !important;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+    background: linear-gradient(145deg, #0a98a8, var(--primary)) !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 14px rgba(8, 127, 140, 0.3) !important;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled { opacity: 0.35; }
+
+/* Estado vazio */
+table.dataTable td.dataTables_empty { padding: 2.5rem 1rem !important; color: #7b9097 !important; text-align: center; font-style: normal; }
+
+/* Rolagem fina dentro das tabelas */
+.dataTables_scrollBody, .table-container { scrollbar-width: thin; scrollbar-color: #c3d3d7 transparent; }
+.dataTables_scrollBody::-webkit-scrollbar, .table-container::-webkit-scrollbar { width: 8px; height: 8px; }
+.dataTables_scrollBody::-webkit-scrollbar-thumb, .table-container::-webkit-scrollbar-thumb { background: #c3d3d7; border-radius: 8px; }
+.dataTables_scrollHead { border-radius: 12px; overflow: hidden; }
+
+/* Tabelas simples (dashboard / configuracoes): mesmo acabamento */
+.table-container { border-radius: 18px !important; padding: 1rem 1.2rem !important; }
+.user-table th:first-child { border-radius: 12px 0 0 12px; }
+.user-table th:last-child { border-radius: 0 12px 12px 0; }
+
+/* Cabecalho oculto que o DataTables usa so para medir colunas: nao pode ocupar espaco */
+.dataTables_scrollBody thead th, .dataTables_scrollBody thead td {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    height: 0 !important;
+    line-height: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+.dataTables_scrollBody thead th:before, .dataTables_scrollBody thead th:after { display: none !important; }
+.dataTables_wrapper .dataTables_scrollBody table.dataTable thead th,
+.dataTables_wrapper .dataTables_scrollBody table.dataTable thead td {
+    padding: 0 !important;
+    height: 0 !important;
+    line-height: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+.dataTables_wrapper .dataTables_scrollBody table.dataTable thead th:before,
+.dataTables_wrapper .dataTables_scrollBody table.dataTable thead th:after { display: none !important; content: none !important; }
+.dataTables_wrapper .dataTables_scrollBody table.dataTable thead .dataTables_sizing { height: 0 !important; overflow: hidden; }
+table.dataTable thead th, .table thead th, .table-std thead th, .user-table th { text-align: left; }
+table.dataTable thead th.sorting, table.dataTable thead th.sorting_asc, table.dataTable thead th.sorting_desc { padding-right: 1.6rem !important; }
+/* Cabecalho oculto: mantem o mesmo espaco lateral do cabecalho visivel (larguras das colunas iguais) */
+.dataTables_wrapper .dataTables_scrollBody table.dataTable thead th,
+.dataTables_wrapper .dataTables_scrollBody table.dataTable thead th.sorting,
+.dataTables_wrapper .dataTables_scrollBody table.dataTable thead th.sorting_asc,
+.dataTables_wrapper .dataTables_scrollBody table.dataTable thead th.sorting_desc,
+.dataTables_wrapper .dataTables_scrollBody table.dataTable thead th.sorting_disabled {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-left: 1rem !important;
+    padding-right: 1.6rem !important;
+    white-space: nowrap;
+}
+/* Tabela de usuarios (Configuracoes): mais compacta, para caber melhor no cartao */
+.user-table { min-width: 560px !important; }
+.user-table th, .user-table td { padding: 0.7rem 0.5rem !important; text-align: center; }
+.user-table th:first-child, .user-table td:first-child { text-align: left; padding-left: 0.9rem !important; }
+.user-table tbody tr:last-child td { border-bottom: none !important; }
+.dataTables_wrapper .dataTables_paginate .paginate_button,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled {
+    min-width: 38px !important;
+    height: 38px !important;
+    box-sizing: border-box !important;
+    text-align: center;
+}
+.dataTables_wrapper .dataTables_paginate span .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate span .paginate_button.current:hover,
+.dataTables_wrapper .dataTables_paginate span .paginate_button.current:active {
+    color: #ffffff !important;
+    background: linear-gradient(145deg, #0a98a8, #087f8c) !important;
+    border: none !important;
+}
+
+
+/* ---------- FILTROS PADRÃO DAS TABELAS (templates/_filtros.html) ----------
+   Ordem: Período -> Selects -> Busca -> Filtrar/Limpar -> ação principal. */
+.table-toolbar.filtros-padrao { padding: 0.85rem 1.2rem; gap: 0.75rem; }
+.filtros-padrao .filter-body { gap: 0.75rem; align-items: center; flex: 1 1 auto; }
+
+.filtros-padrao .filtro-periodo { display: flex; align-items: center; gap: 0.5rem; flex: 0 0 auto; }
+.filtros-padrao .filtro-periodo .input-with-icon { flex: 0 0 auto; min-width: 0; width: 150px; }
+.filtros-padrao .filtro-ate { color: var(--text-muted, #6b7f87); font-size: 0.8rem; font-weight: 700; }
+
+.filtros-padrao .filtro-select { flex: 0 0 185px; min-width: 0; }
+.filtros-padrao .filtro-busca { flex: 1 1 240px; min-width: 190px; }
+
+.filtros-padrao .input-with-icon input,
+.filtros-padrao .input-with-icon select {
+    height: 46px;
+    margin: 0;
+    padding-left: 14px !important;
+    padding-right: 12px !important;
+    font-size: 0.92rem;
+    border: 1.5px solid transparent;
+    background-color: #eef3f4;
+    box-sizing: border-box;
+    width: 100%;
+}
+.filtros-padrao .filtro-periodo input[type="date"] { padding-right: 40px !important; }
+.filtros-padrao .input-with-icon input:focus,
+.filtros-padrao .input-with-icon select:focus {
+    outline: none;
+    background-color: #ffffff;
+    border-color: #2dc4d4;
+    box-shadow: 0 0 0 3px rgba(45, 196, 212, 0.18);
+}
+/* lupa sempre à esquerda da busca */
+.filtros-padrao .filtro-busca .material-icons-round {
+    left: 13px !important;
+    right: auto !important;
+    font-size: 20px;
+}
+.filtros-padrao .filtro-busca input { padding-left: 42px !important; }
+
+.filtros-padrao .filtro-acoes { display: flex; gap: 0.5rem; flex: 0 0 auto; }
+.filtros-padrao .btn { height: 46px; box-sizing: border-box; white-space: nowrap; }
+.filtros-padrao .filtro-principal { margin-left: auto; }
+
+/* a busca da barra substitui o campo "Pesquisar" da própria tabela */
+.filtros-padrao ~ .table-container .dataTables_filter,
+.filtros-padrao ~ .card .dataTables_filter,
+.filtros-padrao ~ * .dataTables_filter { display: none; }
+
+@media (max-width: 900px) {
+    .filtros-padrao .filtro-periodo,
+    .filtros-padrao .filtro-select,
+    .filtros-padrao .filtro-busca,
+    .filtros-padrao .filtro-acoes { flex: 1 1 100%; }
+    .filtros-padrao .filtro-periodo .input-with-icon { flex: 1 1 0; width: auto; }
+}

@@ -3,32 +3,13 @@
 {% block page_title %}Histórico de Chamados{% endblock %}
 
 {% block content %}
-<!-- BARRA DE FERRAMENTAS E FILTROS FIXOS NO TOPO -->
-<form method="GET" action="{{ url_for('maintenance.historico_chamados') }}" class="table-toolbar">
-    <div class="filter-body">
-        <div class="input-with-icon">
-            <input type="date" name="data_inicio" value="{{ data_inicio }}" title="Data Inicial" class="form-input-std">
-        </div>
-        <span style="color: var(--text-muted); font-weight: bold;">até</span>
-        <div class="input-with-icon">
-            <input type="date" name="data_fim" value="{{ data_fim }}" title="Data Final" class="form-input-std">
-        </div>
-        <div class="input-with-icon" style="min-width: 180px;">
-            <span class="material-icons-round">filter_alt</span>
-            <select id="filtroStatus" class="form-input-std" style="padding-left: 40px; height: 42px;">
-                <option value="">Todos os Status</option>
-                <option value="Aberto">Abertos (Na Fila)</option>
-                <option value="Resolvido">Resolvidos</option>
-            </select>
-        </div>
-        <button type="submit" class="btn btn-primary">
-            <span class="material-icons-round">search</span> Filtrar
-        </button>
-        <a href="{{ url_for('maintenance.historico_chamados') }}" class="btn btn-outline">
-            <span class="material-icons-round">clear_all</span> Limpar
-        </a>
-    </div>
-</form>
+{% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
+{% call filtros(url_for('maintenance.historico_chamados')) %}
+    {{ f_periodo(data_inicio, data_fim) }}
+    {{ f_select(None, 'Todos os status', [('Aberto', 'Abertos (Na Fila)'), ('Resolvido', 'Resolvidos')], coluna=7) }}
+    {{ f_busca('', 'Buscar ativo, local, defeito ou parecer...') }}
+    {{ f_acoes(url_for('maintenance.historico_chamados')) }}
+{% endcall %}
 
 <div class="table-container">
     <table class="table dataTable nowrap" id="tabelaHistChamados" style="width: 100%;">
@@ -91,11 +72,11 @@ document.addEventListener('DOMContentLoaded', function() {
         $('#tabelaHistChamados').DataTable().destroy();
     }
     var table = $('#tabelaHistChamados').DataTable({
-        "language": { "url": "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json" },
+        "language": { "url": "{{ url_for('static', filename='datatables-pt-BR.json') }}" },
         "order": [[0, "desc"]], // Ordena pela data mais recente
         "pageLength": 25,
         "scrollX": true,
-        "dom": "<'d-flex justify-between align-center'Bf>tr<'d-flex justify-between align-center'lip>",
+        "dom": "<'d-flex justify-between align-center'B>tr<'d-flex justify-between align-center'lip>",
         "buttons": [
             {
                 extend: 'collection',
@@ -122,7 +103,6 @@ document.addEventListener('DOMContentLoaded', function() {
         ]
     });
 
-    $('#filtroStatus').on('change', function() { table.column(6).search(this.value).draw(); });
 });
 </script>
 {% endblock %}

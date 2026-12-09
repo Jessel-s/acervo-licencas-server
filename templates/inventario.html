@@ -7,8 +7,6 @@
     .inventory-shell { padding: 18px; }
     .inventory-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color); }
     .inventory-header .card-header { border: 0; padding: 0; margin: 0; }
-    .inventory-filter { background: #eef3f4 !important; border-color: #cbd8db !important; padding: 14px 16px !important; }
-    .inventory-filter label { color: var(--text-main) !important; font-size: .78rem !important; }
     .inventory-table { border: 1px solid var(--border-color); border-radius: 7px; overflow: hidden; }
     .inventory-table .table { margin: 0; }
     .inventory-table .table thead th { background: #dfe8eb !important; color: #30464f !important; }
@@ -40,35 +38,13 @@
     </form>
     <iframe name="printEtiquetasFrame" title="Impressão de etiquetas" style="display: none;"></iframe>
 
-    <!-- BARRA DE FILTROS DO INVENTÁRIO -->
-    <div class="inventory-filter" style="background: var(--bg-card); padding: 15px 20px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.02);">
-        <form method="GET" action="{{ url_for('inventory.inventario') }}" style="display: flex; gap: 15px; flex-wrap: wrap; align-items: flex-end; margin: 0;">
-            
-            <div style="flex: 1; min-width: 200px;">
-                <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: var(--text-muted);">Buscar por Patrimônio / ID</label>
-                <input type="text" name="patrimonio" value="{{ filtro_patrimonio }}" placeholder="Ex: EQ-01" class="form-input-std" style="width: 100%;">
-            </div>
-
-            <div style="flex: 1; min-width: 200px;">
-                <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: var(--text-muted);">Filtrar por Status</label>
-                <select name="status" class="form-input-std" style="width: 100%;">
-                    <option value="">Todos os Status</option>
-                    <option value="Disponível" {% if filtro_status == 'Disponível' %}selected{% endif %}>Disponível</option>
-                    <option value="Em uso" {% if filtro_status == 'Em uso' %}selected{% endif %}>Em uso</option>
-                    <option value="Em manutenção" {% if filtro_status == 'Em manutenção' %}selected{% endif %}>Em manutenção</option>
-                </select>
-            </div>
-
-            <div style="display: flex; gap: 10px;">
-                <button type="submit" class="btn btn-primary" style="display: flex; align-items: center; gap: 5px; height: 40px;">
-                    <span class="material-icons-round" style="font-size: 18px;">search</span> Filtrar
-                </button>
-                <a href="{{ url_for('inventory.inventario') }}" class="btn btn-secondary" style="display: flex; align-items: center; gap: 5px; height: 40px; text-decoration: none;">
-                    <span class="material-icons-round" style="font-size: 18px;">clear</span> Limpar
-                </a>
-            </div>
-        </form>
-    </div>
+    {% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
+    {% call filtros(url_for('inventory.inventario')) %}
+        {{ f_select('status', 'Todos os status', ['Disponível', 'Em uso', 'Em manutenção'], filtro_status) }}
+        {{ f_select(None, 'Todos os tipos', coluna=2) }}
+        {{ f_busca(filtro_patrimonio, 'Buscar patrimônio, modelo ou série...', nome='patrimonio') }}
+        {{ f_acoes(url_for('inventory.inventario')) }}
+    {% endcall %}
 
     <div class="table-container inventory-table">
         <table id="tabelaInventario" class="table" style="width:100%; min-width: 800px;">
@@ -139,7 +115,7 @@
     document.addEventListener('DOMContentLoaded', function() {
         // Inicializa DataTables
         var table = $('#tabelaInventario').DataTable({
-            language: { url: "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json" },
+            language: { url: "{{ url_for('static', filename='datatables-pt-BR.json') }}" },
             columnDefs: [ { orderable: false, targets: [0, 7] } ], // Checkbox e Ações não ordenáveis
             order: [[1, 'asc']], // Ordena por ID
             "dom": '<"d-flex justify-between align-center"B>lrtip', // Adiciona os Botões de Exportação

@@ -32,60 +32,6 @@ document.addEventListener('DOMContentLoaded', function() {
         .dark-mode div.swal2-popup:not(.swal2-toast) div.swal2-html-container {
             color: #cbd5e1 !important;
         }
-
-        /* --- MODO KIOSK (GIGANTE / FAST-FOOD STYLE PARA TABLET) --- */
-        .kiosk-mode div.swal2-popup:not(.swal2-toast) {
-            border-radius: 28px !important;
-            padding: 2rem 1.5rem !important;
-            box-shadow: 0 25px 60px rgba(0,0,0,0.4) !important;
-        }
-        .kiosk-mode div.swal2-popup:not(.swal2-toast) h2.swal2-title {
-            font-size: 2.2rem !important;
-            font-weight: 900 !important;
-            letter-spacing: -1px !important;
-            margin-bottom: 0.5rem !important;
-            text-transform: uppercase !important;
-        }
-        .kiosk-mode div.swal2-popup:not(.swal2-toast) div.swal2-html-container {
-            font-size: 1.2rem !important;
-            font-weight: 600 !important;
-            line-height: 1.4 !important;
-        }
-        .kiosk-mode div.swal2-popup:not(.swal2-toast) .swal2-actions {
-            margin-top: 1.5rem !important;
-            gap: 15px !important;
-            width: 100% !important;
-            padding: 0 1rem !important;
-            box-sizing: border-box !important;
-        }
-        .kiosk-mode div.swal2-popup:not(.swal2-toast) button.swal2-styled {
-            border-radius: 50px !important;
-            font-weight: 900 !important;
-            font-size: 1.4rem !important;
-            padding: 18px 30px !important;
-            letter-spacing: 1px !important;
-            text-transform: uppercase !important;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.15) !important;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-            width: 100% !important;
-        }
-        .kiosk-mode div.swal2-popup:not(.swal2-toast) button.swal2-styled:hover {
-            transform: translateY(-4px) !important;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.25) !important;
-        }
-        .kiosk-mode div.swal2-popup:not(.swal2-toast) button.swal2-styled:active {
-            transform: translateY(2px) scale(0.96) !important;
-        }
-        .kiosk-mode div.swal2-popup:not(.swal2-toast) .swal2-icon {
-            width: 6em !important;
-            height: 6em !important;
-            margin: 1em auto 1em !important;
-            border-width: 5px !important;
-        }
-        .kiosk-mode div.swal2-popup:not(.swal2-toast) .swal2-icon .swal2-icon-content {
-            font-size: 4.5em !important;
-            font-weight: bold !important;
-        }
     `;
     document.head.appendChild(swalStyles);
 
@@ -132,15 +78,15 @@ document.addEventListener('DOMContentLoaded', function() {
         Swal.fire({
             icon: releAcionado ? 'success' : 'warning',
             title: releAcionado ? 'Porta Liberada!' : 'Saída registrada',
-            html: `<div style="font-size: 1.2rem; color: #cbd5e1; margin-bottom: 15px;">Saída confirmada para <b>${usuario}</b>.</div>
-                   <div style="background: rgba(16, 185, 129, 0.1); border: 2px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 20px; margin-bottom: 20px;">
-                       <span style="color: #94a3b8; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;">Endereços para Retirar</span><br>
-                       <div style="color: #10b981; font-size: 2.8rem; font-weight: 900; letter-spacing: 2px; margin-top: 5px; word-break: break-word; line-height: 1.1;">${slots}</div>
+            html: `<div style="font-size: .95rem; color: #17252d; margin-bottom: 8px;">Saída confirmada para <b>${usuario}</b>.</div>
+                   <div style="background: #e0f1f3; border: 2px solid #087f8c; border-radius: 16px; padding: 12px; margin-bottom: 12px;">
+                       <span style="color: #53656e; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;">Endereços para Retirar</span><br>
+                       <div style="color: #087f8c; font-size: clamp(1.3rem, 4vh, 1.8rem); font-weight: 900; letter-spacing: 1px; margin-top: 4px; word-break: break-word; line-height: 1.1;">${slots}</div>
                    </div>
-                   ${releAcionado ? `<div style="background: #ef4444; color: white; border-radius: 16px; padding: 18px; font-weight: 900; font-size: 1.4rem; letter-spacing: 1px; box-shadow: 0 10px 30px rgba(239, 68, 68, 0.4); animation: piscarVermelho 1.5s infinite; text-align: center;">POR FAVOR, FECHE A PORTA</div><style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>` : '<div style="color:#fbbf24;font-weight:800;">A fechadura não confirmou a abertura. Não force a porta; avise o responsável para conferir o USB/COM.</div>'}`,
+                   ${releAcionado ? `<div style="background: #ef4444; color: white; border-radius: 14px; padding: 9px; font-weight: 900; font-size: .95rem; letter-spacing: 1px; animation: piscarVermelho 1.5s infinite; text-align: center;">POR FAVOR, FECHE A PORTA</div><style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>` : '<div style="color:#b45309;font-weight:800;">A fechadura não confirmou a abertura. Não force a porta; avise o responsável para conferir o USB/COM.</div>'}`,
             showConfirmButton: true, 
             confirmButtonText: 'JÁ FECHEI A PORTA', 
-            confirmButtonColor: '#10b981', 
+            confirmButtonColor: '#087f8c', 
             allowOutsideClick: false, 
             backdrop: `rgba(15, 23, 42, 0.95)`
         }).then(() => {
@@ -329,7 +275,10 @@ document.addEventListener('DOMContentLoaded', function() {
     // Abre automaticamente o submenu se um item dentro dele estiver ativo
     document.querySelectorAll(".nav-submenu").forEach(menu => {
         if (menu.querySelector("a.active")) {
-            menu.style.display = "block";
+            // Usa as classes (e nao style inline) para o clique no grupo conseguir recolher
+            menu.classList.add("show");
+            const grupo = menu.closest('.nav-item-dropdown');
+            if (grupo) grupo.classList.add('menu-aberto');
             const parentButton = menu.previousElementSibling;
             if (parentButton && parentButton.classList.contains('nav-dropdown-btn')) {
                 parentButton.classList.add("open", "active-parent");
@@ -620,10 +569,35 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // --- Funções Globais (necessárias para os atributos 'onclick' no HTML e outras interações) ---
+// Menu recolhido: submenus sao janelinhas que so abrem no clique (nao ficam abertos sozinhos)
+function fecharSubmenusLateral() {
+    document.querySelectorAll('.nav-item-dropdown.menu-aberto').forEach(d => d.classList.remove('menu-aberto'));
+    document.querySelectorAll('.nav-submenu.show').forEach(m => m.classList.remove('show'));
+    document.querySelectorAll('.nav-submenu').forEach(m => { m.style.display = ''; m.style.top = ''; });
+}
+
+// Menu expandido: abre o grupo da pagina atual (Catalogo/Auditoria dentro de Gestao de Ativos etc.)
+function abrirSubmenuDaPaginaAtual() {
+    document.querySelectorAll('.nav-submenu').forEach(m => {
+        if (m.querySelector('a.active')) {
+            m.style.top = '';
+            m.classList.add('show');
+            const pai = m.closest('.nav-item-dropdown');
+            if (pai) pai.classList.add('menu-aberto');
+        }
+    });
+}
+
+// Menu lateral expandido (desktop) funciona como sanfona: so o clique abre/fecha os grupos
+function menuLateralFixo() {
+    return window.innerWidth > 1250 && !document.body.classList.contains('sidebar-collapsed');
+}
+
 window.toggleSidebar = function() {
     if (window.innerWidth <= 1250) return;
 
     const collapsed = document.body.classList.toggle('sidebar-collapsed');
+    if (collapsed) fecharSubmenusLateral(); else abrirSubmenuDaPaginaAtual();
     localStorage.setItem('sidebar_collapsed', collapsed ? 'true' : 'false');
     const button = document.querySelector('.sidebar-toggle');
     if (button) {
@@ -639,6 +613,8 @@ window.toggleSidebar = function() {
 document.addEventListener('DOMContentLoaded', function() {
     if (window.innerWidth > 1250 && localStorage.getItem('sidebar_collapsed') === 'true') {
         document.body.classList.add('sidebar-collapsed');
+        fecharSubmenusLateral();
+        setTimeout(fecharSubmenusLateral, 150);
     }
 });
 
@@ -676,6 +652,14 @@ window.toggleMenu = function(menuId, event) {
     
     submenu.classList.toggle('show');
     if (dropdownParent) dropdownParent.classList.toggle('menu-aberto');
+    // Menu recolhido: a janelinha aparece na altura do botao clicado
+    if (document.body.classList.contains('sidebar-collapsed') && dropdownParent) {
+        const botao = dropdownParent.querySelector('.nav-dropdown-btn');
+        if (botao) {
+            const topo = botao.getBoundingClientRect().top;
+            submenu.style.top = Math.max(8, Math.min(topo, window.innerHeight - submenu.offsetHeight - 8)) + 'px';
+        }
+    }
 };
 
 function toggleSidebarMenu(menuId, btn) {
@@ -1153,6 +1137,12 @@ document.addEventListener('DOMContentLoaded', function() {
         // 2. CLIQUE NO LINK (Navega para a página)
         const link = e.target.closest('.nav-submenu a');
         if (link) {
+            // Menu lateral expandido: os grupos nao fecham sozinhos
+            if (menuLateralFixo() && link.getAttribute('href') !== '#') {
+                if (document.getElementById('globalLoader')) document.getElementById('globalLoader').classList.add('active');
+                return;
+            }
+            if (menuLateralFixo()) return;
             // Ignora links que são atalhos javascript (como o de Resgatar Reserva) para não bugar a tela
             if (link.getAttribute('href') === '#') {
                 document.querySelectorAll('.nav-item-dropdown').forEach(d => d.classList.remove('menu-aberto'));
@@ -1168,8 +1158,8 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // 3. CLIQUE FORA DO MENU
-        if (!e.target.closest('.nav-item-dropdown')) {
+        // 3. CLIQUE FORA DO MENU (so vale para janelinhas: menu recolhido e celular)
+        if (!menuLateralFixo() && !e.target.closest('.nav-item-dropdown')) {
             document.querySelectorAll('.nav-item-dropdown').forEach(d => d.classList.remove('menu-aberto'));
             document.querySelectorAll('.nav-submenu').forEach(d => d.classList.remove('show'));
         }
@@ -1192,10 +1182,12 @@ document.addEventListener('DOMContentLoaded', function() {
     window.addEventListener('pageshow', function() {
         document.querySelectorAll('.nav-item-dropdown').forEach(d => d.classList.remove('menu-aberto'));
         document.querySelectorAll('.nav-submenu').forEach(d => d.classList.remove('show'));
+        if (menuLateralFixo()) abrirSubmenuDaPaginaAtual();
     });
 
     // Fechamento via Teclado ou Leitor USB
     document.addEventListener('keydown', function(e) {
+        if (menuLateralFixo()) return;
         if (e.key === 'Escape' || e.key.length === 1 || e.key === 'Enter') {
             document.querySelectorAll('.nav-item-dropdown').forEach(d => d.classList.remove('menu-aberto'));
             document.querySelectorAll('.nav-submenu').forEach(d => d.classList.remove('show'));
@@ -1281,3 +1273,71 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 });
+
+// Menu recolhido: mostra o nome do item ao passar o mouse
+document.addEventListener('DOMContentLoaded', function() {
+    const nav = document.querySelector('.main-nav');
+    if (!nav) return;
+    const dica = document.createElement('div');
+    dica.className = 'nav-dica';
+    document.body.appendChild(dica);
+    function nomeDe(el) {
+        if (el.classList.contains('sidebar-toggle')) return 'Expandir menu';
+        if (el.classList.contains('nav-license')) return el.innerText.split('\n').join(' - ');
+        return Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim();
+    }
+    nav.querySelectorAll('.nav-link, .nav-dropdown-btn, .sidebar-toggle, .nav-license').forEach(el => {
+        el.addEventListener('mouseenter', () => {
+            if (!document.body.classList.contains('sidebar-collapsed')) return;
+            dica.textContent = nomeDe(el);
+            const r = el.getBoundingClientRect();
+            dica.style.top = (r.top + r.height / 2) + 'px';
+            dica.style.left = (r.right + 10) + 'px';
+            dica.classList.add('show');
+        });
+        el.addEventListener('mouseleave', () => dica.classList.remove('show'));
+        el.addEventListener('click', () => dica.classList.remove('show'));
+    });
+});
+
+
+/* ---------- Filtros padrão das tabelas (barra .filtros-padrao) ----------
+   Liga a busca e os selects por coluna da barra à tabela DataTables da tela.
+   Roda sozinho quando uma tabela é criada (evento init.dt). */
+function iniciarFiltrosDaTabela(tabela) {
+    const barra = document.querySelector('.filtros-padrao');
+    if (!barra || barra.dataset.filtrosLigados) return;
+    barra.dataset.filtrosLigados = '1';
+
+    const textoLimpo = (valor) => String(valor).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const escapar = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    barra.querySelectorAll('input[data-busca-tabela]').forEach((campo) => {
+        const aplicar = () => tabela.search(campo.value).draw();
+        campo.addEventListener('input', aplicar);
+        if (campo.value) aplicar();
+    });
+
+    barra.querySelectorAll('select[data-coluna]').forEach((lista) => {
+        const coluna = parseInt(lista.dataset.coluna, 10);
+        if (lista.options.length <= 1) {
+            const valores = new Set();
+            tabela.column(coluna).data().each((v) => { const t = textoLimpo(v); if (t && t !== '-') valores.add(t); });
+            Array.from(valores).sort((a, b) => a.localeCompare(b, 'pt-BR')).forEach((t) => {
+                const opcao = document.createElement('option');
+                opcao.value = t; opcao.textContent = t;
+                lista.appendChild(opcao);
+            });
+        }
+        lista.addEventListener('change', () => {
+            const v = lista.value;
+            tabela.column(coluna).search(v ? '(^|\\s)' + escapar(v) + '(\\s|$)' : '', true, false).draw();
+        });
+    });
+}
+
+if (window.jQuery) {
+    window.jQuery(document).on('init.dt', function (evento, configuracao) {
+        iniciarFiltrosDaTabela(new window.jQuery.fn.dataTable.Api(configuracao));
+    });
+}

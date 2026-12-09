@@ -39,17 +39,14 @@
     .k-avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; box-shadow: 0 2px 5px rgba(59, 130, 246, 0.3); }
 </style>
 
-<div class="table-toolbar" style="justify-content: flex-end;">
-    <!-- Filtro Rápido (Opcional, mas mantém o padrão visual da barra) -->
-    <div class="filter-body" style="flex: 1;">
-        <div class="input-with-icon" style="max-width: 300px;">
-            <span class="material-icons-round">search</span>
-            <input type="text" id="buscaRapida" placeholder="Buscar na tabela...">
-        </div>
+{% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
+<div class="table-toolbar filtros-padrao">
+    <div class="filter-body">
+        {{ f_select(None, 'Todas as prioridades', ['Crítica', 'Alta', 'Normal', 'Baixa']) }}
+        {{ f_busca('', 'Buscar ativo, local, defeito ou responsável...', id='buscaRapida') }}
     </div>
-
     {% if session['perm_movimentacao'] %}
-    <a href="{{ url_for('maintenance.nova_manutencao') }}" class="btn btn-primary">
+    <a href="{{ url_for('maintenance.nova_manutencao') }}" class="btn btn-primary filtro-principal">
         <span class="material-icons-round">add</span> Novo Chamado
     </a>
     {% endif %}
@@ -169,13 +166,18 @@
 
 <script>
     $(document).ready(function() {
-        // Filtro Rápido Inteligente para o Kanban (Sem refresh de tela)
-        $('#buscaRapida').on('keyup', function() {
-            var value = $(this).val().toLowerCase();
-            $('.k-card').filter(function() {
-                $(this).toggle($(this).attr('data-search').indexOf(value) > -1)
+        // Filtro rápido do Kanban (busca + prioridade, sem recarregar a tela)
+        function filtrarKanban() {
+            var texto = $('#buscaRapida').val().toLowerCase();
+            var prioridade = $('.filtro-select select').val();
+            $('.k-card').each(function() {
+                var combinaTexto = !texto || $(this).attr('data-search').indexOf(texto) > -1;
+                var combinaPrioridade = !prioridade || $(this).hasClass('prio-' + prioridade);
+                $(this).toggle(combinaTexto && combinaPrioridade);
             });
-        });
+        }
+        $('#buscaRapida').on('input', filtrarKanban);
+        $('.filtro-select select').on('change', filtrarKanban);
     });
 
     // NOVO: Função para solicitar Parecer Técnico ao Resolver o Chamado

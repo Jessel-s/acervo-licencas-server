@@ -3,42 +3,16 @@
 {% block page_title %}Histórico de Movimentações{% endblock %}
 
 {% block content %}
-<div class="card" style="margin-bottom: 2rem;">
-    <h2 class="card-header" style="margin-top: 0;"><span class="material-icons-round">manage_search</span> Filtros Avançados</h2>
-    <form action="{{ url_for('storeroom.historico') }}" method="GET" class="form-container">
-        <div class="form-row">
-            <div class="form-group" style="flex: 1;">
-                <label>Data Inicial</label>
-                <input type="date" name="data_inicio" value="{{ data_inicio }}">
-            </div>
-            <div class="form-group" style="flex: 1;">
-                <label>Data Final</label>
-                <input type="date" name="data_fim" value="{{ data_fim }}">
-            </div>
-            <div class="form-group" style="flex: 1;">
-                <label>Tipo de Operação</label>
-                <select name="tipo">
-                    <option value="">Todas</option>
-                    <option value="ENTRADA" {% if filtro_tipo == 'ENTRADA' %}selected{% endif %}>Entrada (Reposição)</option>
-                    <option value="SAIDA" {% if filtro_tipo == 'SAIDA' %}selected{% endif %}>Saída (Consumo)</option>
-                </select>
-            </div>
-            <div class="form-group" style="flex: 2;">
-                <label>Busca Livre (SKU, Produto, Solicitante ou Usuário)</label>
-                <input type="text" name="busca" value="{{ filtro_busca }}" placeholder="Digite para buscar...">
-            </div>
-        </div>
-        <div class="actions" style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px;">
-            <a href="{{ url_for('storeroom.historico') }}" class="btn btn-outline" style="text-decoration: none;">Limpar Filtros</a>
-            <button type="submit" class="btn btn-primary"><span class="material-icons-round">search</span> Filtrar Resultados</button>
-        </div>
-    </form>
-</div>
+{% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
+{% call filtros(url_for('storeroom.historico')) %}
+    {{ f_periodo(data_inicio, data_fim) }}
+    {{ f_select('tipo', 'Todas as operações', [('ENTRADA', 'Entrada (Reposição)'), ('SAIDA', 'Saída (Consumo)')], filtro_tipo) }}
+    {{ f_busca(filtro_busca, 'Buscar SKU, produto, solicitante ou usuário...', nome='busca') }}
+    {{ f_acoes(url_for('storeroom.historico')) }}
+{% endcall %}
 
-<div class="card">
-    <h2 class="card-header"><span class="material-icons-round">history</span> Registros de Movimentação</h2>
-    <div class="table-container">
-        <table class="table dataTable">
+<div class="table-container">
+        <table class="table dataTable" id="tabelaMovimentacoes" style="width:100%">
             <thead>
                 <tr>
                     <th style="text-align: left;">Data/Hora</th>
@@ -77,6 +51,16 @@
                 {% endif %}
             </tbody>
         </table>
-    </div>
 </div>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (!document.querySelector('#tabelaMovimentacoes tbody tr td[colspan]')) {
+            $('#tabelaMovimentacoes').DataTable({
+                language: { url: "{{ url_for('static', filename='datatables-pt-BR.json') }}" },
+                order: [],
+                pageLength: 25
+            });
+        }
+    });
+</script>
 {% endblock %}

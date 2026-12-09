@@ -9,6 +9,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='design-v2.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='kiosk-popups.css') }}">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
     <!-- DataTables CSS (Estilo Profissional de Tabela) -->
@@ -113,7 +114,7 @@
                             ]
                         }
                     ],
-                    language: { url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json" }
+                    language: { url: "{{ url_for('static', filename='datatables-pt-BR.json') }}" }
                 });
             }
     </script>
@@ -275,7 +276,7 @@
                     
                     <div class="nav-item-dropdown">
                         <button class="nav-dropdown-btn {{ 'active' if request.endpoint in ['agendamento', 'historico_agendamentos'] else '' }}" onclick="toggleMenu('menuAgendamentos', event)">
-                            <span class="material-icons-round c-agen">calendar_today</span> Agendamentos <span class="material-icons-round arrow-icon">expand_more</span>
+                            <span class="material-icons-round c-agen">event_available</span> Agendamentos <span class="material-icons-round arrow-icon">expand_more</span>
                         </button>
                         <div class="nav-submenu" id="menuAgendamentos">
                             <a href="{{ url_for('agendamento') }}" class="{{ 'active' if request.endpoint == 'agendamento' else '' }}"><span class="material-icons-round c-agen">edit_calendar</span> Nova Reserva</a>
@@ -285,8 +286,8 @@
                     
                     {% if session.perm_cadastro %}
                     <div class="nav-item-dropdown">
-                        <button class="nav-dropdown-btn {{ 'active' if request.endpoint in ['inventory.inventario', 'inventory.cadastro', 'inventory.editar', 'historico_geral'] else '' }}" onclick="toggleMenu('menuInventario', event)">
-                            <span class="material-icons-round c-inv">inventory_2</span> Gestão de Ativos <span class="material-icons-round arrow-icon">expand_more</span>
+                        <button class="nav-dropdown-btn {{ 'active' if request.endpoint in ['inventory.inventario', 'inventory.cadastro', 'inventory.editar', 'inventory.historico_geral'] else '' }}" onclick="toggleMenu('menuInventario', event)">
+                            <span class="material-icons-round c-inv">laptop_mac</span> Gestão de Ativos <span class="material-icons-round arrow-icon">expand_more</span>
                         </button>
                         <div class="nav-submenu" id="menuInventario">
                             <a href="{{ url_for('inventory.inventario') }}" class="{{ 'active' if request.endpoint in ['inventory.inventario', 'inventory.cadastro', 'inventory.editar'] else '' }}"><span class="material-icons-round c-inv">devices</span> Catálogo Principal</a>
@@ -298,7 +299,7 @@
                     {% if session.perm_movimentacao %}
                     <div class="nav-item-dropdown">
                         <button class="nav-dropdown-btn {{ 'active' if request.endpoint in ['movements.registrar_sessao', 'movements.sessoes'] else '' }}" onclick="toggleMenu('menuSaidas', event)">
-                            <span class="material-icons-round c-out">output</span> Saídas <span class="material-icons-round arrow-icon">expand_more</span>
+                            <span class="material-icons-round c-out">outbox</span> Saídas <span class="material-icons-round arrow-icon">expand_more</span>
                         </button>
                         <div class="nav-submenu" id="menuSaidas">
                             <a href="{{ url_for('movements.registrar_sessao') }}" class="{{ 'active' if request.endpoint == 'movements.registrar_sessao' else '' }}"><span class="material-icons-round c-out">post_add</span> Nova Saída</a>
@@ -309,7 +310,7 @@
 
                     <div class="nav-item-dropdown">
                         <button class="nav-dropdown-btn {{ 'active' if request.endpoint in ['movements.registrar_devolucao', 'movements.historico_devolucoes'] else '' }}" onclick="toggleMenu('menuDevolucoes', event)">
-                            <span class="material-icons-round c-in">input</span> Devoluções <span class="material-icons-round arrow-icon">expand_more</span>
+                            <span class="material-icons-round c-in">move_to_inbox</span> Devoluções <span class="material-icons-round arrow-icon">expand_more</span>
                         </button>
                         <div class="nav-submenu" id="menuDevolucoes">
                             <a href="{{ url_for('movements.registrar_devolucao') }}" class="{{ 'active' if request.endpoint == 'movements.registrar_devolucao' else '' }}"><span class="material-icons-round c-in">assignment_return</span> Nova Devolução</a>
@@ -320,7 +321,7 @@
 
                     <div class="nav-item-dropdown">
                         <button class="nav-dropdown-btn {{ 'active' if request.endpoint in ['maintenance.nova_manutencao', 'maintenance.reportar_problema', 'maintenance.dashboard', 'maintenance.problemas', 'maintenance.historico_chamados'] else '' }}" onclick="toggleMenu('menuHelpdesk', event)">
-                            <span class="material-icons-round c-help">build</span> Manutenção <span class="material-icons-round arrow-icon">expand_more</span>
+                            <span class="material-icons-round c-help">home_repair_service</span> Manutenção <span class="material-icons-round arrow-icon">expand_more</span>
                         </button>
                         <div class="nav-submenu" id="menuHelpdesk">
                             {% if session.perm_movimentacao or session.perm_chamados %}
@@ -341,9 +342,10 @@
 
                     <!-- MÓDULO ALMOXARIFADO DE TI -->
                     {% if session.perm_almoxarifado %}
+                    <div class="nav-divisor" role="separator"></div>
                     <div class="nav-item-dropdown">
                         <button class="nav-dropdown-btn {{ 'active' if request.endpoint and request.endpoint.startswith('storeroom.') else '' }}" onclick="toggleMenu('menuAlmox', event)">
-                            <span class="material-icons-round" style="color: #f43f5e; margin-right: 6px;">inventory</span> Almoxarifado <span class="material-icons-round arrow-icon">expand_more</span>
+                            <span class="material-icons-round" style="color: #f43f5e; margin-right: 6px;">warehouse</span> Almoxarifado <span class="material-icons-round arrow-icon">expand_more</span>
                         </button>
                         <div class="nav-submenu" id="menuAlmox">
                             <div style="padding: 15px 15px 5px 15px; font-size: 0.7rem; font-weight: bold; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;">Módulo Premium</div>
@@ -351,6 +353,29 @@
                             <a href="{{ url_for('storeroom.listar_produtos') }}" class="{{ 'active' if request.endpoint == 'storeroom.listar_produtos' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">category</span> Catálogo de Peças</a>
                             <a href="{{ url_for('storeroom.historico') }}" class="{{ 'active' if request.endpoint == 'storeroom.historico' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">history</span> Histórico de Movimentações</a>
                         </div>
+                    </div>
+                    {% endif %}
+
+                    {% set lic_status = g.get('license_status') %}
+                    {% set lic_dias = g.get('days_left') %}
+                    {% if lic_status %}
+                    <div class="nav-license {{ 'aviso' if (lic_status == 'TRIAL' or (lic_status == 'VALID' and lic_dias is not none and lic_dias <= 15)) else ('erro' if lic_status in ['EXPIRED', 'INVALID'] else '') }}">
+                        <span class="material-icons-round nav-license-ic">{{ 'verified_user' if lic_status == 'VALID' else ('hourglass_top' if lic_status == 'TRIAL' else 'gpp_maybe') }}</span>
+                        <span class="nav-license-txt">
+                            {% if lic_status == 'TRIAL' %}
+                                <strong>Período de teste</strong>
+                                <small>{{ lic_dias }} dia{{ '' if lic_dias == 1 else 's' }} restante{{ '' if lic_dias == 1 else 's' }}</small>
+                            {% elif lic_status == 'VALID' and lic_dias is not none and lic_dias <= 15 %}
+                                <strong>Licença ativa</strong>
+                                <small>{% if lic_dias == 0 %}Vence hoje{% else %}Vence em {{ lic_dias }} dia{{ '' if lic_dias == 1 else 's' }}{% endif %}</small>
+                            {% elif lic_status == 'VALID' %}
+                                <strong>Licença ativa</strong>
+                                <small>Sistema atualizado e protegido</small>
+                            {% else %}
+                                <strong>Licença inválida</strong>
+                                <small>Contate o suporte</small>
+                            {% endif %}
+                        </span>
                     </div>
                     {% endif %}
 
@@ -399,14 +424,14 @@
             <!-- Cabeçalho da Página Local (Breadcrumb moderno) -->
             {% set page_icons = {
                 'dashboard': 'dashboard',
-                'agendamento': 'calendar_month',
+                'agendamento': 'event_available',
                 'historico_agendamentos': 'event_note',
-                'inventory.inventario': 'inventory_2',
+                'inventory.inventario': 'laptop_mac',
                 'inventory.cadastro': 'add_box',
                 'inventory.editar': 'edit_square',
                 'inventory.historico': 'history',
                 'inventory.historico_geral': 'manage_search',
-                'movements.registrar_sessao': 'output',
+                'movements.registrar_sessao': 'outbox',
                 'movements.sessoes': 'format_list_bulleted',
                 'movements.registrar_devolucao': 'assignment_return',
                 'movements.historico_devolucoes': 'rule',

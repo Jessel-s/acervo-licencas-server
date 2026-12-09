@@ -4,12 +4,6 @@
 
 {% block content %}
 <style>
-    .history-toolbar { background: #eef3f4 !important; border-color: #cbd8db !important; }
-    .history-table { border: 1px solid var(--border-color); border-radius: 7px; overflow: hidden; }
-    .history-table .table { margin: 0; }
-    .history-table .table thead th { background: #dfe8eb !important; color: #30464f !important; }
-    .history-table .table tbody tr:nth-child(even) { background: #f7fafb; }
-    .history-table .table tbody tr:hover { background: #eaf3f4 !important; }
     .history-value { color: var(--text-main) !important; opacity: 1 !important; visibility: visible !important; white-space: nowrap; }
     .history-id { font-family: 'IBM Plex Mono', monospace; font-weight: 700; color: var(--primary) !important; }
     .history-operator { background: #e3f0f3 !important; color: #145565 !important; border-color: #bdd9df !important; }
@@ -23,34 +17,12 @@
         </a>
     </div>
 
-    <form method="GET" class="table-toolbar history-toolbar" style="padding: 1.25rem; border-bottom: 1px solid var(--border-soft); margin: 0;">
-        <!-- Painel de Filtros Profissional -->
-        <div class="filter-body">
-            <div class="input-with-icon" style="min-width: 140px;">
-                <input type="date" name="data_inicio" value="{{ data_inicio }}" title="Data Inicial" style="padding-left: 15px;">
-            </div>
-            <span style="color: var(--text-muted); font-weight: bold;">até</span>
-            <div class="input-with-icon" style="min-width: 140px;">
-                <input type="date" name="data_fim" value="{{ data_fim }}" title="Data Final" style="padding-left: 15px;">
-            </div>
-            
-            <div class="input-with-icon" style="flex: 1;">
-                <span class="material-icons-round">search</span>
-                <input type="text" name="busca" value="{{ filtro_busca }}" placeholder="Buscar ID ou Responsável...">
-            </div>
-            
-            <div style="display: flex; gap: 8px;">
-                <button type="submit" class="btn btn-primary">
-                    <span class="material-icons-round">search</span>
-                    Filtrar
-                </button>
-                <a href="{{ url_for('movements.historico_devolucoes') }}" class="btn btn-outline">
-                    <span class="material-icons-round">clear</span>
-                    Limpar
-                </a>
-            </div>
-        </div>
-    </form>
+{% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
+    {% call filtros(url_for('movements.historico_devolucoes')) %}
+        {{ f_periodo(data_inicio, data_fim) }}
+        {{ f_busca(filtro_busca, 'Buscar ID, modelo ou responsável...', nome='busca') }}
+        {{ f_acoes(url_for('movements.historico_devolucoes')) }}
+    {% endcall %}
 
     <div class="table-container history-table">
         <table id="tabelaDevolucoes" class="table" style="width:100%; min-width: 700px;">
@@ -85,7 +57,7 @@
 <script>
     $(document).ready(function() {
         var table = $('#tabelaDevolucoes').DataTable({
-            language: { url: "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json" },
+            language: { url: "{{ url_for('static', filename='datatables-pt-BR.json') }}" },
             order: [[0, 'desc']], // Ordena pela data (coluna 0) decrescente
             pageLength: 25,
             scrollX: true,
@@ -103,7 +75,7 @@
                         { extend: 'pdfHtml5', text: '<span class="material-icons-round" style="color: #ef4444;">picture_as_pdf</span> Documento PDF (.pdf)', orientation: 'landscape', pageSize: 'A4', customize: function(doc) {
                             doc.defaultStyle.fontSize = 8; doc.styles.tableHeader.fontSize = 9; doc.pageMargins = [20, 30, 20, 30];
                             doc.defaultStyle.alignment = 'left'; doc.styles.tableHeader.alignment = 'left';
-                            doc.content[1].table.widths = ['auto', 'auto', 'auto', 'auto', '*'];
+                            doc.content[1].table.widths = ['auto', 'auto', 'auto', 'auto', 'auto', '*'];
                         }}
                     ]
                 }

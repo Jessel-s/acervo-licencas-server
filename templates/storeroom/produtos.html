@@ -17,6 +17,13 @@
     </div>
 </div>
 
+{% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
+{% call filtros(url_for('storeroom.listar_produtos')) %}
+    {{ f_select('categoria', 'Todas as categorias', categorias, filtro_categoria) }}
+    {{ f_busca(filtro_busca, 'Buscar SKU ou nome do produto...', nome='busca') }}
+    {{ f_acoes(url_for('storeroom.listar_produtos')) }}
+{% endcall %}
+
 <div class="table-container">
     <table class="table dataTable" id="tabelaProdutos">
         <thead>
@@ -171,7 +178,7 @@ function abrirEdicao(id, sku, nome, categoria, minimo) {
 <script>
 $(document).ready(function() {
     $('#tabelaProdutos').DataTable({
-        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json' },
+        language: { url: '{{ url_for('static', filename='datatables-pt-BR.json') }}' },
         pageLength: 25
     });
 });
