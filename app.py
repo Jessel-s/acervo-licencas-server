@@ -991,7 +991,7 @@ def agendamento():
                 itens_formatados = ', '.join(itens_validos)
                 iot_enabled = getattr(g, 'modules', {}).get('iot', False)
                 if iot_enabled and rele_acionado:
-                    flash(f'Retirada Liberada com Sucesso! 🔓<br><div style="background: #e0f1f3; border: 2px solid #087f8c; padding: 10px; border-radius: 12px; margin: 10px 0;"><span style="color: #53656e; font-size: 0.9em;">A porta foi destravada. Pode retirar:</span><br><b style="color: #087f8c; font-size: 1.15em; word-break: break-word;">{itens_formatados}</b></div>', 'success')
+                    flash(f'Retirada Liberada com Sucesso! 🔓<br><div style="background: rgba(43,181,196,.14); border: 2px solid #2bb5c4; padding: 10px; border-radius: 12px; margin: 10px 0;"><span style="color: #9fb3c2; font-size: 0.9em;">A porta foi destravada. Pode retirar:</span><br><b style="color: #4fd1de; font-size: 1.15em; word-break: break-word;">{itens_formatados}</b></div>', 'success')
                 elif iot_enabled:
                     flash(f'Saída registrada para <b>{solicitante}</b>, mas o ESP32 não confirmou a abertura. Confira o cabo USB e a porta COM antes de retirar os itens.', 'warning')
                 else:

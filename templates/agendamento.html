@@ -996,9 +996,9 @@
         const successCode = "{{ request.args.get('success_code') }}";
         Swal.fire({
             title: 'Reserva Confirmada!',
-            html: `<p style="color: #53656e; font-size: 1.1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin: 0;">Tire foto, anote ou imprima:</p>
-                   <img src="/api/gerar_qr/${successCode}" alt="QR Code da reserva ${successCode}" style="border-radius: 14px; margin-top: 10px; border: 4px solid #087f8c;">
-                   <h1 style="color: #087f8c; font-weight: 900; margin: 8px 0 0;">${successCode}</h1>`,
+            html: `<p style="color: #9fb3c2; font-size: 1.1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin: 0;">Tire foto, anote ou imprima:</p>
+                   <img src="/api/gerar_qr/${successCode}" alt="QR Code da reserva ${successCode}" style="border-radius: 14px; margin-top: 10px; border: 4px solid #2bb5c4;">
+                   <h1 style="color: #4fd1de; font-weight: 900; margin: 8px 0 0;">${successCode}</h1>`,
             icon: 'success',
             confirmButtonColor: '#087f8c',
             confirmButtonText: 'TIREI FOTO / ENTENDI',

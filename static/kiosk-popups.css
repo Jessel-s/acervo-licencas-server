@@ -9,16 +9,17 @@ body.kiosk-mode .swal2-popup:not(.swal2-toast) {
     overscroll-behavior: contain;
     padding: clamp(.7rem, 2vh, 1.2rem) !important;
     border-radius: 20px !important;
-    /* Sempre fundo claro: alguns avisos antigos pedem fundo escuro, e com o texto escuro ficava ilegível */
-    background: #ffffff !important;
-    color: #17252d !important;
+    /* Tema escuro único (azul-marinho, igual ao Resgatar Reserva): fundo e texto são forçados aqui para nenhum aviso ficar ilegível */
+    background: #1e293b !important;
+    border: 1px solid rgba(255, 255, 255, .08) !important;
+    color: #e8eef3 !important;
     font-family: 'Atkinson Hyperlegible', 'IBM Plex Sans', Arial, sans-serif !important;
     box-shadow: 0 25px 60px rgba(0, 0, 0, .4) !important;
 }
 body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-title {
     font-size: clamp(1.1rem, 2.8vh, 1.45rem) !important;
     font-weight: 800 !important;
-    color: #17252d !important;
+    color: #ffffff !important;
     padding: .1rem 0 0 !important;
     margin: .2rem 0 !important;
 }
@@ -27,16 +28,16 @@ body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container {
     overflow: visible !important;
     font-size: clamp(.9rem, 1.9vh, 1rem) !important;
     line-height: 1.35 !important;
-    color: #17252d !important;
+    color: #cbd5e1 !important;
     margin: .35rem 0 !important;
     padding: 0 .2rem !important;
 }
+/* O desenho do ícone (check, X, "!") é todo em "em": para encolher sem deformar,
+   muda-se só o font-size do ícone, nunca a largura/altura. */
 body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-icon {
-    width: clamp(2.8em, 7vh, 4em) !important;
-    height: clamp(2.8em, 7vh, 4em) !important;
-    margin: .3em auto .1em !important;
+    font-size: clamp(.7rem, 1.6vh, .85rem) !important;
+    margin: .6em auto .3em !important;
 }
-body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-icon .swal2-icon-content { font-size: clamp(2em, 5vh, 2.9em) !important; }
 body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-actions {
     flex-shrink: 0 !important;
     gap: .5rem !important;
@@ -55,3 +56,10 @@ body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-styled {
 body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container img { width: min(110px, 15vh) !important; height: auto !important; margin: 5px auto !important; }
 body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container h1 { font-size: clamp(1.3rem, 3.8vh, 1.8rem) !important; letter-spacing: .06em !important; margin: 5px 0 !important; }
 body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container p { font-size: clamp(.85rem, 1.8vh, .95rem) !important; letter-spacing: 0 !important; margin: .25rem 0 !important; }
+/* Ícone de sucesso: as peças que "apagam" o círculo precisam ter a cor do fundo escuro */
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-success [class^='swal2-success-circular-line'],
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-success-fix { background: #1e293b !important; }
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-input,
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-validation-message { background: #0f172a !important; color: #e8eef3 !important; }
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container b,
+body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container strong { color: #ffffff; }
