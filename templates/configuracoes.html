@@ -289,17 +289,13 @@
         </button>
     </div>
 
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <p style="margin: 0;"><strong>Últimos Logs do Sistema (Erros e Inicialização):</strong></p>
-        <form action="{{ url_for('settings.clear_logs') }}" method="POST" style="margin: 0;" onsubmit="return confirm('Tem certeza que deseja limpar todo o histórico de logs do terminal?');">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-sm btn-danger" style="display: flex; align-items: center; gap: 5px;">
-                <span class="material-icons-round" style="font-size: 16px;">delete_sweep</span> Limpar Logs
-            </button>
-        </form>
-    </div>
-    <!-- Caixa de texto com aparência de Terminal Hacker -->
-    <textarea readonly style="width: 100%; height: 300px; background: #0c0c0c; color: #00ff00; font-family: 'Courier New', Courier, monospace; font-size: 0.9rem; padding: 15px; border-radius: 5px; border: 2px solid #333; resize: vertical; box-shadow: inset 0 0 10px rgba(0,0,0,0.8); line-height: 1.4;">{{ log_content }}</textarea>
+    <details style="margin-top: 5px;">
+        <summary style="cursor: pointer; font-weight: 700; color: var(--text-main); padding: 8px 0;">
+            Suporte técnico: últimos logs do sistema (erros e inicialização)
+        </summary>
+        <p style="margin: 8px 0 10px; font-size: .9rem; color: var(--text-muted);">Se ocorrer algum erro, copie o texto abaixo e envie ao suporte.</p>
+        <textarea readonly style="width: 100%; height: 300px; background: #0c0c0c; color: #00ff00; font-family: 'Courier New', Courier, monospace; font-size: 0.9rem; padding: 15px; border-radius: 5px; border: 2px solid #333; resize: vertical; box-shadow: inset 0 0 10px rgba(0,0,0,0.8); line-height: 1.4;">{{ log_content }}</textarea>
+    </details>
 </div>
 
 <!-- Script de Notificação e Utilidades -->

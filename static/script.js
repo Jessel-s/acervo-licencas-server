@@ -94,38 +94,50 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // --- Botão Profissional "Fixar Modo Totem" no Menu do Usuário ---
+    // --- Botão "Fixar / Soltar Modo Totem" no Menu do Usuário (só administradores) ---
     const userMenu = document.querySelector('.dropdown-menu');
-    if (userMenu && !document.getElementById('btn-fixar-totem') && !body.classList.contains('kiosk-mode')) {
+    if (userMenu && !document.getElementById('btn-fixar-totem') && !body.classList.contains('kiosk-mode') && body.dataset.admin === '1') {
+        const jaFixado = body.dataset.totemFixado === '1';
+        const acao = jaFixado ? 'soltar' : 'fixar';
         const btnTotem = document.createElement('a');
         btnTotem.id = 'btn-fixar-totem';
         btnTotem.href = '#';
-        btnTotem.innerHTML = '<span class="material-icons-round" style="color: #3b82f6;">tv</span> Fixar Modo Totem';
-        
+        btnTotem.innerHTML = jaFixado
+            ? '<span class="material-icons-round" style="color: #ef4444;">lock_open</span> Soltar Modo Totem'
+            : '<span class="material-icons-round" style="color: #3b82f6;">tv</span> Fixar Modo Totem';
+
+        const enviar = () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]');
+            fetch('/configuracoes/fixar_totem', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrf ? csrf.content : '' },
+                body: new URLSearchParams({ acao: acao })
+            }).then(r => r.json()).then(d => {
+                if (!d.ok) throw new Error(d.mensagem || 'Falha');
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ icon: 'success', title: jaFixado ? 'Totem solto' : 'Totem fixado', text: d.mensagem, showConfirmButton: false, timer: 4000 });
+                } else { alert(d.mensagem); }
+            }).catch(() => {
+                if (typeof Swal !== 'undefined') { Swal.fire('Erro', 'Não foi possível alterar o modo Totem. Tente novamente.', 'error'); }
+                else { alert('Não foi possível alterar o modo Totem.'); }
+            });
+        };
+
         btnTotem.addEventListener('click', (e) => {
             e.preventDefault();
-            if(typeof Swal !== 'undefined') {
+            const titulo = jaFixado ? 'Soltar o Modo Totem?' : 'Fixar o Modo Totem?';
+            const texto = jaFixado
+                ? 'Esta máquina voltará a abrir o sistema normal (com barra de endereço). O Chrome será fechado e reaberto.'
+                : 'Esta máquina ficará travada na tela de Autoatendimento, em tela cheia, e abrirá assim sempre que o sistema iniciar. Para sair será preciso a senha de administrador. O Chrome será fechado e reaberto.';
+            if (typeof Swal !== 'undefined') {
                 Swal.fire({
-                    title: 'Ativar Modo Totem Fixo?',
-                    text: 'Esta máquina ficará travada na tela de Autoatendimento. (Para destravar no futuro, acesse o link com /?kiosk=0)',
-                    icon: 'warning',
+                    title: titulo, text: texto, icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonColor: '#3b82f6',
-                    cancelButtonColor: '#64748b',
-                    confirmButtonText: 'SIM, TRAVAR MÁQUINA',
+                    confirmButtonColor: '#087f8c', cancelButtonColor: '#64748b',
+                    confirmButtonText: jaFixado ? 'SIM, SOLTAR' : 'SIM, TRAVAR MÁQUINA',
                     cancelButtonText: 'CANCELAR'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        localStorage.setItem('kiosk_mode', 'true');
-                        window.location.href = '/kiosk';
-                    }
-                });
-            } else {
-                if(confirm("Travar máquina no Modo Totem?")) {
-                    localStorage.setItem('kiosk_mode', 'true');
-                    window.location.href = '/kiosk';
-                }
-            }
+                }).then((result) => { if (result.isConfirmed) enviar(); });
+            } else if (confirm(titulo + '\n\n' + texto)) { enviar(); }
         });
 
         // Insere o botão antes de "Sair" e adiciona um divisor

@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, send_file, g, current_app
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, send_file, g, current_app, jsonify
 from werkzeug.security import generate_password_hash
 from datetime import datetime, timedelta
 import pandas as pd
@@ -132,25 +132,28 @@ def salvar_email():
 @settings_bp.route('/configuracoes/fixar_totem', methods=['POST'])
 @permission_required('perm_config')
 def fixar_totem():
-    """Alterna o modo Totem (Kiosk): quando fixado, a máquina abre direto na tela
-    /kiosk em tela cheia travada com escala 75%. Quando solto, abre o dashboard normal."""
+    """Fixa ou solta o modo Totem (Kiosk). Fixado: a máquina abre direto na tela /kiosk, em
+    tela cheia travada (sem barra de endereço), inclusive depois de reiniciar o sistema.
+    Solto: abre o dashboard normal. A ação é explícita ('fixar' ou 'soltar'), nunca alterna."""
+    acao = (request.form.get('acao') or (request.get_json(silent=True) or {}).get('acao') or '').strip().lower()
+    if acao not in ('fixar', 'soltar'):
+        return jsonify({'ok': False, 'mensagem': 'Ação inválida.'}), 400
+    fixar = acao == 'fixar'
+
     config = db.session.get(ConfiguracaoSistema, 'totem_fixado') or ConfiguracaoSistema(chave='totem_fixado')
-    config.valor = '0' if (config.valor == '1') else '1'
+    config.valor = '1' if fixar else '0'
     db.session.add(config)
     db.session.commit()
 
-    # Aplica a mudança NA HORA, sem precisar reiniciar o sistema:
-    # - Fixar: mata o Chrome atual e reabre em modo Kiosk travado na tela /kiosk (75%)
-    # - Desfixar: mata o Chrome kiosk e reabre o dashboard normal
     import subprocess
+    import threading
     import time as _time
-    import os as _os
 
     def _abrir_chrome(kiosk):
         url = 'https://127.0.0.1:8080/kiosk' if kiosk else 'https://127.0.0.1:8080/'
         for caminho in (r'C:\Program Files\Google\Chrome\Application\chrome.exe',
                         r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe'):
-            if _os.path.exists(caminho):
+            if os.path.exists(caminho):
                 args = [caminho]
                 if kiosk:
                     args += [
@@ -167,18 +170,24 @@ def fixar_totem():
                 return True
         return False
 
-    try:
-        subprocess.run(['taskkill', '/F', '/FI', 'IMAGENAME eq chrome.exe'], capture_output=True)
-        _time.sleep(1)
-        _abrir_chrome(config.valor == '1')
-    except Exception:
-        current_app.logger.exception('Falha ao relançar o Chrome após alternar o modo Totem.')
+    def _reabrir():
+        # Espera a resposta chegar à tela antes de fechar o Chrome que fez o pedido.
+        _time.sleep(1.5)
+        try:
+            subprocess.run(['taskkill', '/F', '/FI', 'IMAGENAME eq chrome.exe'], capture_output=True)
+            _time.sleep(1)
+            _abrir_chrome(fixar)
+        except Exception:
+            current_app.logger.exception('Falha ao relançar o Chrome após alterar o modo Totem.')
 
-    if config.valor == '1':
-        flash('Modo Totem FIXADO! O Chrome foi reaberto em tela cheia travada (75%).', 'success')
-    else:
-        flash('Modo Totem DESATIVADO. O sistema voltou ao dashboard normal.', 'info')
-    return redirect(url_for('settings.configuracoes'))
+    threading.Thread(target=_reabrir, daemon=True).start()
+
+    return jsonify({
+        'ok': True,
+        'fixado': fixar,
+        'mensagem': ('Modo Totem FIXADO. O Chrome será reaberto em tela cheia travada.' if fixar
+                     else 'Modo Totem SOLTO. O sistema volta ao dashboard normal.'),
+    })
 
 @settings_bp.route('/configuracoes/add_user', methods=['GET', 'POST'])
 @permission_required('perm_config')
@@ -407,16 +416,6 @@ def exportar():
             df_almox_mov.to_excel(writer, sheet_name='Almox_Mov_Gerais', index=False)
     output.seek(0)
     return send_file(output, as_attachment=True, download_name='relatorio_acervo.xlsx', mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-
-@settings_bp.route('/configuracoes/clear_logs', methods=['POST'])
-@permission_required('perm_config')
-def clear_logs():
-    log_path = os.path.join(basedir, 'sistema_erros.log')
-    if os.path.exists(log_path):
-        with open(log_path, 'w', encoding='utf-8') as f:
-            f.write("") # Apaga todo o conteúdo do arquivo
-        flash('Logs do sistema limpos com sucesso!', 'success')
-    return redirect(url_for('settings.configuracoes'))
 
 @settings_bp.route('/configuracoes/upload_logo', methods=['POST'])
 @permission_required('perm_config')

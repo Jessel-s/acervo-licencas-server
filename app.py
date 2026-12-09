@@ -342,6 +342,15 @@ def add_header(response):
 
 # --- CACHE BUSTER AUTOMÁTICO (Força todos os aparelhos a terem a mesma tela) ---
 @app.context_processor
+def estado_do_totem():
+    """Informa aos templates se esta máquina está fixada no modo Totem (para o menu do usuário)."""
+    try:
+        cfg = db.session.get(ConfiguracaoSistema, 'totem_fixado')
+        return {'totem_fixado': bool(cfg and cfg.valor in ('1', 'True', 'true'))}
+    except Exception:
+        return {'totem_fixado': False}
+
+@app.context_processor
 def override_url_for():
     return dict(url_for=dated_url_for)
 
