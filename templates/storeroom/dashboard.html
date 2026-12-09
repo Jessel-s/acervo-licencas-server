@@ -3,27 +3,18 @@
 {% block page_title %}Painel de Almoxarifado{% endblock %}
 
 {% block content %}
-<div class="dashboard-grid" style="margin-bottom: 2rem;">
-    <div class="card card-colored" style="background: linear-gradient(135deg, #f43f5e, #be123c); color: white; text-shadow: 1px 1px 2px rgba(0,0,0,0.2);">
-        <div class="card-icon"><span class="material-icons-round" style="color: white; opacity: 0.9;">inventory_2</span></div>
-        <div class="card-content">
-            <h3 style="color: rgba(255,255,255,0.9); font-weight: 600;">Total de Itens em Estoque</h3>
-            <div class="card-value" style="color: white;">{{ total_itens }}</div>
-        </div>
+<div class="kpi-grid kpi-grid--sub" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 1.5rem;">
+    <div class="kpi kpi--lg kpi--danger">
+        <span class="kpi-icon"><span class="material-icons-round">inventory_2</span></span>
+        <div class="kpi-body"><span class="kpi-label">Total de Itens em Estoque</span><strong class="kpi-value">{{ total_itens }}</strong></div>
     </div>
-    <div class="card card-colored" style="background: linear-gradient(135deg, #10b981, #059669); color: white; text-shadow: 1px 1px 2px rgba(0,0,0,0.2);">
-        <div class="card-icon"><span class="material-icons-round" style="color: white; opacity: 0.9;">category</span></div>
-        <div class="card-content">
-            <h3 style="color: rgba(255,255,255,0.9); font-weight: 600;">Variedade de Produtos (SKUs)</h3>
-            <div class="card-value" style="color: white;">{{ total_skus }}</div>
-        </div>
+    <div class="kpi kpi--lg kpi--success">
+        <span class="kpi-icon"><span class="material-icons-round">category</span></span>
+        <div class="kpi-body"><span class="kpi-label">Variedade de Produtos (SKUs)</span><strong class="kpi-value">{{ total_skus }}</strong></div>
     </div>
-    <div class="card card-colored" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white; text-shadow: 1px 1px 2px rgba(0,0,0,0.2);">
-        <div class="card-icon"><span class="material-icons-round" style="color: white; opacity: 0.9;">warning_amber</span></div>
-        <div class="card-content">
-            <h3 style="color: rgba(255,255,255,0.9); font-weight: 600;">Itens em Baixo Estoque</h3>
-            <div class="card-value" style="color: white;">{{ itens_baixo_estoque }}</div>
-        </div>
+    <div class="kpi kpi--lg kpi--warning">
+        <span class="kpi-icon"><span class="material-icons-round">warning_amber</span></span>
+        <div class="kpi-body"><span class="kpi-label">Itens em Baixo Estoque</span><strong class="kpi-value">{{ itens_baixo_estoque }}</strong></div>
     </div>
 </div>
 

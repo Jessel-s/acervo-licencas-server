@@ -310,15 +310,18 @@
             } else {
                 summary.style.color = data.last_error ? '#b91c1c' : '#b45309';
                 icon.textContent = data.last_error ? 'cloud_off' : 'cloud_upload';
-                label.textContent = `${data.pending_count} registro(s) pendente(s)`;
+                label.textContent = data.last_error
+                    ? `${data.pending_count} registro(s) aguardando envio`
+                    : `${data.pending_count} registro(s) pendente(s)`;
             }
             summary.append(icon, label);
             status.append(summary);
 
             if (data.last_error) {
                 const error = document.createElement('span');
-                error.style.cssText = 'color:#b91c1c;font-weight:600;max-width:100%;overflow-wrap:anywhere;';
-                error.textContent = `Falha mais recente: ${data.last_error}`;
+                error.style.cssText = 'color:#b91c1c;font-weight:600;max-width:100%;overflow-wrap:anywhere;cursor:help;';
+                error.textContent = 'Sem conexão com a nuvem agora. O envio é tentado de novo automaticamente.';
+                error.title = `Detalhe técnico: ${data.last_error}`;
                 status.append(error);
             } else if (data.last_success) {
                 const lastSuccess = new Date(data.last_success).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });

@@ -1,18 +1,34 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, send_file, g
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, send_file, g, current_app
 from werkzeug.security import generate_password_hash
 from datetime import datetime, timedelta
 import pandas as pd
 import io
 import os
 import uuid
+import sqlite3
+import tempfile
 import sys
 from PIL import Image
 
 from models import db, Usuario, ConfiguracaoSistema, Historico
 from auth import login_required, permission_required
-from sync_queue import enqueue_user
+from sync_queue import enqueue_user, enqueue_history
 
 settings_bp = Blueprint('settings', __name__)
+
+PERMISSOES = ('perm_movimentacao', 'perm_cadastro', 'perm_config', 'perm_kiosk',
+              'perm_chamados', 'perm_ajuda', 'perm_almoxarifado')
+TAMANHO_MIN_SENHA = 4
+PRAZOS_HISTORICO = (30, 60, 90, 180, 365)
+
+
+def _outros_admins(excluir_id):
+    """Quantos administradores (perm_config) existem além do usuário informado."""
+    return Usuario.query.filter(Usuario.perm_config.is_(True), Usuario.id != excluir_id).count()
+
+
+def _eh_o_proprio(user_id):
+    return str(session.get('user_id')) == str(user_id)
 
 if getattr(sys, 'frozen', False):
     basedir = os.path.dirname(sys.executable)
@@ -168,8 +184,17 @@ def fixar_totem():
 @permission_required('perm_config')
 def add_user():
     if request.method == 'POST':
-        username = request.form['username']
-        password = request.form['password']
+        username = (request.form.get('username') or '').strip()
+        password = request.form.get('password') or ''
+        if not username:
+            flash('Informe o nome de usuário.', 'error')
+            return render_template('add_user.html')
+        if len(password) < TAMANHO_MIN_SENHA:
+            flash(f'A senha precisa ter pelo menos {TAMANHO_MIN_SENHA} caracteres.', 'error')
+            return render_template('add_user.html')
+        if Usuario.query.filter(db.func.lower(Usuario.username) == username.lower()).first():
+            flash(f'Já existe um usuário chamado "{username}". Escolha outro nome.', 'error')
+            return render_template('add_user.html')
         perm_movimentacao = 1 if 'perm_movimentacao' in request.form else 0
         perm_cadastro = 1 if 'perm_cadastro' in request.form else 0
         perm_config = 1 if 'perm_config' in request.form else 0
@@ -212,6 +237,16 @@ def edit_user(user_id):
         perm_chamados = 1 if 'perm_chamados' in request.form else 0
         perm_ajuda = 1 if 'perm_ajuda' in request.form else 0
         perm_almoxarifado = 1 if 'perm_almoxarifado' in request.form else 0
+        if password and len(password) < TAMANHO_MIN_SENHA:
+            flash(f'A senha precisa ter pelo menos {TAMANHO_MIN_SENHA} caracteres.', 'error')
+            return render_template('edit_user.html', user=user)
+        if user.perm_config and not perm_config:
+            if _eh_o_proprio(user.id):
+                flash('Você não pode retirar o seu próprio acesso de administrador. Peça a outro administrador.', 'error')
+                return render_template('edit_user.html', user=user)
+            if _outros_admins(user.id) == 0:
+                flash('O sistema precisa ter pelo menos um administrador. Dê a permissão a outro usuário antes.', 'error')
+                return render_template('edit_user.html', user=user)
         if password:
             user.password = generate_password_hash(password)
         user.perm_movimentacao = bool(perm_movimentacao)
@@ -233,10 +268,13 @@ def edit_user(user_id):
 @settings_bp.route('/configuracoes/remove_user/<int:user_id>', methods=['POST'])
 @permission_required('perm_config')
 def remove_user(user_id):
-    if user_id == 1:
-        flash('Não é possível remover o usuário administrador principal.', 'error')
+    if _eh_o_proprio(user_id):
+        flash('Você não pode remover o próprio usuário enquanto está logado.', 'error')
         return redirect(url_for('settings.configuracoes'))
     user = db.session.get(Usuario, user_id) # MODERNIZADO
+    if user and user.perm_config and _outros_admins(user.id) == 0:
+        flash('O sistema precisa ter pelo menos um administrador. Este é o último.', 'error')
+        return redirect(url_for('settings.configuracoes'))
     if user:
         try:
             enqueue_user(user, "delete")
@@ -250,11 +288,35 @@ def remove_user(user_id):
 @settings_bp.route('/configuracoes/cleanup_history', methods=['POST'])
 @permission_required('perm_config')
 def cleanup_history():
-    data_limite = datetime.now() - timedelta(days=30)
+    try:
+        dias = int(request.form.get('dias', 90))
+    except (TypeError, ValueError):
+        dias = 90
+    if dias not in PRAZOS_HISTORICO:
+        flash('Prazo inválido. Escolha uma das opções da lista.', 'error')
+        return redirect(url_for('settings.configuracoes'))
+
+    # A data do histórico é guardada como texto (AAAA-MM-DD...); compara só pelo dia, sem apagar o dia limite.
+    data_limite = (datetime.now() - timedelta(days=dias)).strftime('%Y-%m-%d')
     delete_q = Historico.__table__.delete().where(Historico.data < data_limite)
     result = db.session.execute(delete_q)
+
+    # Deixa registrado quem limpou, quando e quanto (a nuvem não é alterada).
+    registro = Historico(
+        id_etiqueta='-',
+        acao='Limpeza de Histórico',
+        usuario_movimentacao=session.get('username') or '-',
+        responsavel='-',
+        data=datetime.now(),
+        obs=f'{result.rowcount} registros com mais de {dias} dias removidos deste computador. A cópia na nuvem foi mantida.',
+    )
+    db.session.add(registro)
     db.session.commit()
-    flash(f'{result.rowcount} registros de histórico com mais de 30 dias foram removidos.', 'success')
+    try:
+        enqueue_history(registro)
+    except Exception:
+        current_app.logger.exception('Falha ao enfileirar o registro da limpeza de histórico.')
+    flash(f'{result.rowcount} registros de histórico com mais de {dias} dias foram removidos deste computador.', 'success')
     return redirect(url_for('settings.configuracoes'))
 
 @settings_bp.route('/configuracoes/backup')
@@ -262,7 +324,26 @@ def cleanup_history():
 def backup_db():
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     db_path = os.path.join(basedir, "patrimonio_ti.db")
-    return send_file(db_path, as_attachment=True, download_name=f'backup_acervo_{timestamp}.db')
+    if not os.path.isfile(db_path):
+        flash('Banco de dados local não encontrado para o backup.', 'error')
+        return redirect(url_for('settings.configuracoes'))
+
+    # Cópia consistente pelo mecanismo do próprio SQLite (inclui o que ainda está no arquivo WAL).
+    # Copiar o .db "no braço" poderia deixar de fora os últimos registros.
+    fd, copia = tempfile.mkstemp(suffix='.db')
+    os.close(fd)
+    origem = sqlite3.connect(db_path)
+    destino = sqlite3.connect(copia)
+    try:
+        origem.backup(destino)
+    finally:
+        destino.close()
+        origem.close()
+    with open(copia, 'rb') as f:
+        dados = io.BytesIO(f.read())
+    os.remove(copia)
+    return send_file(dados, as_attachment=True, download_name=f'backup_acervo_{timestamp}.db',
+                     mimetype='application/octet-stream')
 
 @settings_bp.route('/exportar')
 @permission_required('perm_cadastro')
@@ -274,8 +355,11 @@ def exportar():
     df_historico = pd.read_sql_query("SELECT * FROM historico ORDER BY data DESC", conn)
 
     # --- Módulo Almoxarifado ---
-    df_almox_prod = pd.read_sql_query("SELECT * FROM almox_produtos ORDER BY nome ASC", conn)
-    df_almox_mov = pd.read_sql_query("SELECT * FROM almox_movimentacoes ORDER BY id DESC", conn)
+    # Só entra na planilha quem tem acesso ao módulo (a rota exige apenas Cadastro).
+    incluir_almox = bool(session.get('perm_almoxarifado'))
+    if incluir_almox:
+        df_almox_prod = pd.read_sql_query("SELECT * FROM almox_produtos ORDER BY nome ASC", conn)
+        df_almox_mov = pd.read_sql_query("SELECT * FROM almox_movimentacoes ORDER BY id DESC", conn)
 
     # Tradução corporativa: Renomeia as colunas do banco para nomes mais profissionais no Excel
     df_notebooks.rename(columns={'numero_carrinho': 'numero_controle'}, inplace=True)
@@ -308,8 +392,9 @@ def exportar():
     df_sessoes.columns = [str(c).upper() for c in df_sessoes.columns]
     df_problemas.columns = [str(c).upper() for c in df_problemas.columns]
     df_historico.columns = [str(c).upper() for c in df_historico.columns]
-    df_almox_prod.columns = [str(c).upper() for c in df_almox_prod.columns]
-    df_almox_mov.columns = [str(c).upper() for c in df_almox_mov.columns]
+    if incluir_almox:
+        df_almox_prod.columns = [str(c).upper() for c in df_almox_prod.columns]
+        df_almox_mov.columns = [str(c).upper() for c in df_almox_mov.columns]
 
     output = io.BytesIO()
     with pd.ExcelWriter(output, engine='openpyxl') as writer:
@@ -317,8 +402,9 @@ def exportar():
         df_sessoes.to_excel(writer, sheet_name='Movimentacoes_Saida', index=False)
         df_problemas.to_excel(writer, sheet_name='Problemas_e_Manutencao', index=False)
         df_historico.to_excel(writer, sheet_name='Historico_Completo', index=False)
-        df_almox_prod.to_excel(writer, sheet_name='Almox_Estoque', index=False)
-        df_almox_mov.to_excel(writer, sheet_name='Almox_Mov_Gerais', index=False)
+        if incluir_almox:
+            df_almox_prod.to_excel(writer, sheet_name='Almox_Estoque', index=False)
+            df_almox_mov.to_excel(writer, sheet_name='Almox_Mov_Gerais', index=False)
     output.seek(0)
     return send_file(output, as_attachment=True, download_name='relatorio_acervo.xlsx', mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 

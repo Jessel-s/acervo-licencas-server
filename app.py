@@ -29,7 +29,7 @@ from movements import movements_bp # Importa o novo Blueprint de Movimentações
 from maintenance import maintenance_bp # Importa o novo Blueprint de Manutenção
 from settings import settings_bp # Importa o novo Blueprint de Configurações
 from storeroom import storeroom_bp # Importa o Blueprint de Almoxarifado
-from models import db, Ativo, Historico, SessaoUso, Agendamento, AlmoxProduto, Problema, ConfiguracaoSistema # Importação já existe
+from models import db, Ativo, Historico, SessaoUso, Agendamento, AlmoxProduto, Problema, ConfiguracaoSistema, Usuario # Importação já existe
 from utils import trigger_iot_relay
 from availability import is_available_after_return, parse_datetime_value, schedule_start
 from backup import create_database_backup
@@ -391,6 +391,24 @@ def check_license_access():
     # Nunca redireciona a própria tela de ativação, evitando ciclos de redirect.
     if status in ['EXPIRED', 'INVALID'] and request.path != '/ativacao':
         return redirect(url_for('ativacao'))
+
+@app.before_request
+def atualizar_permissoes_da_sessao():
+    """Mantém a sessão igual ao cadastro: mudou a permissão ou o usuário foi removido,
+    vale na próxima tela, sem precisar sair e entrar de novo (usuários locais)."""
+    if 'user_id' not in session or session.get('supabase_auth') or request.path.startswith('/static/'):
+        return
+    try:
+        user = db.session.get(Usuario, session['user_id'])
+    except Exception:
+        return
+    if user is None:
+        session.clear()
+        flash('Seu acesso foi removido. Entre novamente.', 'warning')
+        return redirect(url_for('auth.login'))
+    for chave in ('perm_movimentacao', 'perm_cadastro', 'perm_config', 'perm_kiosk',
+                  'perm_chamados', 'perm_ajuda', 'perm_almoxarifado'):
+        session[chave] = bool(getattr(user, chave))
 
 # --- PERFIL CLIENTE (só totem) ---
 # Quem tem perm_kiosk e NÃO é administrador (perm_config) só acessa as telas do totem.
@@ -1616,7 +1634,7 @@ def ajuda():
     return render_template('ajuda.html')
 
 @app.route('/desligar_sistema', methods=['POST'])
-@login_required
+@permission_required('perm_config')
 def desligar_sistema():
     import os
     import threading

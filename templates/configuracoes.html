@@ -87,7 +87,7 @@
                         </td>
                         <td>
                             <a href="{{ url_for('settings.edit_user', user_id=user.id) }}" class="btn btn-sm btn-secondary">Editar</a>
-                            {% if user.id != 1 %}
+                            {% if user.id|string != session.get('user_id')|string %}
                             <form action="{{ url_for('settings.remove_user', user_id=user.id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Tem certeza que deseja remover este usuário?');">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-sm btn-danger">Remover</button>
@@ -194,6 +194,12 @@
             </form>
         </div>
 
+{% if not g.modules.get('iot') %}
+        <p style="margin: -10px 0 20px; font-size: .9rem; color: var(--text-muted);">
+            Módulo de Integração IoT não liberado nesta licença.
+            <a href="https://wa.me/5519998082712?text=Olá, Jessé! Quero liberar o módulo IoT do Acervo TI." target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;">Falar com o suporte</a>
+        </p>
+        {% endif %}
         <hr style="margin: 25px 0;">
 
         {% if email_disponivel %}
@@ -248,8 +254,15 @@
             <a href="{{ url_for('settings.backup_db') }}" class="btn btn-secondary">
                 <span class="material-icons-round">cloud_download</span> Backup do Banco de Dados
             </a>
-            <form action="{{ url_for('settings.cleanup_history') }}" method="POST" onsubmit="return confirm('Isso removerá permanentemente registros de histórico com mais de 30 dias. Continuar?');">
+            <form action="{{ url_for('settings.cleanup_history') }}" method="POST" style="display: flex; gap: 8px; align-items: center;" onsubmit="return confirm('Isso removerá deste computador os registros de histórico com mais de ' + this.dias.value + ' dias (a cópia na nuvem é mantida). Continuar?');">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="dias" aria-label="Apagar histórico com mais de" style="padding: 9px 10px; border: 1px solid var(--border-color); border-radius: 8px; background: #fff;">
+                    <option value="30">mais de 30 dias</option>
+                    <option value="60">mais de 60 dias</option>
+                    <option value="90" selected>mais de 90 dias</option>
+                    <option value="180">mais de 180 dias</option>
+                    <option value="365">mais de 1 ano</option>
+                </select>
                 <button type="submit" class="btn btn-warning">
                     <span class="material-icons-round">cleaning_services</span> Limpar Histórico Antigo
                 </button>
@@ -257,55 +270,6 @@
             <button type="button" class="btn" style="background-color: #ef4444; color: white; display: flex; align-items: center; gap: 8px;" onclick="confirmarDesligamento()">
                 <span class="material-icons-round">power_settings_new</span> Encerrar Sistema
             </button>
-        </div>
-    </div>
-
-    <!-- NOVO: CARDS DE VENDA DE MÓDULOS PREMIUM -->
-    <div class="config-section" style="padding: 0; border: none; background: transparent; box-shadow: none;">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
-            <!-- MÓDULO IOT CARRINHO -->
-            <div class="module-upgrade-card">
-                <div class="module-header">
-                    <div class="module-title">
-                        <span class="material-icons-round" style="color: #0ea5e9; font-size: 28px;">router</span>
-                        Integração IoT
-                    </div>
-                    {% if g.modules.get('iot') %}
-                        {% if g.modules.get('iot_trial_active') %}
-                        {# Cenário: Licença principal ativa, mas IoT ainda no período de teste #}
-                        <span class="module-badge active" title="Liberado durante os 7 dias de teste" style="background: rgba(14, 165, 233, 0.2); color: #0ea5e9; border-color: rgba(14, 165, 233, 0.4);">✓ Liberado (Teste)</span>
-                        {% elif status == 'TRIAL' %}
-                        <span class="module-badge active" title="Liberado durante os 7 dias de teste" style="background: rgba(14, 165, 233, 0.2); color: #0ea5e9; border-color: rgba(14, 165, 233, 0.4);">✓ Liberado (Teste)</span>
-                        {% else %}
-                        <span class="module-badge active" style="background: rgba(14, 165, 233, 0.2); color: #0ea5e9; border-color: rgba(14, 165, 233, 0.4);">✓ Liberado</span>
-                        {% endif %}
-                    {% else %}
-                        <span class="module-badge locked">Bloqueado</span>
-                    {% endif %}
-                </div>
-
-                <p style="font-size: 0.9rem; margin-bottom: 15px; z-index: 1; color: #cbd5e1;">
-                    Conecte o sistema a trancas eletrônicas (ESP32/Relé). Destrave as portas do carrinho automaticamente para o usuário.
-                </p>
-
-                <ul class="module-features">
-                    <li class="{% if not g.modules.get('iot') %}locked-feature{% endif %}"><span class="material-icons-round" style="color: {% if g.modules.get('iot') %}#0ea5e9{% endif %}">{% if g.modules.get('iot') %}check_circle{% else %}lock{% endif %}</span> Disparo Automático (Wi-Fi)</li>
-                    <li class="{% if not g.modules.get('iot') %}locked-feature{% endif %}"><span class="material-icons-round" style="color: {% if g.modules.get('iot') %}#0ea5e9{% endif %}">{% if g.modules.get('iot') %}check_circle{% else %}lock{% endif %}</span> API de Autoatendimento</li>
-                </ul>
-
-                {% if not g.modules.get('iot') %}
-                <button type="button" class="btn-upgrade" onclick="document.querySelector('[name=license_key]').focus();" style="background: linear-gradient(135deg, #0ea5e9, #0284c7);">
-                    <span class="material-icons-round">workspace_premium</span> Adquirir Módulo
-                </button>
-                <div style="text-align: center; margin-top: 12px; font-size: 0.8rem; color: #94a3b8; z-index: 1; font-weight: 600;">
-                    Entre em contato no WhatsApp ao lado para liberar.
-                </div>
-                {% else %}
-                <div style="background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(14, 165, 233, 0.3); padding: 12px; border-radius: 8px; text-align: center; color: #0ea5e9; font-weight: 700; font-size: 0.9rem; z-index: 1; margin-top: auto;">
-                    Módulo ativo e pronto para uso!
-                </div>
-                {% endif %}
-            </div>
         </div>
     </div>
 </div>
@@ -340,70 +304,6 @@
 
 <!-- Script de Notificação e Utilidades -->
 <script>
-    // --- LÓGICA DAS ABAS ---
-    function showTab(tabName, element) {
-        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-        document.querySelectorAll('.tab-link').forEach(el => el.classList.remove('active'));
-        document.getElementById(tabName).classList.add('active');
-        element.classList.add('active');
-    }
-
-    // --- LÓGICA DE ATIVAÇÃO ONLINE (AJAX) ---
-    async function ativarOnline(event) {
-        event.preventDefault();
-        const form = document.getElementById('form-online');
-        const button = form.querySelector('button');
-        const originalButtonText = button.innerHTML;
-
-        button.disabled = true;
-        button.innerHTML = '<div class="spinner" style="width: 20px; height: 20px; border-width: 2px; margin: 0 auto;"></div>';
-
-        const formData = new FormData();
-        formData.append('chave_compra', document.getElementById('chave_compra').value);
-        formData.append('machine_id', '{{ machine_id }}'); // Pega o ID da máquina do template
-        formData.append('csrf_token', '{{ csrf_token() }}');
-
-        try {
-            const response = await fetch("{{ url_for('ativacao_online') }}", {
-                method: 'POST',
-                body: formData
-            });
-            const result = await response.json();
-
-            if (result.sucesso) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Ativado com Sucesso!',
-                    text: 'A página será recarregada para aplicar a nova licença.',
-                    timer: 2000,
-                    showConfirmButton: false
-                }).then(() => {
-                    window.location.reload(); // Recarrega a página de configurações
-                });
-            } else {
-                Swal.fire('Erro na Ativação', result.mensagem || 'Ocorreu um erro desconhecido.', 'error');
-            }
-        } catch (error) {
-            Swal.fire('Erro de Conexão', 'Não foi possível se comunicar com o servidor de ativação. Verifique sua conexão com a internet.', 'error');
-        } finally {
-            button.disabled = false;
-            button.innerHTML = originalButtonText;
-        }
-    }
-    function copiarIDConfig() {
-        var idText = document.getElementById("configMachineId").innerText;
-        navigator.clipboard.writeText(idText).then(function() {
-            var btn = document.getElementById('btnCopyConfig');
-            var originalHTML = btn.innerHTML;
-            btn.innerHTML = '<span class="material-icons-round" style="font-size: 18px;">check</span> Copiado!';
-            btn.style.color = '#25D366';
-            setTimeout(function() {
-                btn.innerHTML = originalHTML;
-                btn.style.color = '#00d2ff';
-            }, 2000);
-        });
-    }
-
     document.addEventListener('DOMContentLoaded', function() {
         const Toast = Swal.mixin({
             toast: true,
@@ -421,8 +321,8 @@
             {% if messages %}
                 {% for category, message in messages %}
                     Toast.fire({
-                        icon: '{{ category if category != "message" else "info" }}',
-                        title: '{{ message }}'
+                        icon: {{ ('info' if category == 'message' else category)|tojson }},
+                        title: {{ message|tojson }}
                     });
                 {% endfor %}
             {% endif %}
