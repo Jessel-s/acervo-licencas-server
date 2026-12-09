@@ -363,7 +363,7 @@ def efetivar_agendamento(agendamento_id):
     if rele_acionado:
         flash(f'Retirada Liberada com Sucesso! 🔓<br>A saída de <b>{quantidade} equipamento(s)</b> para <b>{responsavel}</b> foi registrada.', 'success')
     else:
-        flash(f'A saída de <b>{quantidade} equipamento(s)</b> para <b>{responsavel}</b> foi registrada, mas o ESP32 não confirmou a abertura. Não force a fechadura; confira a porta USB e a porta COM configurada.', 'warning')
+        flash(f'A saída de <b>{quantidade} equipamento(s)</b> para <b>{responsavel}</b> foi registrada, mas a fechadura não abriu. Não force a porta; avise o responsável.', 'warning')
     if request.args.get('kiosk'):
         return redirect(url_for('kiosk_home'))
     return redirect(url_for('dashboard'))

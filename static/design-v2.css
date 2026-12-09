@@ -733,3 +733,34 @@ textarea.tm-input { height:auto; min-height:130px; padding:14px 18px; line-heigh
 .tm-scan .big-ic { font-size:84px; color:#087f8c; }
 .tm-scan .tm-input { max-width:520px; text-align:center; font-size:2.2rem; letter-spacing:6px; text-transform:uppercase; height:84px; }
 .tm-card .tm-h + p { margin: 4px 0 12px !important; font-size: 1.1rem; color: #53656e; }
+
+/* ===== Data (DD/MM/AAAA) e hora (24 h) em todo o sistema: static/datahora-pt.js ===== */
+.dt-box { position: relative; display: block; width: 100%; }
+.dt-box .dt-campo { width: 100%; padding-right: 46px !important; box-sizing: border-box; }
+.dt-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; max-height: 100%; border: 0; border-radius: 10px; background: transparent; color: #087f8c; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; min-height: 0; }
+.dt-btn:hover, .dt-box.aberto .dt-btn { background: rgba(8,127,140,.12); }
+.dt-btn .material-icons-round { font-size: 22px; }
+.dt-pop { position: fixed; z-index: 3000; width: 300px; background: #fff; color: #17252d; border: 2px solid #cbd7da; border-radius: 16px; box-shadow: 0 18px 40px rgba(23,37,45,.22); padding: 12px; box-sizing: border-box; }
+.dt-pop[hidden] { display: none; }
+.dt-pop.centro { top: 50% !important; left: 50% !important; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax rgba(23,37,45,.35), 0 18px 40px rgba(23,37,45,.3); }
+.dt-pop button { font-family: inherit; }
+.dt-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dt-col { max-height: min(300px, 50vh); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; scrollbar-width: thin; }
+.dt-col-tit { position: sticky; top: 0; background: #fff; z-index: 1; font-weight: 700; color: #53656e; font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; padding: 2px 0 6px; text-align: center; }
+.dt-col button { flex: none; height: 40px; border: 2px solid transparent; background: #f3f7f8; border-radius: 12px; font-size: 1.1rem; font-weight: 700; color: #17252d; cursor: pointer; }
+.dt-col button:hover { border-color: #087f8c; }
+.dt-col button.sel { background: #087f8c; color: #fff; }
+.dt-cal-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; color: #17252d; font-size: 1.05rem; }
+.dt-cal-cab button { width: 40px; height: 40px; border: 0; border-radius: 12px; background: #f3f7f8; color: #087f8c; font-size: 1.5rem; font-weight: 700; cursor: pointer; line-height: 1; }
+.dt-cal-grade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.dt-cal-sem { text-align: center; font-size: .8rem; font-weight: 700; color: #53656e; padding: 4px 0; }
+.dt-cal-grade button { height: 38px; border: 2px solid transparent; background: #f3f7f8; border-radius: 10px; font-size: 1rem; font-weight: 700; color: #17252d; cursor: pointer; }
+.dt-cal-grade button:hover:not(:disabled) { border-color: #087f8c; }
+.dt-cal-grade button.hoje { border-color: #087f8c; }
+.dt-cal-grade button.sel { background: #087f8c; color: #fff; }
+.dt-cal-grade button:disabled { background: transparent; color: #b9c6ca; cursor: not-allowed; }
+.dt-cal-hoje { margin-top: 10px; width: 100%; height: 42px; border: 2px solid #cbd7da; background: #fff; border-radius: 12px; font-weight: 700; color: #087f8c; font-size: .95rem; cursor: pointer; }
+/* No totem os alvos de toque sao maiores */
+body[data-kiosk="1"] .dt-btn { width: 46px; height: 46px; }
+body[data-kiosk="1"] .dt-col button { height: 48px; }
+body[data-kiosk="1"] .dt-cal-grade button { height: 46px; }

@@ -439,7 +439,9 @@ document.addEventListener('DOMContentLoaded', function() {
     document.addEventListener('keypress', function(e) {
         // Ignora se o foco estiver em um campo longo (como textarea de observações)
         if (e.target.tagName && e.target.tagName.toLowerCase() === 'textarea') return;
-        
+        // Campos de data/hora (datahora-pt.js) nunca recebem leitura de codigo de barras
+        if (e.target.dataset && e.target.dataset.relogio) { scanBuffer = ''; return; }
+
         // Se a tecla for Enter e tivermos pelo menos 2 caracteres no buffer ultrarrápido
         if (e.key === 'Enter' && scanBuffer.length >= 2) {
             // Impede que o formulário seja enviado acidentalmente pelo Enter final do leitor
@@ -825,7 +827,7 @@ window.resgatarReservaKiosk = function(codigoLimpo) {
                                         Swal.fire({
                                             icon: 'warning',
                                             title: 'Saída registrada, fechadura não acionada',
-                                            text: 'Não force a porta. Avise o responsável para verificar o cabo USB e a porta COM do ESP32.',
+                                            text: 'Não force a porta. Avise o responsável.',
                                             confirmButtonText: 'Entendi',
                                             confirmButtonColor: '#f59e0b',
                                             allowOutsideClick: false
