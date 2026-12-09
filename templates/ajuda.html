@@ -1,38 +1,789 @@
 {% extends 'base.html' %}
 
-{% block page_title %}Central de Ajuda e Suporte{% endblock %}
+{% block page_title %}Central de Ajuda{% endblock %}
 
 {% block content %}
+{# ===================================================================
+   Central de Ajuda interativa.
+   - Busca instantânea (atalho "/"), filtro por área e por perfil.
+   - Cada tópico abre em passo a passo, com botão "Abrir tela" e link copiável (#id).
+   - Checklist de primeiros passos salvo no navegador.
+   O conteúdo é só HTML/Jinja: não depende de rota, banco ou sincronização.
+   =================================================================== #}
+
+{% macro topic(id, cat, icon, title, summary, perm='all', link=None, link_label='Abrir tela', keys='') %}
+{% set nomes = {'perm_movimentacao': 'Movimentação', 'perm_cadastro': 'Cadastro de ativos', 'perm_chamados': 'Chamados', 'perm_almoxarifado': 'Almoxarifado', 'perm_config': 'Administrador', 'perm_kiosk': 'Totem'} %}
+{% set ok = (perm == 'all') or session.get(perm) %}
+<article class="aj-topic" id="{{ id }}" data-cat="{{ cat }}" data-ok="{{ 1 if ok else 0 }}" data-keys="{{ keys }}">
+    <button class="aj-head" type="button" aria-expanded="false" aria-controls="{{ id }}-corpo">
+        <span class="aj-ico"><span class="material-icons-round">{{ icon }}</span></span>
+        <span class="aj-ht"><span class="aj-title">{{ title }}</span><span class="aj-sum">{{ summary }}</span></span>
+        {% if perm != 'all' %}<span class="aj-perm {{ '' if ok else 'off' }}" title="{{ 'Você tem esta permissão' if ok else 'Seu perfil não tem esta permissão' }}"><span class="material-icons-round">{{ 'lock_open' if ok else 'lock' }}</span>{{ nomes[perm] }}</span>{% endif %}
+        <span class="material-icons-round aj-chev">expand_more</span>
+    </button>
+    <div class="aj-body" id="{{ id }}-corpo" hidden>
+        {{ caller() }}
+        <div class="aj-actions">
+            {% if link and ok %}<a class="aj-btn" href="{{ url_for(link) }}"><span class="material-icons-round">open_in_new</span>{{ link_label }}</a>{% elif link %}<span class="aj-nota"><span class="material-icons-round">lock</span>Peça ao administrador a permissão "{{ nomes[perm] }}" para usar esta tela.</span>{% endif %}
+            <button type="button" class="aj-btn ghost aj-copy" data-id="{{ id }}"><span class="material-icons-round">link</span>Copiar link</button>
+        </div>
+    </div>
+</article>
+{% endmacro %}
+
 <style>
-    .help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 30px; }
-    .help-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; box-shadow: 0 2px 8px rgba(23,37,45,.05); transition: border-color .2s, box-shadow .2s; position: relative; overflow: hidden; }
-    .help-card:hover { transform: none; box-shadow: 0 6px 16px rgba(23,37,45,.1); border-color: var(--primary); }
-    .help-icon { background: var(--primary-light) !important; color: var(--primary) !important; width: 44px; height: 44px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 16px; box-shadow: none !important; }
-    .help-title { font-size: 1.05rem; font-weight: 700; color: var(--text-main); margin-bottom: 10px; }
-    .help-text { font-size: 0.9rem; color: var(--text-muted); line-height: 1.6; }
-    .help-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px; background: var(--primary); opacity: 0; transition: 0.2s; }
-    .help-card:hover::before { opacity: 1; }
-    .help-text b { color: var(--text-main); font-weight: 700; }
-    .help-intro { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding: 14px 16px; background: #eef5f6; border: 1px solid #c8dfe2; border-left: 3px solid var(--primary); border-radius: 6px; color: var(--text-main); }
-    .help-intro > .material-icons-round { color: var(--primary); font-size: 26px; }
-    .help-intro div { display: flex; flex-direction: column; gap: 2px; }
-    .help-intro strong { font-size: .95rem; }
-    .help-intro span { color: var(--text-muted); font-size: .84rem; }
+    .aj { --aj-teal: var(--primary, #087f8c); max-width: 1100px; margin: 0 auto; }
+    .aj-hero { background: linear-gradient(135deg, #17252d 0%, #1f4a53 100%); color: #fff; border-radius: 14px; padding: 26px 28px 22px; margin-bottom: 18px; }
+    body:not(.kiosk-mode) .content-wrapper .aj .aj-hero h2 { margin: 0 0 4px; font-size: 1.5rem; font-weight: 800; color: #fff !important; }
+    body:not(.kiosk-mode) .content-wrapper .aj .aj-hero p { margin: 0 0 16px; color: #c5d6da !important; font-size: .95rem; }
+    .aj .aj-hero em { color: #fff !important; font-style: normal; font-weight: 700; }
+    .aj-search { position: relative; }
+    .aj-search > .material-icons-round { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #7f979d; pointer-events: none; }
+    .aj-search input { width: 100%; box-sizing: border-box; height: 52px; border-radius: 12px; border: 2px solid transparent; background: #fff; color: #17252d; font-size: 1.05rem; padding: 0 70px 0 46px; font-family: inherit; }
+    .aj-search input:focus { outline: none; border-color: #2dc4d4; box-shadow: 0 0 0 4px rgba(45,196,212,.25); }
+    .aj-search kbd { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: #eef2f3; border: 1px solid #cbd7da; border-radius: 6px; padding: 2px 9px; font-size: .85rem; color: #53656e; font-family: inherit; }
+    .aj-search .aj-limpar { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: 0; background: #e6edef; color: #17252d; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; display: none; align-items: center; justify-content: center; }
+    .aj-search.tem-texto kbd { display: none; }
+    .aj-search.tem-texto .aj-limpar { display: flex; }
+    .aj-sugestoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; font-size: .85rem; color: #b8cacf; }
+    .aj-sug { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 999px; padding: 6px 13px; cursor: pointer; font-size: .85rem; font-family: inherit; }
+    .aj-sug:hover { background: rgba(255,255,255,.24); }
+
+    .aj-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+    .aj-chip { border: 1px solid var(--border-color, #cbd7da); background: var(--bg-card, #fff); color: var(--text-main, #17252d); border-radius: 999px; padding: 7px 14px; font-size: .88rem; font-weight: 600; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; font-family: inherit; }
+    .aj-chip .material-icons-round { font-size: 18px; color: var(--aj-teal); }
+    .aj-chip b { background: #eef2f3; border-radius: 999px; padding: 0 7px; font-size: .75rem; color: #53656e; }
+    .aj-chip:hover { border-color: var(--aj-teal); }
+    .aj-chip.on { background: var(--aj-teal); border-color: var(--aj-teal); color: #fff; }
+    .aj-chip.on .material-icons-round { color: #fff; }
+    .aj-chip.on b { background: rgba(255,255,255,.22); color: #fff; }
+    .aj-ferr { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin: 0 0 12px; color: var(--text-muted, #53656e); font-size: .88rem; }
+    .aj-ferr .l { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .aj-tog { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; user-select: none; }
+    .aj-tog input { width: 17px; height: 17px; accent-color: var(--aj-teal); }
+    .aj-link { background: none; border: 0; color: var(--aj-teal); font-weight: 700; cursor: pointer; font-size: .88rem; padding: 0; font-family: inherit; }
+
+    .aj-grid { display: grid; grid-template-columns: 1fr 320px; gap: 18px; align-items: start; }
+    @media (max-width: 980px) { .aj-grid { grid-template-columns: 1fr; } }
+    .aj-lista { display: flex; flex-direction: column; gap: 10px; }
+    .aj-grupo { margin: 14px 0 2px; font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; color: var(--text-muted, #53656e); font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .aj-grupo[hidden] { display: none; }
+    .aj-grupo:first-child { margin-top: 0; }
+    .aj-topic { background: var(--bg-card, #fff); border: 1px solid var(--border-color, #cbd7da); border-radius: 12px; overflow: hidden; transition: border-color .15s, box-shadow .15s; scroll-margin-top: 80px; }
+    .aj-topic:hover { border-color: #9fb9be; }
+    .aj-topic.open { border-color: var(--aj-teal); box-shadow: 0 6px 18px rgba(23,37,45,.08); }
+    .aj-topic.alvo { animation: ajPulse 1.6s ease-out 1; }
+    @keyframes ajPulse { 0% { box-shadow: 0 0 0 0 rgba(8,127,140,.55); } 100% { box-shadow: 0 0 0 14px rgba(8,127,140,0); } }
+    .aj-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px; cursor: pointer; }
+    .aj-head:focus-visible { outline: 3px solid #2dc4d4; outline-offset: -3px; }
+    .aj-ico { width: 42px; height: 42px; border-radius: 10px; background: var(--primary-light, #e0f1f3); color: var(--aj-teal); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .aj-ht { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+    .aj-title { font-weight: 700; font-size: 1rem; color: var(--text-main, #17252d); }
+    .aj-sum { font-size: .85rem; color: var(--text-muted, #53656e); }
+    .aj-perm { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 700; color: var(--aj-teal); background: var(--primary-light, #e0f1f3); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+    .aj-perm .material-icons-round { font-size: 14px; }
+    .aj-perm.off { color: #8a5a00; background: #fdf0d5; }
+    .aj-chev { transition: transform .2s; color: var(--text-muted, #53656e); }
+    .aj-topic.open .aj-chev { transform: rotate(180deg); }
+    .aj-body { padding: 4px 18px 18px 72px; color: var(--text-main, #17252d); font-size: .93rem; line-height: 1.6; border-top: 1px solid var(--border-color, #e3eaec); }
+    @media (max-width: 640px) { .aj-body { padding-left: 18px; } .aj-perm { display: none; } }
+    .aj-body[hidden] { display: none; }
+    .aj-body h4 { margin: 14px 0 6px; font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; color: var(--text-muted, #53656e); }
+    .aj-body ol { counter-reset: p; list-style: none; padding: 0; margin: 8px 0; }
+    .aj-body ol > li { counter-increment: p; position: relative; padding: 4px 0 4px 36px; margin: 2px 0; }
+    .aj-body ol > li::before { content: counter(p); position: absolute; left: 0; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--aj-teal); color: #fff; font-size: .78rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .aj-body ul { margin: 6px 0; padding-left: 20px; }
+    .aj-body code, .aj-body kbd { background: #eef2f3; border: 1px solid #d5e0e2; border-radius: 5px; padding: 1px 6px; font-size: .85em; font-family: ui-monospace, Consolas, monospace; }
+    .aj-dica, .aj-aviso { display: flex; gap: 10px; border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: .88rem; }
+    .aj-dica { background: #e6f4f6; border-left: 3px solid var(--aj-teal); }
+    .aj-aviso { background: #fdf0d5; border-left: 3px solid #d98e04; }
+    .aj-dica .material-icons-round { color: var(--aj-teal); font-size: 20px; }
+    .aj-aviso .material-icons-round { color: #d98e04; font-size: 20px; }
+    .aj-body table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: .86rem; }
+    .aj-body th, .aj-body td { border: 1px solid var(--border-color, #d5e0e2); padding: 7px 10px; text-align: left; vertical-align: top; }
+    .aj-body th { background: #f1f5f6; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted, #53656e); }
+    .aj-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-color, #d5e0e2); }
+    .aj-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--aj-teal); color: #fff !important; text-decoration: none; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; font-size: .85rem; cursor: pointer; font-family: inherit; }
+    .aj-btn .material-icons-round { font-size: 18px; }
+    .aj-btn:hover { filter: brightness(.92); }
+    .aj-btn.ghost { background: transparent; color: var(--aj-teal) !important; border: 1px solid var(--border-color, #cbd7da); }
+    .aj-nota { display: inline-flex; gap: 6px; align-items: center; color: #8a5a00; font-size: .84rem; }
+    .aj-nota .material-icons-round { font-size: 16px; }
+    mark { background: #fff3a8; color: inherit; border-radius: 3px; padding: 0 1px; }
+
+    .aj-lado { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 76px; }
+    @media (max-width: 980px) { .aj-lado { position: static; } }
+    .aj-card { background: var(--bg-card, #fff); border: 1px solid var(--border-color, #cbd7da); border-radius: 12px; padding: 16px; }
+    .aj-card h3 { margin: 0 0 10px; font-size: .95rem; display: flex; align-items: center; gap: 8px; }
+    .aj-card h3 .material-icons-round { color: var(--aj-teal); font-size: 22px; }
+    .aj-prog { height: 8px; background: #e6edef; border-radius: 99px; overflow: hidden; margin: 4px 0 12px; }
+    .aj-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #087f8c, #2dc4d4); transition: width .3s; }
+    .aj-chk { display: flex; flex-direction: column; gap: 4px; }
+    .aj-chk label { display: flex; gap: 9px; align-items: flex-start; font-size: .88rem; padding: 5px 4px; border-radius: 6px; cursor: pointer; }
+    .aj-chk label:hover { background: #f1f5f6; }
+    .aj-chk input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--aj-teal); flex-shrink: 0; }
+    .aj-chk input:checked + span { text-decoration: line-through; color: var(--text-muted, #53656e); }
+    .aj-chk a { color: var(--aj-teal); font-weight: 700; font-size: .8rem; white-space: nowrap; }
+    .aj-leg { display: flex; flex-direction: column; gap: 8px; font-size: .86rem; }
+    .aj-leg div { display: flex; gap: 8px; align-items: flex-start; }
+    .aj-leg i { width: 11px; height: 11px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+    .aj-leg b { display: block; }
+    .aj-wpp { display: flex; align-items: center; justify-content: center; gap: 8px; background: #25d366; color: #fff !important; text-decoration: none; font-weight: 800; border-radius: 10px; padding: 11px; font-size: .92rem; margin-top: 10px; }
+
+    .aj-mapa { margin-top: 22px; }
+    .aj-mapa h3 { font-size: 1.05rem; margin: 0 0 4px; display: flex; gap: 8px; align-items: center; }
+    .aj-mapa h3 .material-icons-round { color: var(--aj-teal); }
+    .aj-mapa > p { margin: 0 0 10px; color: var(--text-muted, #53656e); font-size: .88rem; }
+    .aj-tabw { overflow-x: auto; background: var(--bg-card, #fff); border: 1px solid var(--border-color, #cbd7da); border-radius: 12px; }
+    .aj-tab { width: 100%; border-collapse: collapse; font-size: .87rem; min-width: 620px; }
+    .aj-tab th { background: #f1f5f6; text-align: left; padding: 9px 12px; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted, #53656e); }
+    .aj-tab td { padding: 9px 12px; border-top: 1px solid var(--border-color, #e3eaec); vertical-align: top; }
+    .aj-tab tr.off td { opacity: .55; }
+    .aj-tab a { color: var(--aj-teal); font-weight: 700; text-decoration: none; }
+    .aj-tab a:hover { text-decoration: underline; }
+    .aj-vazio { text-align: center; padding: 34px 16px; color: var(--text-muted, #53656e); display: none; background: var(--bg-card, #fff); border: 1px dashed var(--border-color, #cbd7da); border-radius: 12px; }
+    .aj-vazio .material-icons-round { font-size: 40px; color: #9fb9be; }
+    .aj-vazio b { display: block; color: var(--text-main, #17252d); font-size: 1.05rem; margin: 6px 0 4px; }
 </style>
 
-<div class="help-intro">
-    <span class="material-icons-round">support</span>
-    <div><strong>Central de operação</strong><span>Consulte os fluxos principais do Acervo TI por área.</span></div>
+<div class="aj">
+    <section class="aj-hero">
+        <h2>Como podemos ajudar?</h2>
+        <p>Digite o que você quer fazer (por exemplo: <em>devolver</em>, <em>reserva</em>, <em>etiqueta</em>) ou escolha uma área abaixo.</p>
+        <div class="aj-search" id="ajBusca">
+            <span class="material-icons-round">search</span>
+            <input type="search" id="ajQ" placeholder="Buscar na ajuda..." autocomplete="off" aria-label="Buscar na ajuda">
+            <kbd title="Atalho: tecla /">/</kbd>
+            <button type="button" class="aj-limpar" id="ajLimpar" aria-label="Limpar busca"><span class="material-icons-round" style="font-size:18px">close</span></button>
+        </div>
+        <div class="aj-sugestoes">Mais buscados:
+            <button class="aj-sug" type="button" data-q="reserva">reservar</button>
+            <button class="aj-sug" type="button" data-q="devolução">devolver</button>
+            <button class="aj-sug" type="button" data-q="etiqueta">etiquetas QR</button>
+            <button class="aj-sug" type="button" data-q="importar">importar planilha</button>
+            <button class="aj-sug" type="button" data-q="totem">totem</button>
+            <button class="aj-sug" type="button" data-q="licença">licença</button>
+        </div>
+    </section>
+
+    <div class="aj-barra" id="ajChips" role="tablist" aria-label="Áreas da ajuda">
+        <button class="aj-chip on" type="button" data-cat="todos"><span class="material-icons-round">apps</span>Tudo <b></b></button>
+        <button class="aj-chip" type="button" data-cat="inicio"><span class="material-icons-round">rocket_launch</span>Começando <b></b></button>
+        <button class="aj-chip" type="button" data-cat="reservas"><span class="material-icons-round">event_available</span>Reservas <b></b></button>
+        <button class="aj-chip" type="button" data-cat="ativos"><span class="material-icons-round">laptop_mac</span>Ativos <b></b></button>
+        <button class="aj-chip" type="button" data-cat="mov"><span class="material-icons-round">swap_horiz</span>Saídas e devoluções <b></b></button>
+        <button class="aj-chip" type="button" data-cat="manut"><span class="material-icons-round">home_repair_service</span>Manutenção <b></b></button>
+        <button class="aj-chip" type="button" data-cat="almox"><span class="material-icons-round">warehouse</span>Almoxarifado <b></b></button>
+        <button class="aj-chip" type="button" data-cat="totem"><span class="material-icons-round">touch_app</span>Totem e QR Code <b></b></button>
+        <button class="aj-chip" type="button" data-cat="admin"><span class="material-icons-round">settings</span>Configurações <b></b></button>
+        <button class="aj-chip" type="button" data-cat="faq"><span class="material-icons-round">help</span>Problemas comuns <b></b></button>
+    </div>
+
+    <div class="aj-ferr">
+        <div class="l">
+            <label class="aj-tog"><input type="checkbox" id="ajMeu" checked> Mostrar só o que o meu perfil acessa</label>
+            <span id="ajContagem"></span>
+        </div>
+        <div><button class="aj-link" type="button" id="ajAbrirTodos">Abrir todos</button> · <button class="aj-link" type="button" id="ajFecharTodos">Fechar todos</button></div>
+    </div>
+
+    <div class="aj-grid">
+        <div>
+            <div class="aj-lista" id="ajLista">
+
+                <div class="aj-grupo" data-grupo="inicio"><span class="material-icons-round">rocket_launch</span>Começando</div>
+
+                {% call topic('como-funciona', 'inicio', 'hub', 'Como o sistema funciona', 'Funciona sem internet e guarda uma cópia na nuvem.', keys='offline internet nuvem sincronização backup supabase dados') %}
+                    <p>O Acervo TI guarda tudo <b>no próprio computador</b>, então continua funcionando mesmo sem internet. Quando há conexão, uma cópia dos dados (equipamentos, reservas, chamados e histórico) é enviada para a nuvem em segundo plano.</p>
+                    <ul>
+                        <li>No <b>Dashboard</b>, o indicador de sincronização mostra se há registros aguardando envio.</li>
+                        <li>Sem internet, nada se perde: os registros ficam numa fila e seguem sozinhos quando a conexão volta.</li>
+                        <li>O backup local do banco continua disponível em <b>Configurações &gt; Manutenção de Dados</b>.</li>
+                    </ul>
+                {% endcall %}
+
+                {% call topic('perfis', 'inicio', 'admin_panel_settings', 'Perfis e permissões', 'O que cada usuário enxerga e pode fazer.', keys='permissão acesso usuário perfil admin menu liberar bloquear') %}
+                    <p>Cada usuário recebe apenas as permissões de que precisa. Os menus que o seu perfil não acessa simplesmente não aparecem.</p>
+                    <table>
+                        <tr><th>Permissão</th><th>Libera</th></tr>
+                        <tr><td>Operação / Movimentação</td><td>Saídas, devoluções, resgate de reservas e reportar defeito.</td></tr>
+                        <tr><td>Gestão de Acervo</td><td>Cadastrar, editar e importar ativos, etiquetas QR, auditoria e exportação.</td></tr>
+                        <tr><td>Help Desk / Chamados</td><td>Fila de chamados, concluir reparos, painel de indicadores e histórico.</td></tr>
+                        <tr><td>Almoxarifado</td><td>Estoque de peças e consumíveis.</td></tr>
+                        <tr><td>Administrador</td><td>Configurações, usuários, backup, licença e excluir ativos.</td></tr>
+                        <tr><td>Modo Totem</td><td>Tela de autoatendimento, sem menus.</td></tr>
+                        <tr><td>Manual de Ajuda</td><td>Esta Central de Ajuda.</td></tr>
+                    </table>
+                    <div class="aj-dica"><span class="material-icons-round">lightbulb</span><div>Agendamentos e o Dashboard ficam disponíveis para todos os usuários.</div></div>
+                {% endcall %}
+
+                {% call topic('status', 'inicio', 'label', 'Status dos equipamentos', 'Disponível, Reservado, Em uso, Em manutenção.', keys='disponível reservado em uso manutenção inativo status situação') %}
+                    <p>O status do equipamento muda sozinho conforme o que acontece com ele:</p>
+                    <table>
+                        <tr><th>Status</th><th>Significa</th><th>Muda quando</th></tr>
+                        <tr><td><b>Disponível</b></td><td>Pode ser reservado ou retirado.</td><td>Devolução, fim de reparo ou reserva cancelada/expirada.</td></tr>
+                        <tr><td><b>Reservado</b></td><td>Separado para uma reserva.</td><td>Reserva é criada; vira "Em uso" na retirada.</td></tr>
+                        <tr><td><b>Em uso</b></td><td>Está com alguém.</td><td>Saída registrada ou reserva resgatada.</td></tr>
+                        <tr><td><b>Em manutenção</b></td><td>Bloqueado para empréstimo.</td><td>Chamado aberto para ele; volta a Disponível ao concluir o reparo.</td></tr>
+                        <tr><td><b>Inativo</b></td><td>Fora de operação, mas com histórico preservado.</td><td>Você edita o ativo e escolhe este status.</td></tr>
+                    </table>
+                {% endcall %}
+
+                <div class="aj-grupo" data-grupo="reservas"><span class="material-icons-round">event_available</span>Reservas</div>
+
+                {% call topic('reservar', 'reservas', 'edit_calendar', 'Fazer uma reserva', 'Escolha o dia, os horários e os equipamentos.', link='agendamento', link_label='Nova reserva', keys='agendar agendamento reservar cupom código ticket retirar agora saída rápida') %}
+                    <ol>
+                        <li>Abra <b>Agendamentos &gt; Nova Reserva</b>.</li>
+                        <li>Informe a <b>data</b>, a <b>hora de retirada</b> e a <b>hora de devolução</b>. O sistema só mostra os equipamentos livres naquele intervalo.</li>
+                        <li>Selecione os equipamentos desejados.</li>
+                        <li>Preencha quem vai usar e o local/destino.</li>
+                        <li>Confirme. O sistema gera um <b>código de reserva</b> (começa com <code>AG</code>) e um <b>QR Code</b>, e imprime o cupom.</li>
+                    </ol>
+                    <div class="aj-aviso"><span class="material-icons-round">schedule</span><div>Não é possível reservar data ou horário que já passou, e a devolução deve ser depois da retirada.</div></div>
+                    <div class="aj-dica"><span class="material-icons-round">bolt</span><div>Precisa do equipamento agora? Use <b>Retirar agora (Saída Rápida)</b> na primeira etapa: você só informa até quando vai ficar com ele.</div></div>
+                    <h4>Cupom por e-mail</h4>
+                    <p>Se o administrador ativou a cópia por e-mail, o cupom também é enviado para o e-mail de quem fez a reserva. A impressão nunca espera o e-mail.</p>
+                {% endcall %}
+
+                {% call topic('resgatar', 'reservas', 'key', 'Retirar uma reserva (resgatar)', 'Use o código ou o QR Code do cupom.', perm='perm_movimentacao', link='movements.resgatar', keys='resgatar retirar código AG qr reserva liberar') %}
+                    <ol>
+                        <li>Abra <b>Saídas &gt; Resgatar Reserva</b> (ou toque em <b>Resgatar Reserva</b> no totem).</li>
+                        <li>Aponte o leitor para o QR Code do cupom ou digite o código (exemplo: <code>AG000123</code>).</li>
+                        <li>O sistema confere a reserva e libera a retirada dos equipamentos reservados.</li>
+                    </ol>
+                    <div class="aj-aviso"><span class="material-icons-round">timer</span><div>A reserva vale até <b>30 minutos depois do horário de retirada</b>. Depois disso ela é cancelada automaticamente e os equipamentos voltam a ficar Disponíveis.</div></div>
+                    <p>Se o código não for aceito, confira se ele começa com <code>AG</code> e se a reserva não foi cancelada ou já devolvida.</p>
+                {% endcall %}
+
+                {% call topic('cancelar-reserva', 'reservas', 'event_busy', 'Acompanhar e cancelar reservas', 'Veja o que está agendado, realizado ou cancelado.', link='historico_agendamentos', link_label='Histórico de reservas', keys='cancelar cancelamento histórico expirada no-show reserva status dashboard') %}
+                    <p>Para cancelar, use o botão de cancelar na lista de reservas do <b>Dashboard</b> (o sistema pede confirmação). Em <b>Agendamentos &gt; Histórico de Reservas</b> você acompanha cada reserva pelo status:</p>
+                    <ul>
+                        <li><b>Agendado</b>: aguardando a retirada.</li>
+                        <li><b>Realizado</b>: os equipamentos já foram retirados e aguardam devolução.</li>
+                        <li><b>Cancelado</b>: cancelada manualmente ou por tempo limite (aparece "Cancelado Automático").</li>
+                    </ul>
+                    <p>Ao cancelar uma reserva, os equipamentos reservados voltam a ficar <b>Disponíveis</b>.</p>
+                {% endcall %}
+
+                <div class="aj-grupo" data-grupo="ativos"><span class="material-icons-round">laptop_mac</span>Gestão de ativos</div>
+
+                {% call topic('cadastrar', 'ativos', 'add_circle', 'Cadastrar um equipamento', 'Notebook, projetor, tablet ou qualquer outro ativo.', perm='perm_cadastro', link='inventory.cadastro', link_label='Novo ativo', keys='cadastro novo ativo patrimônio notebook projetor tablet equipamento') %}
+                    <ol>
+                        <li>Abra <b>Gestão de Ativos &gt; Catálogo</b> e clique em <b>Novo Ativo</b>.</li>
+                        <li>Informe o <b>patrimônio</b>: só números, e é o código único do equipamento (ele é completado com zeros, por exemplo 1 vira <code>00001</code>).</li>
+                        <li>Escolha o tipo, o modelo e a localização inicial. Número de série, data da compra e observações são opcionais.</li>
+                        <li>Clique em <b>Cadastrar Ativo</b>. Ele entra como <b>Disponível</b>.</li>
+                    </ol>
+                    <div class="aj-dica"><span class="material-icons-round">lightbulb</span><div>O <b>Nº de Controle</b> é um número interno, como a posição do equipamento no carrinho.</div></div>
+                {% endcall %}
+
+                {% call topic('importacao', 'ativos', 'upload_file', 'Importar vários ativos por planilha', 'Regras de importação do Excel.', perm='perm_cadastro', link='inventory.importar', link_label='Importar planilha', keys='importar importação excel planilha xlsx lote regras bloqueio duplicado') %}
+                    <ol>
+                        <li>Na tela de importação, clique em <b>Baixar Planilha de Exemplo</b> e preencha.</li>
+                        <li>Anexe o arquivo (<code>.xlsx</code> ou <code>.xls</code>) e clique em <b>Processar Importação</b>.</li>
+                    </ol>
+                    <h4>Regras</h4>
+                    <table>
+                        <tr><th>Coluna</th><th>Regra</th></tr>
+                        <tr><td><code>ID_PATRIMONIO</code></td><td><b>Obrigatória.</b> Somente números. Linhas com texto (como EQ-01) são ignoradas. É completada com zeros (1 vira 00001).</td></tr>
+                        <tr><td><code>MODELO</code></td><td><b>Obrigatória.</b></td></tr>
+                        <tr><td><code>TIPO</code></td><td>Opcional. Se vazio, usa EQUIPAMENTO.</td></tr>
+                        <tr><td><code>NUMERO_SERIE</code>, <code>DATA_COMPRA</code>, <code>LOCALIZACAO</code>, <code>OBSERVACOES</code></td><td>Opcionais.</td></tr>
+                    </table>
+                    <div class="aj-aviso"><span class="material-icons-round">block</span><div><b>Bloqueio:</b> se algum patrimônio da planilha já existir no sistema, <b>nada é importado</b> e a lista dos repetidos é mostrada. Remova-os da planilha ou continue a numeração. IDs repetidos dentro da própria planilha são considerados uma vez só.</div></div>
+                {% endcall %}
+
+                {% call topic('etiquetas', 'ativos', 'qr_code', 'Gerar etiquetas com QR Code', 'Para bipar o equipamento em saídas e devoluções.', perm='perm_cadastro', link='inventory.inventario', link_label='Abrir catálogo', keys='etiqueta qr code imprimir adesivo patrimônio gerar') %}
+                    <ol>
+                        <li>No <b>Catálogo</b>, marque os equipamentos na primeira coluna.</li>
+                        <li>Clique em <b>Gerar Etiquetas</b> e baixe as imagens.</li>
+                        <li>Imprima e cole no equipamento. A partir daí, basta bipar com o leitor ou a câmera.</li>
+                    </ol>
+                {% endcall %}
+
+                {% call topic('historico-ativo', 'ativos', 'history', 'Histórico, auditoria e exportação', 'Quem mexeu em cada equipamento e quando.', perm='perm_cadastro', link='inventory.historico_geral', link_label='Auditoria de ativos', keys='histórico auditoria exportar excel pdf relatório movimentação backup') %}
+                    <ul>
+                        <li>No <b>Catálogo</b>, o ícone de relógio mostra o histórico de um equipamento (saídas, devoluções e ocorrências).</li>
+                        <li><b>Gestão de Ativos &gt; Auditoria de Ativos</b> reúne as movimentações de todos, com data, operador e responsável.</li>
+                        <li>As tabelas têm o botão <b>Exportar</b> (Excel e PDF) e respeitam os filtros aplicados.</li>
+                    </ul>
+                {% endcall %}
+
+                {% call topic('editar-remover', 'ativos', 'edit', 'Editar, inativar ou excluir um ativo', 'Prefira inativar a excluir.', perm='perm_cadastro', link='inventory.inventario', link_label='Abrir catálogo', keys='editar excluir remover apagar inativo deletar') %}
+                    <ul>
+                        <li>O ícone de lápis edita os dados e o status.</li>
+                        <li>Para um equipamento que não é mais usado, edite e mude o status para <b>Inativo</b>: o histórico é preservado.</li>
+                    </ul>
+                    <div class="aj-aviso"><span class="material-icons-round">warning</span><div>Só <b>administradores</b> podem excluir. A exclusão apaga o ativo <b>e todo o histórico dele, permanentemente</b>.</div></div>
+                {% endcall %}
+
+                <div class="aj-grupo" data-grupo="mov"><span class="material-icons-round">swap_horiz</span>Saídas e devoluções</div>
+
+                {% call topic('saida', 'mov', 'outbox', 'Registrar uma saída', 'Empréstimo de um ou vários equipamentos.', perm='perm_movimentacao', link='movements.registrar_sessao', link_label='Nova saída', keys='saída emprestar emprestimo retirar em uso responsável destino leitor câmera') %}
+                    <ol>
+                        <li>Abra <b>Saídas &gt; Nova Saída</b>.</li>
+                        <li>O responsável já vem preenchido com o seu usuário. Informe o <b>local / destino</b> do uso.</li>
+                        <li>Se quiser, informe a data e a hora previstas para a devolução.</li>
+                        <li>Adicione os equipamentos: digite o patrimônio, use o <b>leitor USB</b> ou toque em <b>Ativar Câmera</b>.</li>
+                        <li>Clique em <b>Confirmar Saída</b>. Os itens passam para <b>Em uso</b>.</li>
+                    </ol>
+                    <div class="aj-aviso"><span class="material-icons-round">block</span><div>Equipamentos <b>em manutenção</b> ou <b>já em uso</b> não podem sair. O sistema avisa quais são.</div></div>
+                {% endcall %}
+
+                {% call topic('devolucao', 'mov', 'move_to_inbox', 'Registrar uma devolução', 'Bipe os itens e confirme.', perm='perm_movimentacao', link='movements.registrar_devolucao', link_label='Nova devolução', keys='devolução devolver retornar disponível lote vários itens') %}
+                    <ol>
+                        <li>Abra <b>Devoluções &gt; Nova Devolução</b>.</li>
+                        <li>Bipe (ou digite e clique em <b>Adicionar</b>) cada equipamento devolvido. Pode ser vários de uma vez.</li>
+                        <li>Confira o responsável e, se houver algo a registrar (como um defeito), escreva nas observações.</li>
+                        <li>Clique em <b>Confirmar Devolução</b>. Os itens voltam para <b>Disponível</b>.</li>
+                    </ol>
+                    <div class="aj-dica"><span class="material-icons-round">lightbulb</span><div>Se o equipamento voltou com defeito, registre a devolução e depois use <b>Reportar Defeito</b>, para ele ficar bloqueado até o reparo.</div></div>
+                {% endcall %}
+
+                {% call topic('hist-mov', 'mov', 'format_list_bulleted', 'Histórico de saídas e devoluções', 'Consulte tudo o que já foi movimentado.', perm='perm_movimentacao', link='movements.sessoes', link_label='Histórico de saídas', keys='histórico saídas devoluções sessões professor turma consulta') %}
+                    <p>Em <b>Saídas &gt; Histórico</b> e <b>Devoluções &gt; Histórico</b> você vê data, responsável, operador, destino, itens e observações, com busca e exportação para Excel/PDF.</p>
+                {% endcall %}
+
+                <div class="aj-grupo" data-grupo="manut"><span class="material-icons-round">home_repair_service</span>Manutenção</div>
+
+                {% call topic('reportar', 'manut', 'report_problem', 'Reportar um defeito (abrir chamado)', 'Registre o problema e bloqueie o equipamento.', perm='perm_movimentacao', link='maintenance.nova_manutencao', link_label='Reportar defeito', keys='defeito problema chamado ticket manutenção incidente quebrado reportar') %}
+                    <ol>
+                        <li>Abra <b>Manutenção &gt; Reportar Defeito</b>.</li>
+                        <li>Informe o patrimônio (opcional: serve também para problemas que não são de um equipamento), o <b>local/setor</b> e a <b>categoria</b>.</li>
+                        <li>Escolha a <b>prioridade</b> (Baixa, Normal, Alta ou Crítica) e descreva o resumo e os detalhes.</li>
+                        <li>Clique em <b>Abrir Chamado</b>.</li>
+                    </ol>
+                    <div class="aj-dica"><span class="material-icons-round">info</span><div>Quando o chamado está ligado a um patrimônio, o equipamento passa para <b>Em manutenção</b> e fica bloqueado para empréstimos até o reparo ser concluído.</div></div>
+                {% endcall %}
+
+                {% call topic('fila', 'manut', 'handyman', 'Atender e concluir chamados', 'Fila por prioridade e parecer técnico.', perm='perm_chamados', link='maintenance.problemas', link_label='Fila de chamados', keys='fila kanban concluir reparo parecer técnico atender prioridade crítica') %}
+                    <ol>
+                        <li>Abra <b>Manutenção &gt; Em Manutenção</b>. Os chamados aparecem em <b>Na Fila</b>, com as mais urgentes (Crítica e Alta) em destaque.</li>
+                        <li>Ao terminar o conserto, abra o chamado e clique em concluir.</li>
+                        <li>Escreva o <b>parecer técnico</b> (o que foi feito) e confirme em <b>Concluir Reparo</b>.</li>
+                    </ol>
+                    <p>O chamado vai para <b>Concluídos</b> e o equipamento volta a ficar <b>Disponível</b>.</p>
+                {% endcall %}
+
+                {% call topic('indicadores', 'manut', 'analytics', 'Painel de indicadores e histórico de chamados', 'Números da operação e tempo médio de atendimento.', perm='perm_chamados', link='maintenance.dashboard', link_label='Painel de indicadores', keys='indicadores painel dashboard tma tempo médio chamados histórico gráfico') %}
+                    <ul>
+                        <li><b>Painel de Indicadores</b>: chamados em aberto, prioridade alta/crítica, total resolvidos e gráficos por categoria e prioridade.</li>
+                        <li><b>Histórico de Chamados</b>: todos os chamados com data, ativo, local, categoria, defeito, <b>TMA</b> (tempo médio de atendimento) e parecer técnico. Exporta para Excel/PDF.</li>
+                    </ul>
+                {% endcall %}
+
+                <div class="aj-grupo" data-grupo="almox"><span class="material-icons-round">warehouse</span>Almoxarifado</div>
+
+                {% call topic('almox-mov', 'almox', 'swap_horiz', 'Dar entrada e saída de peças', 'Movimentação rápida de estoque.', perm='perm_almoxarifado', link='storeroom.dashboard', link_label='Painel de estoque', keys='almoxarifado estoque entrada saída consumo compra peça produto sku movimentação') %}
+                    <ol>
+                        <li>Abra <b>Almoxarifado &gt; Painel de Estoque</b>.</li>
+                        <li>Em <b>Movimentação Rápida</b>, procure o produto pelo SKU ou nome (ou bipe o QR da peça).</li>
+                        <li>Escolha <b>Dar Saída</b> (consumo) ou <b>Dar Entrada</b> (compra) e informe a quantidade.</li>
+                        <li>Se quiser, informe o destino/solicitante e uma observação. Confirme.</li>
+                    </ol>
+                    <div class="aj-aviso"><span class="material-icons-round">block</span><div>Não é possível dar saída de uma quantidade maior do que a que existe no estoque.</div></div>
+                {% endcall %}
+
+                {% call topic('almox-prod', 'almox', 'category', 'Cadastrar e importar produtos', 'Catálogo de peças, cabos, periféricos e suprimentos.', perm='perm_almoxarifado', link='storeroom.listar_produtos', link_label='Catálogo de peças', keys='produto catálogo cadastrar importar sku categoria estoque mínimo planilha qr') %}
+                    <ul>
+                        <li><b>Novo Produto</b>: informe o SKU (código único), nome, categoria, quantidade inicial e o <b>estoque mínimo</b>.</li>
+                        <li><b>Importar Planilha</b>: o Excel precisa das colunas <code>SKU</code> e <code>NOME</code>; baixe o modelo de exemplo na própria tela.</li>
+                        <li>O ícone de QR imprime a etiqueta do produto, para bipar nas movimentações.</li>
+                    </ul>
+                {% endcall %}
+
+                {% call topic('almox-alertas', 'almox', 'notification_important', 'Alertas de recompra e relatórios', 'Saiba o que está acabando.', perm='perm_almoxarifado', link='storeroom.historico', link_label='Histórico de movimentações', keys='alerta recompra baixo estoque mínimo relatório exportar histórico') %}
+                    <ul>
+                        <li>Produtos abaixo do <b>estoque mínimo</b> aparecem em <b>Alertas de Recompra</b> no painel.</li>
+                        <li>Use <b>Exportar Excel</b> para levar a lista de compras.</li>
+                        <li>O <b>Histórico de Movimentações</b> mostra todas as entradas e saídas, com quem registrou.</li>
+                    </ul>
+                {% endcall %}
+
+                <div class="aj-grupo" data-grupo="totem"><span class="material-icons-round">touch_app</span>Totem e QR Code</div>
+
+                {% call topic('totem', 'totem', 'tv', 'O que é o Totem', 'Autoatendimento com tela limpa, sem menus.', perm='perm_kiosk', link='kiosk_home', link_label='Abrir o Totem', keys='totem kiosk autoatendimento tela touch quiosque pdv') %}
+                    <p>O Totem é uma tela simplificada, feita para toque, em que o usuário faz sozinho as operações do dia a dia, sem ver o resto do sistema:</p>
+                    <ul>
+                        <li><b>Novo Agendamento</b>: reserva guiada em passos.</li>
+                        <li><b>Resgatar Reserva</b>: retira o que foi reservado, lendo o QR do cupom.</li>
+                        <li><b>Saída Rápida</b>: retira agora, informando até quando fica.</li>
+                        <li><b>Devolução Rápida</b>: bipa e devolve.</li>
+                        <li><b>Reportar Defeito</b>: abre um chamado.</li>
+                    </ul>
+                    <p>Usuários com a permissão <b>Modo Totem</b> entram direto nesta tela.</p>
+                {% endcall %}
+
+                {% call topic('fixar-totem', 'totem', 'lock', 'Travar o computador no modo Totem', 'Impede que alguém use o resto do sistema ou do computador.', perm='perm_config', keys='fixar totem travar bloquear tela cheia chrome kiosk soltar sair pdv') %}
+                    <ol>
+                        <li>Entre como administrador, clique no seu usuário (canto do menu) e escolha <b>Fixar Modo Totem</b>.</li>
+                        <li>O navegador reabre em tela cheia e, a cada vez que o sistema for iniciado, ele abre direto no Totem.</li>
+                        <li>Para voltar ao sistema, toque em <b>Sair do Totem (Acesso Admin)</b> e entre com um usuário administrador.</li>
+                        <li>Para desfazer de vez, use <b>Soltar Modo Totem</b> no mesmo menu.</li>
+                    </ol>
+                {% endcall %}
+
+                {% call topic('leitores', 'totem', 'qr_code_scanner', 'Leitor USB, câmera e QR Code', 'Como bipar equipamentos e reservas.', keys='leitor usb câmera qr code bipar scanner código de barras abnt2 enter') %}
+                    <ul>
+                        <li><b>Leitor USB</b>: clique no campo e bipe. O leitor "digita" o código e aperta Enter sozinho.</li>
+                        <li><b>Câmera</b>: nos campos com o ícone de QR, toque nele para ler com a câmera do celular ou notebook.</li>
+                        <li>Códigos que começam com <code>AG</code> são <b>reservas</b>; os demais são <b>patrimônios</b>.</li>
+                        <li>O sistema entende o QR da etiqueta mesmo que o leitor troque caracteres (teclado ABNT2).</li>
+                    </ul>
+                {% endcall %}
+
+                {% call topic('acesso-celular', 'totem', 'smartphone', 'Acesso pelo celular (QRs de Acesso)', 'Folha com o QR Code do portal de autoatendimento.', perm='perm_config', link='atalhos_acesso', link_label='Abrir folha de QRs', keys='celular qr atalho acesso rede wifi portal folha a4 imprimir') %}
+                    <ol>
+                        <li>Clique no seu usuário (canto do menu) e em <b>QRs de Acesso</b>: abre uma folha A4 com um QR Code grande.</li>
+                        <li>Imprima e fixe no local. Quem apontar a câmera do celular entra no portal de autoatendimento.</li>
+                    </ol>
+                    <div class="aj-aviso"><span class="material-icons-round">wifi</span><div>O celular precisa estar na <b>mesma rede</b> do computador onde o sistema está instalado.</div></div>
+                {% endcall %}
+
+                <div class="aj-grupo" data-grupo="admin"><span class="material-icons-round">settings</span>Configurações</div>
+
+                {% call topic('usuarios', 'admin', 'manage_accounts', 'Gerenciar usuários', 'Criar, editar e remover acessos.', perm='perm_config', link='settings.configuracoes', link_label='Configurações', keys='usuário senha criar editar remover permissão acesso login administrador') %}
+                    <ol>
+                        <li>Em <b>Configurações &gt; Gerenciamento de Usuários</b>, clique em <b>Novo Usuário</b>.</li>
+                        <li>Defina o nome, a senha (mínimo de 4 caracteres) e marque só as permissões necessárias.</li>
+                        <li>Use o lápis para editar e a lixeira para remover.</li>
+                    </ol>
+                    <div class="aj-aviso"><span class="material-icons-round">shield</span><div>O sistema não deixa remover o <b>último administrador</b> nem o seu <b>próprio usuário</b>, para ninguém ficar sem acesso.</div></div>
+                {% endcall %}
+
+                {% call topic('email-cupom', 'admin', 'forward_to_inbox', 'E-mail do cupom de reserva', 'Envie uma cópia do cupom a quem reservou.', perm='perm_config', link='settings.configuracoes', link_label='Configurações', keys='email e-mail cupom remetente resend enviar cópia') %}
+                    <ul>
+                        <li>Em <b>Configurações &gt; E-mail do cupom</b>, ative <b>Enviar cópia do cupom por e-mail ao imprimir</b>.</li>
+                        <li>Defina o nome do remetente e, se quiser, um e-mail para respostas.</li>
+                        <li>A cópia vai para o e-mail de quem está logado. Sem internet, o envio é refeito depois.</li>
+                    </ul>
+                {% endcall %}
+
+                {% call topic('iot', 'admin', 'router', 'Carrinho inteligente (IoT)', 'Módulo opcional de liberação automática de slots.', perm='perm_config', link='settings.configuracoes', link_label='Configurações', keys='iot esp32 carrinho slot porta com usb módulo licença relé') %}
+                    <p>O módulo IoT é opcional e depende da sua licença. Quando liberado, o carrinho abre os slots dos equipamentos reservados.</p>
+                    <ol>
+                        <li>Conecte a placa ao computador pelo cabo USB.</li>
+                        <li>No Gerenciador de Dispositivos do Windows, veja qual porta <code>COM</code> a placa recebeu.</li>
+                        <li>Em <b>Configurações &gt; Carrinho Inteligente (IoT)</b>, informe a porta e clique em <b>Salvar porta USB</b>.</li>
+                    </ol>
+                    <p>Se o módulo aparecer como "não liberado", fale com o suporte.</p>
+                {% endcall %}
+
+                {% call topic('backup', 'admin', 'cloud_download', 'Backup, exportação e limpeza', 'Proteja e organize os dados.', perm='perm_config', link='settings.configuracoes', link_label='Configurações', keys='backup exportar limpar histórico banco dados restaurar excel antigo') %}
+                    <ul>
+                        <li><b>Backup do Banco de Dados</b>: baixa uma cópia completa dos dados. Guarde em local seguro.</li>
+                        <li><b>Backup Geral (Excel)</b>, no menu do usuário: planilha com os ativos e históricos.</li>
+                        <li><b>Limpar Histórico Antigo</b>: apaga registros com mais de 30, 60, 90, 180 dias ou 1 ano. A limpeza fica registrada na auditoria.</li>
+                    </ul>
+                    <div class="aj-aviso"><span class="material-icons-round">warning</span><div>A limpeza do histórico não pode ser desfeita. Faça um backup antes.</div></div>
+                {% endcall %}
+
+                {% call topic('licenca', 'admin', 'key', 'Licença e ativação', 'Teste grátis, chave de compra e bloqueio.', perm='perm_config', link='settings.configuracoes', link_label='Configurações', keys='licença ativação chave trial teste grátis bloqueado expirada vitalício dispositivo serial') %}
+                    <ul>
+                        <li>Sem licença, o sistema funciona em <b>teste grátis por 7 dias</b>, com todos os módulos liberados.</li>
+                        <li>Para ativar, use <b>Reativar / Alterar Licença</b> e informe a chave de compra recebida do suporte. A licença fica vinculada ao computador.</li>
+                        <li>Em <b>Configurações &gt; Licença e Sistema</b> você vê o status, a validade e o serial do dispositivo.</li>
+                        <li>Pequenas quedas de internet não bloqueiam o sistema: a licença tem tolerância offline.</li>
+                    </ul>
+                    <p>Para trocar de computador, peça ao suporte a liberação da ativação.</p>
+                {% endcall %}
+
+                <div class="aj-grupo" data-grupo="faq"><span class="material-icons-round">help</span>Problemas comuns</div>
+
+                {% call topic('faq-nao-aparece', 'faq', 'search_off', 'O equipamento não aparece na reserva', 'Veja por que ele não está na lista.', keys='não aparece lista reserva indisponível equipamento sumiu conflito horário') %}
+                    <p>Ele só aparece se estiver livre durante todo o intervalo escolhido. Confira se ele:</p>
+                    <ul>
+                        <li>está <b>Em uso</b> e só será devolvido depois do horário que você escolheu;</li>
+                        <li>já está <b>reservado</b> por outra pessoa naquele horário;</li>
+                        <li>está <b>Em manutenção</b> ou <b>Inativo</b>.</li>
+                    </ul>
+                    <p>Tente outro horário ou veja o status dele no <b>Catálogo</b>.</p>
+                {% endcall %}
+
+                {% call topic('faq-codigo', 'faq', 'qr_code_2', 'O código da reserva foi recusado', 'Mensagens "Inválido" ou "Acesso negado".', keys='código inválido recusado acesso negado reserva expirou ag erro resgatar') %}
+                    <ul>
+                        <li>O código de reserva começa com <code>AG</code> (exemplo: <code>AG000123</code>). Outros códigos dão "Código inválido".</li>
+                        <li>A reserva pode ter <b>expirado</b> (30 minutos depois do horário de retirada) ou sido <b>cancelada</b>.</li>
+                        <li>Ou ela já foi <b>devolvida</b>. Consulte o Histórico de Reservas.</li>
+                    </ul>
+                {% endcall %}
+
+                {% call topic('faq-leitor', 'faq', 'keyboard', 'O leitor não preenche o campo', 'Leitor USB sem resposta.', keys='leitor não funciona não preenche campo foco usb scanner teclado') %}
+                    <ul>
+                        <li>Clique no campo antes de bipar: o leitor digita onde está o cursor.</li>
+                        <li>Confira se o cabo está conectado. Teste bipando num bloco de notas: se aparecer o código, o leitor está bom.</li>
+                        <li>Se o código sair com caracteres trocados, o leitor está com outro idioma de teclado. Ajuste para o padrão do seu leitor ou use a câmera.</li>
+                    </ul>
+                {% endcall %}
+
+                {% call topic('faq-sync', 'faq', 'cloud_off', '"Registros aguardando envio" no Dashboard', 'Aviso de sincronização.', keys='sincronização aguardando envio nuvem sem conexão offline fila pendente') %}
+                    <p>Significa que o computador está sem acesso à nuvem agora. <b>Nada foi perdido</b>: os registros estão guardados e serão enviados sozinhos quando a internet voltar. Pode continuar trabalhando normalmente.</p>
+                {% endcall %}
+
+                {% call topic('faq-sem-menu', 'faq', 'visibility_off', 'Não encontro um menu ou uma tela', 'Falta de permissão.', keys='sem acesso menu não aparece permissão negado bloqueado') %}
+                    <p>Cada usuário só vê o que a permissão dele libera. Se você precisa de uma tela que não aparece, peça a um administrador para ajustar o seu usuário em <b>Configurações &gt; Gerenciamento de Usuários</b>. Veja a tabela em <a href="#perfis" class="aj-ancora">Perfis e permissões</a>.</p>
+                {% endcall %}
+
+                {% call topic('faq-erro', 'faq', 'bug_report', 'Apareceu um erro no sistema', 'Como enviar as informações ao suporte.', keys='erro falha bug travou lento suporte log sistema_erros') %}
+                    <ol>
+                        <li>Anote o que você estava fazendo e a mensagem que apareceu.</li>
+                        <li>Se for administrador, abra <b>Configurações &gt; Suporte técnico</b>, copie o registro de erros e envie ao suporte.</li>
+                        <li>Fale com o suporte pelo botão ao lado.</li>
+                    </ol>
+                {% endcall %}
+
+            </div>
+
+            <div class="aj-vazio" id="ajVazio">
+                <span class="material-icons-round">search_off</span>
+                <b>Nada encontrado para "<span id="ajVazioQ"></span>"</b>
+                <div>Tente outra palavra, escolha "Tudo" ou desmarque "Mostrar só o que o meu perfil acessa".</div>
+            </div>
+
+            <section class="aj-mapa" id="mapa">
+                <h3><span class="material-icons-round">map</span>Mapa do sistema</h3>
+                <p>Onde fica cada função e quem pode usar. Clique no nome da tela para abrir.</p>
+                <div class="aj-tabw">
+                    <table class="aj-tab">
+                        <thead><tr><th>Menu</th><th>Tela</th><th>Para que serve</th><th>Quem acessa</th></tr></thead>
+                        <tbody id="ajMapa">
+                            {% macro linha(menu, nome, endpoint, para, perm='all', quem='Todos') %}
+                            {% set ok = (perm == 'all') or session.get(perm) %}
+                            <tr class="aj-linha {{ '' if ok else 'off' }}" data-ok="{{ 1 if ok else 0 }}"><td>{{ menu }}</td><td>{% if ok and endpoint %}<a href="{{ url_for(endpoint) }}">{{ nome }}</a>{% else %}{{ nome }}{% endif %}</td><td>{{ para }}</td><td>{{ quem }}</td></tr>
+                            {% endmacro %}
+                            {{ linha('Dashboard', 'Dashboard', 'dashboard', 'Resumo do parque: taxa de utilização, estado dos ativos, movimentação dos últimos 7 dias, chamados abertos e sincronização.') }}
+                            {{ linha('Agendamentos', 'Nova Reserva', 'agendamento', 'Reservar equipamentos por data e horário; gera código, QR e cupom.') }}
+                            {{ linha('Agendamentos', 'Histórico de Reservas', 'historico_agendamentos', 'Acompanhar e cancelar reservas.') }}
+                            {{ linha('Gestão de Ativos', 'Catálogo de ativos', 'inventory.inventario', 'Lista, filtros, cadastro, edição, importação e etiquetas QR.', 'perm_cadastro', 'Gestão de Acervo') }}
+                            {{ linha('Gestão de Ativos', 'Auditoria de Ativos', 'inventory.historico_geral', 'Histórico de movimentações de todos os equipamentos.', 'perm_cadastro', 'Gestão de Acervo') }}
+                            {{ linha('Saídas', 'Nova Saída', 'movements.registrar_sessao', 'Emprestar equipamentos a um responsável.', 'perm_movimentacao', 'Movimentação') }}
+                            {{ linha('Saídas', 'Resgatar Reserva', 'movements.resgatar', 'Retirar o que foi reservado, usando o código AG.', 'perm_movimentacao', 'Movimentação') }}
+                            {{ linha('Saídas', 'Histórico de saídas', 'movements.sessoes', 'Consultar empréstimos realizados.', 'perm_movimentacao', 'Movimentação') }}
+                            {{ linha('Devoluções', 'Nova Devolução', 'movements.registrar_devolucao', 'Devolver equipamentos; ficam Disponíveis.', 'perm_movimentacao', 'Movimentação') }}
+                            {{ linha('Devoluções', 'Histórico de devoluções', 'movements.historico_devolucoes', 'Consultar devoluções feitas.', 'perm_movimentacao', 'Movimentação') }}
+                            {{ linha('Manutenção', 'Reportar Defeito', 'maintenance.nova_manutencao', 'Abrir chamado; o ativo vinculado fica Em manutenção.', 'perm_movimentacao', 'Movimentação') }}
+                            {{ linha('Manutenção', 'Em Manutenção', 'maintenance.problemas', 'Fila de chamados e conclusão de reparos.', 'perm_chamados', 'Chamados') }}
+                            {{ linha('Manutenção', 'Histórico de Chamados', 'maintenance.historico_chamados', 'Todos os chamados, com TMA e parecer técnico.', 'perm_chamados', 'Chamados') }}
+                            {{ linha('Manutenção', 'Painel de Indicadores', 'maintenance.dashboard', 'Indicadores e gráficos dos chamados.', 'perm_chamados', 'Chamados') }}
+                            {{ linha('Almoxarifado', 'Painel de Estoque', 'storeroom.dashboard', 'Movimentação rápida e alertas de recompra.', 'perm_almoxarifado', 'Almoxarifado') }}
+                            {{ linha('Almoxarifado', 'Catálogo de Peças', 'storeroom.listar_produtos', 'Cadastrar, importar e imprimir QR de produtos.', 'perm_almoxarifado', 'Almoxarifado') }}
+                            {{ linha('Almoxarifado', 'Histórico de Movimentações', 'storeroom.historico', 'Entradas e saídas de estoque.', 'perm_almoxarifado', 'Almoxarifado') }}
+                            {{ linha('Totem', 'Autoatendimento', 'kiosk_home', 'Tela simplificada para uso por toque.', 'perm_kiosk', 'Modo Totem') }}
+                            {{ linha('Configurações', 'Configurações', 'settings.configuracoes', 'Usuários, licença, logotipo, IoT, e-mail do cupom, backup e limpeza.', 'perm_config', 'Administrador') }}
+                            {{ linha('Menu do usuário', 'QRs de Acesso', 'atalhos_acesso', 'Folha A4 com QR Code do portal de autoatendimento.', 'perm_config', 'Administrador') }}
+                            {{ linha('Menu do usuário', 'Fixar / Soltar Modo Totem', None, 'Trava o computador na tela de autoatendimento.', 'perm_config', 'Administrador') }}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <aside class="aj-lado">
+            <div class="aj-card">
+                <h3><span class="material-icons-round">checklist</span>Primeiros passos</h3>
+                <div class="aj-prog"><i id="ajProg"></i></div>
+                <div class="aj-chk" id="ajChk">
+                    <label><input type="checkbox" data-k="ativos"><span>Cadastrar ou importar os equipamentos</span></label>
+                    <label><input type="checkbox" data-k="etiq"><span>Gerar e colar as etiquetas QR</span></label>
+                    <label><input type="checkbox" data-k="users"><span>Criar os usuários e permissões</span></label>
+                    <label><input type="checkbox" data-k="reserva"><span>Fazer uma reserva de teste</span></label>
+                    <label><input type="checkbox" data-k="devolv"><span>Retirar e devolver um equipamento</span></label>
+                    <label><input type="checkbox" data-k="email"><span>Configurar o e-mail do cupom (opcional)</span></label>
+                    <label><input type="checkbox" data-k="backup"><span>Fazer o primeiro backup</span></label>
+                </div>
+                <button class="aj-link" type="button" id="ajZerar" style="margin-top:8px">Recomeçar lista</button>
+            </div>
+
+            <div class="aj-card">
+                <h3><span class="material-icons-round">palette</span>Cores dos status</h3>
+                <div class="aj-leg">
+                    <div><i style="background:#10b981"></i><span><b>Disponível</b>Livre para reservar ou retirar.</span></div>
+                    <div><i style="background:#a855f7"></i><span><b>Reservado</b>Separado para uma reserva.</span></div>
+                    <div><i style="background:#3b82f6"></i><span><b>Em uso</b>Está com alguém.</span></div>
+                    <div><i style="background:#ef4444"></i><span><b>Em manutenção</b>Bloqueado até o reparo.</span></div>
+                </div>
+            </div>
+
+            <div class="aj-card">
+                <h3><span class="material-icons-round">support_agent</span>Ainda precisa de ajuda?</h3>
+                <div style="font-size:.88rem;color:var(--text-muted,#53656e)">Fale com o suporte. Se for um erro, diga o que estava fazendo e a mensagem que apareceu.</div>
+                <a class="aj-wpp" href="https://wa.me/5519998082712?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20Acervo%20TI." target="_blank" rel="noopener"><span class="material-icons-round">chat</span>Chamar no WhatsApp</a>
+            </div>
+        </aside>
+    </div>
 </div>
-<div class="help-grid">
-    <div class="help-card"><div class="help-icon"><span class="material-icons-round">inventory_2</span></div><div class="help-title">Inventário de ativos</div><div class="help-text">Cadastre notebooks, projetores, tablets e outros equipamentos. Use filtros por patrimônio e status para localizar rapidamente um ativo. No histórico, acompanhe movimentações e ocorrências.</div></div>
-    <div class="help-card"><div class="help-icon"><span class="material-icons-round">swap_horiz</span></div><div class="help-title">Saídas e devoluções</div><div class="help-text">Registre empréstimos informando responsável, destino e itens. Na devolução, use o leitor USB ou o QR Code para localizar os equipamentos. O status do ativo é atualizado automaticamente.</div></div>
-    <div class="help-card"><div class="help-icon"><span class="material-icons-round">event_available</span></div><div class="help-title">Agendamentos</div><div class="help-text">Consulte a disponibilidade, reserve os equipamentos e compartilhe o código da reserva. O histórico permite acompanhar reservas agendadas, realizadas, canceladas e finalizadas.</div></div>
-    <div class="help-card"><div class="help-icon"><span class="material-icons-round">build</span></div><div class="help-title">Manutenção e chamados</div><div class="help-text">Abra um chamado vinculado a um ativo ou a um local. Acompanhe a fila, prioridade e responsável. Ao concluir, registre o parecer técnico e libere o equipamento.</div></div>
-    <div class="help-card"><div class="help-icon"><span class="material-icons-round">router</span></div><div class="help-title">Carrinho inteligente IoT</div><div class="help-text">Ative o módulo IoT pela licença online, dê permissão Kiosk ao usuário e informe o IP do ESP32 em Configurações. O Kiosk permite retiradas, devoluções e reservas por QR Code.</div></div>
-    <div class="help-card"><div class="help-icon"><span class="material-icons-round">qr_code_scanner</span></div><div class="help-title">QR Code e leitores</div><div class="help-text">Use a câmera nos campos que possuem leitor ou conecte um leitor USB. Para os atalhos de acesso, abra Configurações, gere os QRs e disponibilize-os aos usuários da empresa.</div></div>
-    <div class="help-card"><div class="help-icon"><span class="material-icons-round">manage_accounts</span></div><div class="help-title">Usuários e permissões</div><div class="help-text">Em Configurações, crie usuários e atribua somente as permissões necessárias: cadastro, movimentação, chamados, Kiosk, ajuda e almoxarifado.</div></div>
-    <div class="help-card"><div class="help-icon"><span class="material-icons-round">backup</span></div><div class="help-title">Relatórios e backup</div><div class="help-text">Exporte listas filtradas para Excel ou PDF. Use o backup do banco e o relatório geral para preservar dados, consultar auditorias e apoiar a gestão da empresa.</div></div>
-    <div class="help-card"><div class="help-icon"><span class="material-icons-round">key</span></div><div class="help-title">Licença e ativação</div><div class="help-text">Na ativação online, informe a chave de compra recebida do suporte. A licença fica vinculada à máquina. Para troca autorizada, o administrador pode liberar a ativação no painel de licenças.</div></div>
-</div>
+
+<script>
+(function () {
+    const $ = (s, r) => (r || document).querySelector(s);
+    const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+    const norm = t => (t || '').toString().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
+    const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+    const q = $('#ajQ'), boxBusca = $('#ajBusca'), meu = $('#ajMeu');
+    const topicos = $$('.aj-topic');
+    const grupos = $$('.aj-grupo');
+    const linhas = $$('.aj-linha');
+    let cat = 'todos';
+
+    // Texto pesquisável de cada tópico (título + resumo + corpo + palavras-chave)
+    topicos.forEach(t => {
+        t._texto = norm(t.textContent + ' ' + (t.dataset.keys || ''));
+        // Texto "principal": título, resumo e palavras-chave. A busca olha primeiro aqui, para não listar tudo que só cita a palavra no meio do texto.
+        t._alto = norm($('.aj-title', t).textContent + ' ' + $('.aj-sum', t).textContent + ' ' + (t.dataset.keys || ''));
+        t._titulo = $('.aj-title', t); t._resumo = $('.aj-sum', t);
+        t._tit0 = t._titulo.textContent; t._res0 = t._resumo.textContent;
+    });
+    linhas.forEach(l => { l._texto = norm(l.textContent); });
+
+    meu.checked = lsGet('aj_so_meu', '1') === '1';
+
+    function realce(el, original, termos) {
+        if (!termos.length) { el.textContent = original; return; }
+        const nOrig = norm(original);
+        const marcas = [];
+        termos.forEach(t => { let i = nOrig.indexOf(t); while (i !== -1) { marcas.push([i, i + t.length]); i = nOrig.indexOf(t, i + t.length); } });
+        if (!marcas.length) { el.textContent = original; return; }
+        marcas.sort((a, b) => a[0] - b[0]);
+        const uni = [];
+        marcas.forEach(m => { const u = uni[uni.length - 1]; if (u && m[0] <= u[1]) u[1] = Math.max(u[1], m[1]); else uni.push(m.slice()); });
+        let html = '', pos = 0;
+        const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+        uni.forEach(([a, b]) => { html += esc(original.slice(pos, a)) + '<mark>' + esc(original.slice(a, b)) + '</mark>'; pos = b; });
+        el.innerHTML = html + esc(original.slice(pos));
+    }
+
+    function aplicar() {
+        // Radical: "devolver" encontra "devolução", "reservar" encontra "reserva"
+        const termos = norm(q.value).split(/\s+/).filter(Boolean).map(x => x.length >= 6 ? x.slice(0, 5) : x);
+        const soMeu = meu.checked;
+        const contCat = {};
+        let visiveis = 0, total = 0;
+
+        const lista = [];
+        const casa = (t, campo) => termos.every(x => t[campo].includes(x));
+        // Se algum tópico tem o termo no título/resumo/palavras-chave, só esses contam; senão, procura no texto todo.
+        const campoBusca = termos.length && topicos.some(t => (!soMeu || t.dataset.ok === '1') && casa(t, '_alto')) ? '_alto' : '_texto';
+        topicos.forEach(t => {
+            const permitido = t.dataset.ok === '1';
+            const passaPerfil = !soMeu || permitido;
+            const passaBusca = casa(t, campoBusca);
+            if (passaPerfil) { total++; if (passaBusca) contCat[t.dataset.cat] = (contCat[t.dataset.cat] || 0) + 1; }
+            const mostrar = passaPerfil && passaBusca && (cat === 'todos' || t.dataset.cat === cat);
+            t.hidden = !mostrar;
+            if (mostrar) { visiveis++; lista.push(t); }
+            realce(t._titulo, t._tit0, termos); realce(t._resumo, t._res0, termos);
+        });
+        // Poucos resultados: já abre o passo a passo. Muitos: deixa fechado.
+        const autoAbrir = termos.length > 0 && lista.length <= 3;
+        topicos.forEach(t => {
+            const deve = autoAbrir && lista.includes(t);
+            if (deve && !t.classList.contains('open') && !t._manual) abrir(t, true);
+            else if (!deve && t._autoAberto) { fechar(t); t._autoAberto = false; }
+        });
+
+        grupos.forEach(g => {
+            const algum = topicos.some(t => t.dataset.cat === g.dataset.grupo && !t.hidden);
+            g.hidden = !algum;
+        });
+
+        // Chips com contagem
+        let somaTodos = 0;
+        $$('.aj-chip').forEach(c => {
+            const k = c.dataset.cat;
+            const n = k === 'todos' ? Object.values(contCat).reduce((a, b) => a + b, 0) : (contCat[k] || 0);
+            if (k === 'todos') somaTodos = n;
+            $('b', c).textContent = n;
+            c.style.display = (k !== 'todos' && n === 0 && (termos.length || soMeu)) ? 'none' : '';
+        });
+
+        // Mapa do sistema
+        let mapaVis = 0;
+        linhas.forEach(l => {
+            const mostrar = (!soMeu || l.dataset.ok === '1') && termos.every(x => l._texto.includes(x));
+            l.hidden = !mostrar; if (mostrar) mapaVis++;
+        });
+        $('#mapa').hidden = (termos.length > 0 && mapaVis === 0) || cat !== 'todos';
+
+        $('#ajContagem').textContent = visiveis === 1 ? '1 tópico' : visiveis + ' tópicos';
+        const vazio = visiveis === 0 && (mapaVis === 0 || cat !== 'todos');
+        $('#ajVazio').style.display = vazio ? 'block' : 'none';
+        $('#ajVazioQ').textContent = q.value;
+        boxBusca.classList.toggle('tem-texto', q.value.length > 0);
+    }
+
+    function abrir(t, auto) {
+        t.classList.add('open');
+        $('.aj-head', t).setAttribute('aria-expanded', 'true');
+        $('.aj-body', t).hidden = false;
+        if (auto) t._autoAberto = true;
+    }
+    function fechar(t) {
+        t.classList.remove('open');
+        $('.aj-head', t).setAttribute('aria-expanded', 'false');
+        $('.aj-body', t).hidden = true;
+    }
+
+    topicos.forEach(t => {
+        $('.aj-head', t).addEventListener('click', () => {
+            t._manual = true; t._autoAberto = false;
+            t.classList.contains('open') ? fechar(t) : abrir(t);
+            if (t.classList.contains('open')) history.replaceState(null, '', '#' + t.id);
+        });
+    });
+
+    // Eventos de busca/filtro
+    q.addEventListener('input', () => { topicos.forEach(t => { t._manual = false; }); aplicar(); });
+    $('#ajLimpar').addEventListener('click', () => { q.value = ''; aplicar(); q.focus(); });
+    $$('.aj-sug').forEach(b => b.addEventListener('click', () => { q.value = b.dataset.q; cat = 'todos'; marcarChip(); aplicar(); q.focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+    meu.addEventListener('change', () => { lsSet('aj_so_meu', meu.checked ? '1' : '0'); aplicar(); });
+    function marcarChip() { $$('.aj-chip').forEach(c => c.classList.toggle('on', c.dataset.cat === cat)); }
+    $$('.aj-chip').forEach(c => c.addEventListener('click', () => { cat = c.dataset.cat; marcarChip(); aplicar(); }));
+    $('#ajAbrirTodos').addEventListener('click', () => topicos.filter(t => !t.hidden).forEach(t => { t._manual = true; abrir(t); }));
+    $('#ajFecharTodos').addEventListener('click', () => topicos.forEach(t => { t._manual = true; fechar(t); }));
+
+    // Atalhos de teclado: "/" foca a busca, Esc limpa
+    document.addEventListener('keydown', e => {
+        const alvo = e.target, digitando = alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.isContentEditable);
+        if (e.key === '/' && !digitando && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); q.focus(); q.select(); }
+        else if (e.key === 'Escape' && alvo === q) { q.value = ''; aplicar(); q.blur(); }
+    });
+
+    // Copiar link do tópico
+    $$('.aj-copy').forEach(b => b.addEventListener('click', () => {
+        const url = location.origin + location.pathname + '#' + b.dataset.id;
+        const ok = () => { const o = b.innerHTML; b.innerHTML = '<span class="material-icons-round">check</span>Link copiado'; setTimeout(() => { b.innerHTML = o; }, 1600); };
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(ok, ok);
+        else { const ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); ok(); }
+    }));
+
+    // Link direto (#tópico): abre, rola e destaca
+    function irPara(id) {
+        const t = id && document.getElementById(id);
+        if (!t || !t.classList.contains('aj-topic')) return;
+        if (t.hidden) { q.value = ''; cat = 'todos'; marcarChip(); meu.checked = false; aplicar(); }
+        t._manual = true; abrir(t);
+        t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        t.classList.remove('alvo'); void t.offsetWidth; t.classList.add('alvo');
+    }
+    window.addEventListener('hashchange', () => irPara(location.hash.slice(1)));
+    $$('.aj-ancora').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const id = a.getAttribute('href').slice(1); history.replaceState(null, '', '#' + id); irPara(id); }));
+
+    // Checklist de primeiros passos (salvo neste navegador)
+    const chks = $$('#ajChk input');
+    const salvo = (() => { try { return JSON.parse(lsGet('aj_checklist', '{}')); } catch (e) { return {}; } })();
+    function progresso() {
+        const feitos = chks.filter(c => c.checked).length;
+        $('#ajProg').style.width = (feitos / chks.length * 100) + '%';
+    }
+    chks.forEach(c => { c.checked = !!salvo[c.dataset.k]; c.addEventListener('change', () => { salvo[c.dataset.k] = c.checked; lsSet('aj_checklist', JSON.stringify(salvo)); progresso(); }); });
+    $('#ajZerar').addEventListener('click', () => { chks.forEach(c => { c.checked = false; delete salvo[c.dataset.k]; }); lsSet('aj_checklist', '{}'); progresso(); });
+    progresso();
+
+    marcarChip();
+    aplicar();
+    if (location.hash) irPara(location.hash.slice(1));
+})();
+</script>
 {% endblock %}
