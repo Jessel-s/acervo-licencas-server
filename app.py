@@ -387,7 +387,7 @@ def check_license_access():
     # Mantém as rotas de recuperação disponíveis quando a licença expirou.
     allowed_endpoints = {
         'ativacao', 'ativacao_online', 'onboarding', 'concluir_onboarding', 'static', 'favicon',
-        'auth.login', 'auth.logout'
+        'auth.login', 'auth.logout', 'auth.esqueci_senha'
     }
     if request.endpoint in allowed_endpoints or request.path == '/ativacao':
         return

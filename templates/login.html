@@ -33,6 +33,13 @@
         .login-header .brand-symbol::before { width: 24px; height: 24px; top: 12px; left: 12px; border-width: 3px; }
         .login-header .brand-symbol::after { width: 12px; height: 12px; bottom: 12px; right: 12px; }
         .login-header p { color: var(--text-muted); font-size: 0.875rem; }
+        .pw-wrap { position: relative; }
+        .pw-wrap input { padding-right: 44px; }
+        .pw-eye { position: absolute; top: 0; right: 0; height: 100%; width: 42px; display: grid; place-items: center; background: none; border: 0; color: var(--text-muted); cursor: pointer; }
+        .pw-eye:hover { color: var(--text-main); }
+        .pw-eye .eye-off { display: none; }
+        .pw-eye[aria-pressed="true"] .eye-on { display: none; }
+        .pw-eye[aria-pressed="true"] .eye-off { display: block; }
     </style>
     <link rel="stylesheet" href="{{ url_for('static', filename='design-v2.css') }}">
 </head>
@@ -73,16 +80,34 @@
             
             <div style="margin-bottom: 1.5rem;">
                 <label for="password" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem; color: var(--text-main);">Senha</label>
-                <input type="password" id="password" name="password" placeholder="••••••••" required>
+                <div class="pw-wrap">
+                    <input type="password" id="password" name="password" placeholder="••••••••" required>
+                    <button type="button" class="pw-eye" id="pw-eye" aria-label="Mostrar senha" aria-pressed="false">
+                        <svg class="eye-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.9 10.9 0 0 1 12 20c-7 0-11-8-11-8a19.8 19.8 0 0 1 5.06-5.94M9.9 4.24A10.9 10.9 0 0 1 12 4c7 0 11 8 11 8a19.8 19.8 0 0 1-3.17 4.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                    </button>
+                </div>
             </div>
 
             <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.75rem; font-size: 1rem;">
                 Entrar no Sistema
             </button>
+            <p style="text-align: center; margin-top: 1rem; font-size: 0.875rem;">
+                <a href="{{ url_for('auth.esqueci_senha') }}" style="color: var(--primary, #1f4fd8); text-decoration: none;">Esqueci minha senha</a>
+            </p>
         </form>
         
         <p style="text-align: center; margin-top: 1.5rem; color: var(--text-muted); font-size: 0.75rem;">© <script>document.write(new Date().getFullYear());</script> Acervo</p>
     </div>
 
+    <script>
+        document.getElementById('pw-eye').addEventListener('click', function () {
+            var campo = document.getElementById('password');
+            var mostrar = campo.type === 'password';
+            campo.type = mostrar ? 'text' : 'password';
+            this.setAttribute('aria-pressed', String(mostrar));
+            this.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
+        });
+    </script>
 </body>
 </html>

@@ -59,3 +59,15 @@ def sign_in_with_supabase(email: str, password: str) -> Dict[str, Any]:
         "refresh_token": response.session.refresh_token if response.session else None,
         "profile": profile_data,
     }
+
+
+def request_password_reset(email: str) -> None:
+    """Pede ao Supabase o e-mail de criar/refazer senha.
+
+    Não informa endereço de retorno de propósito: o modelo de e-mail do Supabase usa,
+    nesse caso, a página pública de criar senha (acesso.jltech.net.br).
+    Levanta exceção em falha de rede ou limite de envio; quem chama decide a mensagem."""
+    client = get_supabase_client()
+    if client is None:
+        raise RuntimeError("Supabase não configurado. Verifique SUPABASE_URL e SUPABASE_ANON_KEY.")
+    client.auth.reset_password_for_email(email)

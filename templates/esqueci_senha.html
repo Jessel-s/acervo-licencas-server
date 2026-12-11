@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recuperar senha - Gestão Ativos</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: var(--bg-body);
+        }
+        body.dark-mode { background: var(--bg-body); }
+        
+        .login-card {
+            width: 100%;
+            max-width: 400px;
+            background: var(--bg-card);
+            padding: 2.5rem;
+            border-radius: 1rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            border: 1px solid var(--border-color);
+        }
+        .login-header { display: flex; flex-direction: column; align-items: center; margin-bottom: 2rem; }
+        /* Ajuste da marca para fundo claro */
+        .login-header .brand-text { color: var(--text-main); font-size: 2rem; }
+        .login-header .brand-symbol { width: 48px; height: 48px; margin-bottom: 10px; }
+        .login-header .brand-symbol::before { width: 24px; height: 24px; top: 12px; left: 12px; border-width: 3px; }
+        .login-header .brand-symbol::after { width: 12px; height: 12px; bottom: 12px; right: 12px; }
+        .login-header p { color: var(--text-muted); font-size: 0.875rem; }
+        .pw-wrap { position: relative; }
+        .pw-wrap input { padding-right: 44px; }
+        .pw-eye { position: absolute; top: 0; right: 0; height: 100%; width: 42px; display: grid; place-items: center; background: none; border: 0; color: var(--text-muted); cursor: pointer; }
+        .pw-eye:hover { color: var(--text-main); }
+        .pw-eye .eye-off { display: none; }
+        .pw-eye[aria-pressed="true"] .eye-on { display: none; }
+        .pw-eye[aria-pressed="true"] .eye-off { display: block; }
+    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='design-v2.css') }}">
+</head>
+<body>
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('theme') || 'light-mode';
+            if (savedTheme === 'dark-mode') document.body.classList.add('dark-mode');
+        })();
+    </script>
+
+    <div class="login-card">
+        <div class="login-header">
+            <div class="brand-symbol"></div>
+            <span class="brand-text">Acervo</span>
+            <p>Recuperar senha</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div style="background-color: rgba(239, 68, 68, 0.1); color: var(--danger); padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 0.875rem; text-align: center;">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% if enviado %}
+            <div style="background-color: rgba(34, 197, 94, 0.12); color: var(--text-main); padding: 12px; border-radius: 6px; margin-bottom: 15px; font-size: 0.9rem; text-align: center;">
+                {{ mensagem }}
+            </div>
+            <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">O link vale uma vez só e expira em pouco tempo. Depois de criar a nova senha, volte aqui e entre.</p>
+        {% else %}
+            <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1rem;">Informe o e-mail de acesso. Enviaremos um link para criar uma nova senha. Este recurso precisa de internet e vale para contas com e-mail; usuários locais pedem a redefinição ao administrador, em Configuração.</p>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div style="margin-bottom: 1.5rem;">
+                    <label for="email" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem; color: var(--text-main);">E-mail de acesso</label>
+                    <input type="email" id="email" name="email" placeholder="seu@email.com" required autofocus autocomplete="email">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.75rem; font-size: 1rem;">Enviar link</button>
+            </form>
+        {% endif %}
+
+        <p style="text-align: center; margin-top: 1.5rem; font-size: 0.875rem;">
+            <a href="{{ url_for('auth.login') }}" style="color: var(--primary, #1f4fd8); text-decoration: none;">Voltar ao login</a>
+        </p>
+    </div>
+</body>
+</html>
