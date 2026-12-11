@@ -44,6 +44,34 @@ class LicencaManagerOfflineTests(unittest.TestCase):
 
         self.assertFalse(self.manager.validar_licenca_local())
 
+    def test_identificacao_do_computador_e_estavel_e_e_hash(self):
+        from licenca_manager import obter_identificacao_computador
+
+        a = obter_identificacao_computador()
+        b = obter_identificacao_computador()
+        self.assertEqual(a['hardware_id'], b['hardware_id'])
+        self.assertRegex(a['hardware_id'], r'^[0-9a-f]{64}$')
+        self.assertLessEqual(len(a['nome_computador']), 80)
+
+    def test_validacao_online_envia_codigo_do_computador(self):
+        enviado = {}
+
+        class Resposta:
+            status_code = 200
+
+            def json(self):
+                return {'valid': True, 'data_expiracao': None}
+
+        def falso_post(url, json=None, headers=None, timeout=None):
+            enviado.update(json)
+            return Resposta()
+
+        self.manager.supabase_url = 'https://exemplo.supabase.co'
+        with patch('licenca_manager.requests.post', side_effect=falso_post):
+            self.assertTrue(self.manager.validar_licenca_online()['valid'])
+        self.assertRegex(enviado['hardware_id'], r'^[0-9a-f]{64}$')
+        self.assertIn('nome_computador', enviado)
+
     def test_application_uses_supabase_license_when_configured(self):
         import app
 

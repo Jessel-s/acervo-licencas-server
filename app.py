@@ -1473,7 +1473,11 @@ def ativacao_online():
 
     # 1. Valida os dados direto na Edge Function, antes de gravar qualquer coisa.
     try:
-        payload = json.dumps({'serial_pdv': serial_pdv, 'chave_ativacao': chave, 'colegio_id': colegio_id}).encode('utf-8')
+        from licenca_manager import obter_identificacao_computador
+        payload = json.dumps({
+            'serial_pdv': serial_pdv, 'chave_ativacao': chave, 'colegio_id': colegio_id,
+            **obter_identificacao_computador(),
+        }).encode('utf-8')
         requisicao = urllib.request.Request(
             f"{supabase_url}/functions/v1/validar-licenca",
             data=payload,

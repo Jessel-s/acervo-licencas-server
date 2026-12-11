@@ -1,10 +1,39 @@
+import hashlib
 import os
+import socket
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
 import requests
 
 from database_local import LocalDatabase
+
+
+def obter_identificacao_computador() -> Dict[str, str]:
+    """Identifica este computador para a trava de licença.
+
+    O código é um hash (SHA-256) do MachineGuid do Windows; o valor original não sai da
+    máquina. Em sistemas sem registro do Windows usa o endereço MAC como alternativa.
+    O nome do computador serve só para exibição na Central.
+    """
+    base = ""
+    try:
+        import winreg  # somente Windows
+
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Cryptography",
+            0,
+            winreg.KEY_READ | getattr(winreg, "KEY_WOW64_64KEY", 0),
+        ) as chave:
+            base = str(winreg.QueryValueEx(chave, "MachineGuid")[0]).strip()
+    except Exception:
+        base = ""
+    if not base:
+        base = f"mac-{uuid.getnode():012x}"
+    codigo = hashlib.sha256(f"acervo-ti|{base.lower()}".encode("utf-8")).hexdigest()
+    return {"hardware_id": codigo, "nome_computador": (socket.gethostname() or "")[:80]}
 
 
 class LicencaManager:
@@ -48,6 +77,7 @@ class LicencaManager:
             "serial_pdv": self.serial_pdv,
             "chave_ativacao": self.chave_ativacao,
             "colegio_id": self.colegio_id,
+            **obter_identificacao_computador(),
         }
 
         headers = {
