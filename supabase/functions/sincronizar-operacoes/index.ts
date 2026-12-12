@@ -13,6 +13,7 @@ const entityTables: Record<string, string> = {
   agendamento: "agendamentos",
   almox_produto: "almox_produtos",
   almox_movimentacao: "almox_movimentacoes",
+  configuracao: "configuracoes_sistema",
 };
 
 const deleteSupported = new Set(["ativo", "usuario", "almox_produto", "almox_movimentacao"]);
@@ -104,8 +105,8 @@ Deno.serve(async (request: Request) => {
         }
         const conflict = event.entity_type === "ativo"
           ? "colegio_id,id"
-          : event.entity_type === "almox_produto"
-            ? "colegio_id,source_id"
+          : event.entity_type === "configuracao"
+            ? "colegio_id,chave"
             : "colegio_id,source_id";
         const { error } = await supabase.from(table).upsert(event.payload, { onConflict: conflict });
         if (error) throw error;

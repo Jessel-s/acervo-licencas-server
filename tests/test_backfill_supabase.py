@@ -29,6 +29,7 @@ CREATE TABLE almox_produtos (id INTEGER PRIMARY KEY, sku TEXT, nome TEXT, catego
     estoque_minimo INTEGER, custo_unitario REAL);
 CREATE TABLE almox_movimentacoes (id INTEGER PRIMARY KEY, produto_id INTEGER, tipo TEXT, quantidade INTEGER,
     usuario TEXT, destino_id TEXT, data_movimentacao TEXT, observacao TEXT);
+CREATE TABLE configuracoes_sistema (chave TEXT PRIMARY KEY, valor TEXT);
 """
 
 
@@ -38,6 +39,7 @@ def criar_banco(path, numero_b=2, problema_ativo="A1"):
     conn.execute("INSERT INTO notebooks VALUES ('A1', 1, 'M', 'S', '', 'Disponivel', 'L', '', '', 'NOTEBOOK')")
     conn.execute("INSERT INTO notebooks VALUES ('A2', ?, 'M', 'S', '', 'Disponivel', 'L', '', '', 'NOTEBOOK')", (numero_b,))
     conn.execute("INSERT INTO historico VALUES (1, 'A1', 'Cadastro', 'u', '2026-01-01', 'o', '-')")
+    conn.execute("INSERT INTO configuracoes_sistema VALUES ('totem_fixado', '0')")
     conn.execute("INSERT INTO usuarios VALUES (1, 'admin', 'hash', 1, 1, 1, 1, 1, 1, 1, NULL)")
     conn.execute("INSERT INTO problemas VALUES (1, ?, 't', 'd', '2026-01-01', 'r', 'Aberto', 'Alta', 'c', '', '', NULL)",
                  (problema_ativo,))
@@ -97,7 +99,7 @@ class BackfillTests(unittest.TestCase):
             codigo, queue_path = self.run_backfill(directory, "--apply")
             self.assertEqual(codigo, 0)
             tipos = sorted(e["entity_type"] for e in self.pending(queue_path))
-            self.assertEqual(tipos, ["ativo", "ativo", "historico", "problema", "usuario"])
+            self.assertEqual(tipos, ["ativo", "ativo", "configuracao", "historico", "problema", "usuario"])
             self.assertTrue(list((Path(directory) / "backups").glob("pre_backfill_*patrimonio_ti.db")))
 
     def test_apply_is_idempotent(self):
@@ -107,7 +109,7 @@ class BackfillTests(unittest.TestCase):
                     mock.patch.object(backfill_supabase, "BASE_DIR", Path(directory)), \
                     mock.patch.object(backfill_supabase, "carregar_env", lambda: None):
                 backfill_supabase.main(["--db", str(Path(directory) / "patrimonio_ti.db"), "--queue", queue_path, "--apply"])
-            self.assertEqual(len(self.pending(queue_path)), 5)
+            self.assertEqual(len(self.pending(queue_path)), 6)
 
     def test_sem_usuarios_skips_users(self):
         with tempfile.TemporaryDirectory() as directory:

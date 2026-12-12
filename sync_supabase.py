@@ -33,6 +33,7 @@ SYNC_ORDER = (
     "agendamento",
     "almox_produto",
     "almox_movimentacao",
+    "configuracao",
     "almox_produto_delete",
 )
 

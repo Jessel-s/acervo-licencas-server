@@ -23,6 +23,8 @@ from types import SimpleNamespace
 from sync_queue import (
     SyncQueue,
     enqueue_asset,
+    CONFIGURACOES_LOCAIS,
+    enqueue_config,
     enqueue_booking,
     enqueue_history,
     enqueue_issue,
@@ -44,6 +46,7 @@ ENTIDADES = (
     ("agendamento", "agendamentos", enqueue_booking),
     ("almox_produto", "almox_produtos", enqueue_storeroom_product),
     ("almox_movimentacao", "almox_movimentacoes", enqueue_storeroom_movement),
+    ("configuracao", "configuracoes_sistema", lambda linha, queue_path: enqueue_config(linha.chave, linha.valor, queue_path)),
 )
 
 
@@ -62,7 +65,9 @@ def carregar_env() -> None:
 
 
 def ler_linhas(conn, tabela):
-    return [SimpleNamespace(**dict(row)) for row in conn.execute(f"SELECT * FROM {tabela} ORDER BY id")]
+    # configuracoes_sistema nao tem coluna id (a chave primaria e "chave").
+    ordem = "chave" if tabela == "configuracoes_sistema" else "id"
+    return [SimpleNamespace(**dict(row)) for row in conn.execute(f"SELECT * FROM {tabela} ORDER BY {ordem}")]
 
 
 def verificar(conn, dados):
@@ -157,6 +162,9 @@ def main(argv=None) -> int:
     finally:
         conn.close()
 
+    dados["configuracoes_sistema"] = [
+        c for c in dados["configuracoes_sistema"] if c.chave not in CONFIGURACOES_LOCAIS
+    ]
     problemas_validos, orfaos = separar_problemas_orfaos(dados)
     if orfaos and args.orfaos_como_nulo:
         dados["problemas"] = problemas_validos + [SimpleNamespace(**{**vars(p), "notebook_id": None}) for p in orfaos]

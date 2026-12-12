@@ -12,6 +12,11 @@ from typing import Any, Dict, List
 MAX_FALHAS_ANTES_DA_QUARENTENA = 5
 
 
+# Configuracoes que valem so para ESTE computador e por isso nao vao para o backup:
+# a porta USB da fechadura muda de um PDV para outro (e ate de uma entrada USB para outra).
+CONFIGURACOES_LOCAIS = frozenset({"porta_serial_iot"})
+
+
 class SyncQueue:
     def __init__(self, db_path: str = "sync_queue.db") -> None:
         self.db_path = Path(db_path)
@@ -362,5 +367,21 @@ def enqueue_user(user, operation: str = "upsert", queue_path: str = "sync_queue.
     queue = SyncQueue(queue_path)
     try:
         queue.enqueue("usuario", str(user.id), operation, payload)
+    finally:
+        queue.close()
+
+
+def enqueue_config(chave: str, valor, queue_path: str = "sync_queue.db") -> None:
+    """Enfileira uma configuracao (upsert por colegio_id + chave). Nunca apaga na nuvem."""
+    if chave in CONFIGURACOES_LOCAIS:
+        return
+    payload = {
+        "colegio_id": os.getenv("COLEGIO_ID"),
+        "chave": chave,
+        "valor": None if valor is None else str(valor),
+    }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("configuracao", chave, "upsert", payload)
     finally:
         queue.close()

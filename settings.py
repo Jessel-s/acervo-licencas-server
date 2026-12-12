@@ -12,7 +12,7 @@ from PIL import Image
 
 from models import db, Usuario, ConfiguracaoSistema, Historico
 from auth import login_required, permission_required
-from sync_queue import enqueue_user, enqueue_history
+from sync_queue import enqueue_user, enqueue_history, enqueue_config
 
 settings_bp = Blueprint('settings', __name__)
 
@@ -126,6 +126,11 @@ def salvar_email():
         config.valor = valor
         db.session.add(config)
     db.session.commit()
+    for chave in (email_cupom.CHAVE_ATIVO, email_cupom.CHAVE_NOME, email_cupom.CHAVE_RESPONDER):
+        try:
+            enqueue_config(chave, db.session.get(ConfiguracaoSistema, chave).valor)
+        except Exception:
+            current_app.logger.exception('Falha ao enfileirar a configuracao %s para o backup.', chave)
     flash('Configuração de e-mail do cupom salva.', 'success')
     return redirect(url_for('settings.configuracoes'))
 
@@ -144,6 +149,10 @@ def fixar_totem():
     config.valor = '1' if fixar else '0'
     db.session.add(config)
     db.session.commit()
+    try:
+        enqueue_config('totem_fixado', config.valor)
+    except Exception:
+        current_app.logger.exception('Falha ao enfileirar a configuracao totem_fixado para o backup.')
 
     import subprocess
     import threading
