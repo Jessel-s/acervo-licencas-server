@@ -12,7 +12,7 @@
 </style>
 
 {% if request.args.get('kiosk') %}
-<div class="tm">
+<div class="tm tm-verde">
 <div class="tm-top">
     <div class="tm-top-title"><span class="material-icons-round">qr_code_scanner</span> Resgatar Reserva</div>
     <a href="{{ url_for('kiosk_home') }}" class="tm-cancel"><span class="material-icons-round">close</span> Cancelar e Voltar</a>

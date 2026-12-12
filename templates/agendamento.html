@@ -147,7 +147,7 @@
     }
 </style>
 
-<form method="POST" id="formAgendamento" onsubmit="return validarEnvio()" class="ag {{ 'ag-wiz' if is_kiosk else 'ag-desk' }}">
+<form method="POST" id="formAgendamento" onsubmit="return validarEnvio()" class="ag {{ 'ag-wiz' if is_kiosk else 'ag-desk' }}{{ ' ag-express' if modo == 'express' else '' }}" data-passo="0">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="itens_selecionados" id="inputItens">
     <input type="hidden" name="modo" value="{{ modo }}">
@@ -257,7 +257,7 @@
             </div>
         </div>
         <div class="ag-bar-actions">
-            <button type="button" class="ag-back" id="btnVoltar" onclick="voltarPasso()">Voltar</button>
+            <button type="button" class="ag-back" id="btnVoltar" onclick="voltarPasso()"><span class="material-icons-round">arrow_back</span> Voltar</button>
             <button type="button" class="ag-go" id="btnNext" onclick="proximoPasso()">Continuar <span class="material-icons-round">arrow_forward</span></button>
             <button type="submit" class="ag-go" id="btnSubmit" style="display:none;">
                 {% if modo == 'express' %}
@@ -662,6 +662,7 @@
 
     function mostrarPasso(n) {
         passo = n;
+        document.getElementById('formAgendamento').dataset.passo = n;
         document.querySelectorAll('.ag-step').forEach(s => s.classList.toggle('ativo', +s.dataset.step === passo));
         desenharPassos();
         document.getElementById('btnVoltar').style.visibility = passo === 0 ? 'hidden' : 'visible';

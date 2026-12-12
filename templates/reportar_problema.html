@@ -6,7 +6,7 @@
 {% set k = request.args.get('kiosk') %}
 {% if k %}
 <style>body { background: #e6edef !important; margin: 0; overflow-x: hidden; }</style>
-<div class="tm">
+<div class="tm tm-vermelho">
 <div class="tm-top">
     <div class="tm-top-title"><span class="material-icons-round">report_problem</span> Reportar Defeito</div>
     <a href="{{ url_for('kiosk_home') }}" class="tm-cancel"><span class="material-icons-round">close</span> Cancelar e Voltar</a>
