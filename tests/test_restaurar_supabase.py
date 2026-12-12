@@ -3,8 +3,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from unittest import mock
+
+import restaurar_supabase
 from restaurar_supabase import (
+    RESTORE_TABLES,
     _count_from_content_range,
+    get_cloud_rows,
     local_database_has_operational_data,
     restore_to_sqlite,
 )
@@ -45,3 +50,38 @@ class RestoreSupabaseTests(unittest.TestCase):
                 connection.close()
             self.assertIn("notebooks", tables)
             self.assertIn("almox_movimentacoes", tables)
+
+    def test_download_orders_each_table_by_a_column_that_exists(self):
+        """Regressao: configuracoes_sistema nao tem coluna id; ordenar por id gerava HTTP 400
+        e impedia a restauracao inteira."""
+        colunas_com_id = set(RESTORE_TABLES) - {"configuracoes_sistema"}
+        pedidos = []
+
+        class Resposta:
+            status_code = 200
+
+            def __init__(self, linhas):
+                self._linhas = linhas
+
+            def json(self):
+                return self._linhas
+
+        def get_falso(url, params=None, headers=None, timeout=None):
+            tabela = url.rsplit("/", 1)[-1]
+            ordem = params["order"].split(".")[0]
+            pedidos.append((tabela, params["order"]))
+            existe = ordem == "id" if tabela in colunas_com_id else ordem == "chave"
+            if not existe:
+                resposta = Resposta([])
+                resposta.status_code = 400
+                return resposta
+            return Resposta([])
+
+        with mock.patch.object(restaurar_supabase, "get_sync_configuration",
+                               return_value={"url": "https://x.supabase.co", "anon_key": "k"}), \
+                mock.patch.object(restaurar_supabase, "get_access_token", return_value="t"):
+            rows = get_cloud_rows(request_get=get_falso)
+
+        self.assertEqual(set(rows), set(RESTORE_TABLES))
+        self.assertIn(("configuracoes_sistema", "chave.asc"), pedidos)
+        self.assertIn(("ativos", "id.asc"), pedidos)

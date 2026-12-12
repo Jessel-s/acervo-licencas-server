@@ -39,6 +39,12 @@ TABLE_COLUMNS = {
     "almox_movimentacoes": "source_id, produto_source_id, tipo, quantidade, usuario, destino_id, data_movimentacao, observacao",
 }
 
+# Coluna de ordenacao de cada tabela na nuvem. A de configuracoes nao tem "id"
+# (a chave primaria e colegio_id + chave): pedir order=id faria o Supabase responder
+# HTTP 400 e a restauracao inteira falharia.
+RESTORE_ORDER = {"configuracoes_sistema": "chave.asc"}
+DEFAULT_ORDER = "id.asc"
+
 LOCAL_SCHEMA = """
 CREATE TABLE IF NOT EXISTS notebooks (
     id TEXT PRIMARY KEY, numero_carrinho INTEGER UNIQUE, tipo TEXT NOT NULL DEFAULT 'Notebook',
@@ -126,7 +132,7 @@ def get_cloud_rows(request_get=requests.get):
     for table in RESTORE_TABLES:
         response = request_get(
             f"{configuration['url']}/rest/v1/{table}",
-            params={"select": TABLE_COLUMNS[table], "order": "id.asc"},
+            params={"select": TABLE_COLUMNS[table], "order": RESTORE_ORDER.get(table, DEFAULT_ORDER)},
             headers=headers,
             timeout=30,
         )
