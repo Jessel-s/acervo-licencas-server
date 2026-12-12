@@ -7,6 +7,11 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 
+# Depois de tantas falhas "do proprio evento" (nunca por falta de internet), o evento vai
+# para a quarentena em vez de travar a fila inteira. Nada e apagado: fica guardado com o motivo.
+MAX_FALHAS_ANTES_DA_QUARENTENA = 5
+
+
 class SyncQueue:
     def __init__(self, db_path: str = "sync_queue.db") -> None:
         self.db_path = Path(db_path)
@@ -26,6 +31,26 @@ class SyncQueue:
             )
             """
         )
+        colunas = {row[1] for row in self.connection.execute("PRAGMA table_info(sync_queue)")}
+        if "tentativas" not in colunas:
+            self.connection.execute("ALTER TABLE sync_queue ADD COLUMN tentativas INTEGER NOT NULL DEFAULT 0")
+        if "ultimo_erro" not in colunas:
+            self.connection.execute("ALTER TABLE sync_queue ADD COLUMN ultimo_erro TEXT")
+        self.connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sync_quarantine (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                entity_type TEXT NOT NULL,
+                entity_id TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                payload TEXT,
+                motivo TEXT,
+                tentativas INTEGER NOT NULL DEFAULT 0,
+                quarentena_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (entity_type, entity_id)
+            )
+            """
+        )
         self.connection.commit()
 
     def enqueue(self, entity_type: str, entity_id: str, operation: str, payload: Dict[str, Any] | None = None) -> None:
@@ -40,9 +65,16 @@ class SyncQueue:
             ON CONFLICT(entity_type, entity_id) DO UPDATE SET
                 operation = excluded.operation,
                 payload = excluded.payload,
-                created_at = CURRENT_TIMESTAMP
+                created_at = CURRENT_TIMESTAMP,
+                tentativas = 0,
+                ultimo_erro = NULL
             """,
             (entity_type, entity_id, operation, serialized_payload),
+        )
+        # Uma versao mais nova do mesmo registro substitui a que estava em quarentena.
+        self.connection.execute(
+            "DELETE FROM sync_quarantine WHERE entity_type = ? AND entity_id = ?",
+            (entity_type, entity_id),
         )
         self.connection.commit()
 
@@ -64,6 +96,65 @@ class SyncQueue:
     def remove(self, queue_id: int) -> None:
         self.connection.execute("DELETE FROM sync_queue WHERE id = ?", (queue_id,))
         self.connection.commit()
+
+    def register_failure(self, queue_id: int, motivo: str | None, limite: int = MAX_FALHAS_ANTES_DA_QUARENTENA) -> bool:
+        """Conta uma falha do proprio evento. Ao atingir o limite, move-o para a quarentena
+        (sem apagar nada) e devolve True; antes disso ele continua na fila e devolve False."""
+        row = self.connection.execute(
+            "SELECT entity_type, entity_id, operation, payload, tentativas FROM sync_queue WHERE id = ?",
+            (queue_id,),
+        ).fetchone()
+        if row is None:
+            return False
+        tentativas = (row["tentativas"] or 0) + 1
+        motivo = (motivo or "Recusado pela nuvem")[:500]
+        if tentativas < limite:
+            self.connection.execute(
+                "UPDATE sync_queue SET tentativas = ?, ultimo_erro = ? WHERE id = ?",
+                (tentativas, motivo, queue_id),
+            )
+            self.connection.commit()
+            return False
+        self.connection.execute(
+            """
+            INSERT INTO sync_quarantine (entity_type, entity_id, operation, payload, motivo, tentativas)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(entity_type, entity_id) DO UPDATE SET
+                operation = excluded.operation, payload = excluded.payload, motivo = excluded.motivo,
+                tentativas = excluded.tentativas, quarentena_em = CURRENT_TIMESTAMP
+            """,
+            (row["entity_type"], row["entity_id"], row["operation"], row["payload"], motivo, tentativas),
+        )
+        self.connection.execute("DELETE FROM sync_queue WHERE id = ?", (queue_id,))
+        self.connection.commit()
+        return True
+
+    def quarantine_count(self) -> int:
+        return self.connection.execute("SELECT COUNT(*) FROM sync_quarantine").fetchone()[0]
+
+    def quarantine_items(self) -> List[Dict[str, Any]]:
+        rows = self.connection.execute(
+            "SELECT entity_type, entity_id, operation, motivo, tentativas, quarentena_em FROM sync_quarantine ORDER BY id"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def requeue_quarantine(self) -> int:
+        """Devolve os itens da quarentena para a fila (com a contagem de falhas zerada)."""
+        rows = self.connection.execute(
+            "SELECT id, entity_type, entity_id, operation, payload FROM sync_quarantine ORDER BY id"
+        ).fetchall()
+        for row in rows:
+            self.connection.execute(
+                """
+                INSERT INTO sync_queue (entity_type, entity_id, operation, payload, tentativas, ultimo_erro)
+                VALUES (?, ?, ?, ?, 0, NULL)
+                ON CONFLICT(entity_type, entity_id) DO NOTHING
+                """,
+                (row["entity_type"], row["entity_id"], row["operation"], row["payload"]),
+            )
+            self.connection.execute("DELETE FROM sync_quarantine WHERE id = ?", (row["id"],))
+        self.connection.commit()
+        return len(rows)
 
     def close(self) -> None:
         self.connection.close()

@@ -86,6 +86,49 @@ def _ordered_events(events):
     return ordered
 
 
+# Classificacao de uma recusa da nuvem:
+#   EVENTO   : culpa do proprio dado (400, tenant errado, nao confirmado). Conta falha na hora.
+#   INCERTO  : HTTP 500. Pode ser o dado ou a nuvem instavel; so conta falha se, na mesma
+#              passada, outros eventos foram aceitos (prova de que a nuvem esta de pe).
+#   SISTEMA  : sessao/licenca invalida, nuvem indisponivel, sem internet. Para o envio e
+#              tenta de novo depois, como sempre. Nunca gera quarentena.
+EVENTO, INCERTO, SISTEMA = "evento", "incerto", "sistema"
+
+
+def _classificar_recusa(status_code, detalhe):
+    if status_code == 400:
+        return EVENTO
+    if status_code == 403 and "tenant" in (detalhe or "").lower():
+        return EVENTO
+    if status_code == 500:
+        return INCERTO
+    return SISTEMA
+
+
+def _enviar_lote(endpoint, configuration, token, device_license, batch):
+    """Envia um lote. Devolve (ok, detalhe, classe_da_recusa)."""
+    headers = {"apikey": configuration["anon_key"]}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    response = requests.post(
+        endpoint,
+        json={"events": batch, "device_license": device_license if not token else None},
+        headers=headers,
+        timeout=30,
+    )
+    if response.status_code != 200:
+        try:
+            detalhe = response.json().get("mensagem")
+        except (ValueError, AttributeError):
+            detalhe = None
+        detalhe = detalhe or f"Edge Function recusou a sincronizacao: HTTP {response.status_code}"
+        return False, detalhe, _classificar_recusa(response.status_code, detalhe)
+    result = response.json()
+    if not result.get("ok") or result.get("processed") != len(batch):
+        return False, "Edge Function nao confirmou todas as operacoes.", EVENTO
+    return True, None, None
+
+
 def sync_with_edge_function(queue):
     events = queue.pending()
     if not events:
@@ -111,29 +154,40 @@ def sync_with_edge_function(queue):
 
     for start in range(0, len(ordered_events), 100):
         batch = ordered_events[start:start + 100]
-        headers = {"apikey": configuration["anon_key"]}
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
-        response = requests.post(
-            endpoint,
-            json={"events": batch, "device_license": device_license if not token else None},
-            headers=headers,
-            timeout=30,
-        )
-        if response.status_code != 200:
-            try:
-                detail = response.json().get("mensagem")
-            except (ValueError, AttributeError):
-                detail = None
-            raise RuntimeError(
-                detail or f"Edge Function recusou a sincronizacao: HTTP {response.status_code}"
-            )
-        result = response.json()
-        if not result.get("ok") or result.get("processed") != len(batch):
-            raise RuntimeError("Edge Function nao confirmou todas as operacoes.")
+        ok, detalhe, classe = _enviar_lote(endpoint, configuration, token, device_license, batch)
+        if ok:
+            for event in batch:
+                queue.remove(event["id"])
+            sent += len(batch)
+            continue
+        if classe == SISTEMA:
+            raise RuntimeError(detalhe)
+
+        # O lote foi recusado por causa de algum evento. Reenvia um a um para que um evento
+        # ruim nao trave os demais. O ruim soma falhas e, no limite, vai para a quarentena.
+        aceitos_na_passada = 0
+        falhas = []  # (evento, detalhe, classe)
         for event in batch:
-            queue.remove(event["id"])
-        sent += len(batch)
+            ok, detalhe, classe = _enviar_lote(endpoint, configuration, token, device_license, [event])
+            if ok:
+                queue.remove(event["id"])
+                sent += 1
+                aceitos_na_passada += 1
+            elif classe == SISTEMA:
+                raise RuntimeError(detalhe)
+            else:
+                falhas.append((event, detalhe, classe))
+
+        incertos_sem_prova = []
+        for event, detalhe, classe in falhas:
+            if classe == EVENTO or aceitos_na_passada:
+                queue.register_failure(event["id"], detalhe)
+            else:
+                incertos_sem_prova.append(detalhe)
+        if incertos_sem_prova:
+            # Nada foi aceito e a nuvem respondeu 500: pode ser a nuvem instavel. Nao pune os
+            # eventos; deixa o erro aparecer no painel e tenta de novo no proximo ciclo.
+            raise RuntimeError(incertos_sem_prova[0])
     return len(events), sent
 
 

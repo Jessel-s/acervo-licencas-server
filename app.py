@@ -161,12 +161,14 @@ def get_sync_status():
         queue = SyncQueue(os.path.join(basedir, 'sync_queue.db'))
         try:
             pending_count = queue.pending_count()
+            quarantine_count = queue.quarantine_count()
         finally:
             queue.close()
         health = get_sync_health()
         return {
             'pending_count': pending_count,
-            'is_synced': pending_count == 0,
+            'quarantine_count': quarantine_count,
+            'is_synced': pending_count == 0 and quarantine_count == 0,
             'last_attempt': health['last_attempt'],
             'last_success': health['last_success'],
             'last_error': health['last_error'],
@@ -179,6 +181,18 @@ def get_sync_status():
 @login_required
 def api_sync_status():
     return jsonify(get_sync_status())
+
+
+@app.route('/api/sincronizacao/quarentena/reenviar', methods=['POST'])
+@permission_required('perm_config')
+def api_sync_requeue_quarantine():
+    """Devolve os itens da quarentena para a fila de envio (nada e apagado)."""
+    queue = SyncQueue(os.path.join(basedir, 'sync_queue.db'))
+    try:
+        devolvidos = queue.requeue_quarantine()
+    finally:
+        queue.close()
+    return jsonify({'ok': True, 'devolvidos': devolvidos})
 
 # --- SEGURANÇA COMERCIAL: GERENCIAMENTO DE CHAVE SECRETA ---
 secret_file = os.path.join(basedir, 'secret.key')

@@ -317,6 +317,26 @@
             summary.append(icon, label);
             status.append(summary);
 
+            if (data.quarantine_count > 0) {
+                const quarantine = document.createElement('span');
+                quarantine.style.cssText = 'color:#b45309;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;';
+                quarantine.append(`${data.quarantine_count} item(ns) não puderam ser enviados à nuvem e ficaram guardados. O restante segue normalmente.`);
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'btn btn-secondary';
+                retry.style.cssText = 'padding:2px 10px;font-size:0.8rem;';
+                retry.textContent = 'Tentar de novo';
+                retry.addEventListener('click', () => {
+                    const csrf = document.querySelector('meta[name="csrf-token"]');
+                    retry.disabled = true;
+                    fetch('/api/sincronizacao/quarentena/reenviar', { method: 'POST', headers: { 'X-CSRFToken': csrf ? csrf.content : '' } })
+                        .then(() => refreshStatus())
+                        .catch(() => { retry.disabled = false; });
+                });
+                quarantine.append(retry);
+                status.append(quarantine);
+            }
+
             if (data.last_error) {
                 const error = document.createElement('span');
                 error.style.cssText = 'color:#b91c1c;font-weight:600;max-width:100%;overflow-wrap:anywhere;cursor:help;';
