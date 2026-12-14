@@ -78,15 +78,15 @@ document.addEventListener('DOMContentLoaded', function() {
         Swal.fire({
             icon: releAcionado ? 'success' : 'warning',
             title: releAcionado ? 'Porta Liberada!' : 'Saída registrada',
-            html: `<div style="font-size: .95rem; color: #e8eef3; margin-bottom: 8px;">Saída confirmada para <b>${usuario}</b>.</div>
-                   <div style="background: rgba(43,181,196,.14); border: 2px solid #2bb5c4; border-radius: 16px; padding: 12px; margin-bottom: 12px;">
-                       <span style="color: #9fb3c2; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;">Endereços para Retirar</span><br>
-                       <div style="color: #4fd1de; font-size: clamp(1.3rem, 4vh, 1.8rem); font-weight: 900; letter-spacing: 1px; margin-top: 4px; word-break: break-word; line-height: 1.1;">${slots}</div>
+            html: `<div style="font-size: clamp(1.2rem, 3vmin, 1.7rem); color: #e8eef3; margin-bottom: 14px;">Saída confirmada para <b>${usuario}</b>.</div>
+                   <div style="background: rgba(16,185,129,.14); border: 2px solid #10b981; border-radius: 20px; padding: 18px 28px; margin-bottom: 16px;">
+                       <span style="color: #9fb3c2; font-size: clamp(.9rem, 2vmin, 1.15rem); font-weight: 800; text-transform: uppercase; letter-spacing: 2px;">Endereços para Retirar</span><br>
+                       <div style="color: #6ee7b7; font-size: clamp(1.8rem, 6vh, 2.8rem); font-weight: 900; letter-spacing: 1px; margin-top: 4px; word-break: break-word; line-height: 1.1;">${slots}</div>
                    </div>
-                   ${releAcionado ? `<div style="background: #ef4444; color: white; border-radius: 14px; padding: 9px; font-weight: 900; font-size: .95rem; letter-spacing: 1px; animation: piscarVermelho 1.5s infinite; text-align: center;">POR FAVOR, FECHE A PORTA</div><style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>` : '<div style="color:#fbbf24;font-weight:800;">A fechadura não confirmou a abertura. Não force a porta; avise o responsável para conferir o USB/COM.</div>'}`,
+                   ${releAcionado ? `<div style="background: #ef4444; color: white; border-radius: 14px; padding: 14px 24px; font-weight: 900; font-size: clamp(1.2rem, 3vmin, 1.7rem); letter-spacing: 1px; animation: piscarVermelho 1.5s infinite; text-align: center;">POR FAVOR, FECHE A PORTA</div><style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>` : '<div style="color:#fbbf24;font-weight:800;font-size:clamp(1.1rem,2.6vmin,1.5rem);">A fechadura não confirmou a abertura. Não force a porta; avise o responsável pelo local.</div>'}`,
             showConfirmButton: true, 
             confirmButtonText: 'JÁ FECHEI A PORTA', 
-            confirmButtonColor: '#087f8c', 
+            confirmButtonColor: '#10b981', 
             allowOutsideClick: false, 
             backdrop: `rgba(15, 23, 42, 0.95)`
         }).then(() => {
@@ -823,15 +823,15 @@ window.resgatarReservaKiosk = function(codigoLimpo) {
                                             icon: 'success',
                                             title: 'Porta Liberada!',
                                             html: `<div style="font-size: 1.2rem; color: #e8eef3; margin-bottom: 15px;">Saída confirmada para <b>${res.usuario}</b>.</div>
-                                                   <div style="background: rgba(43,181,196,.14); border: 2px solid #2bb5c4; border-radius: 20px; padding: 20px; margin-bottom: 20px;">
+                                                   <div style="background: rgba(16,185,129,.14); border: 2px solid #10b981; border-radius: 20px; padding: 20px; margin-bottom: 20px;">
                                                        <span style="color: #9fb3c2; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;">Endereços para Retirar</span><br>
-                                                       <div style="color: #4fd1de; font-size: 2.8rem; font-weight: 900; letter-spacing: 2px; margin-top: 5px; word-break: break-word; line-height: 1.1;">${slotsSaida}</div>
+                                                       <div style="color: #6ee7b7; font-size: 2.8rem; font-weight: 900; letter-spacing: 2px; margin-top: 5px; word-break: break-word; line-height: 1.1;">${slotsSaida}</div>
                                                    </div>
                                                    <div style="background: #ef4444; color: white; border-radius: 16px; padding: 18px; font-weight: 900; font-size: 1.4rem; letter-spacing: 1px; box-shadow: 0 10px 30px rgba(239, 68, 68, 0.4); animation: piscarVermelho 1.5s infinite; text-align: center;">
                                                        POR FAVOR, FECHE A PORTA
                                                    </div>
                                                    <style>@keyframes piscarVermelho { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }</style>`,
-                                            showConfirmButton: true, confirmButtonText: 'JÁ FECHEI A PORTA', confirmButtonColor: '#087f8c', allowOutsideClick: false, backdrop: `rgba(23, 37, 45, 0.85)`
+                                            showConfirmButton: true, confirmButtonText: 'JÁ FECHEI A PORTA', confirmButtonColor: '#10b981', allowOutsideClick: false, backdrop: `rgba(23, 37, 45, 0.85)`
                                         }).then((result) => { if(result.isConfirmed) { window.location.href = '/kiosk'; } });
                                     } else if (out.sucesso && out.iot_ativo === false) {
                                         // Sem modulo IoT/fechadura: so confirma o registro da retirada

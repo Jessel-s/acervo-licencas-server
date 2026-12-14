@@ -4,10 +4,11 @@
    cartoes #1e293b com borda colorida embaixo e a fonte Atkinson Hyperlegible.
    So vale em body[data-kiosk="1"]; o sistema normal (desktop) nao e afetado.
    Cada tela define a sua cor de destaque com --acc / --acc-rgb:
-     agendamento = roxo | saida rapida = azul | resgatar e devolver = verde | defeito = vermelho
+     agendamento, resgatar e devolver = verde (cor da marca) | saida rapida = azul | defeito = vermelho
    ===================================================================== */
 
-body[data-kiosk="1"] {
+body[data-kiosk="1"],
+html body.kiosk-mode {
   --t-bg: #0b1220;
   --t-card: #1e293b;
   --t-card-2: #162033;
@@ -17,14 +18,13 @@ body[data-kiosk="1"] {
   --t-mute: #94a3b8;
   --t-red: #ef4444;
   --t-green: #10b981;
-  background: var(--t-bg) !important;
-  color: var(--t-ink);
 }
+body[data-kiosk="1"] { background: var(--t-bg) !important; color: var(--t-ink); }
 
 /* ---------- Variaveis por tela ---------- */
 body[data-kiosk="1"] .ag,
 body[data-kiosk="1"] .tm {
-  --acc: #a855f7; --acc-rgb: 168,85,247;
+  --acc: #10b981; --acc-rgb: 16,185,129;
   --ag-ink: var(--t-ink); --ag-mute: var(--t-mute); --ag-line: var(--t-line);
   --ag-teal: var(--acc); --ag-teal-soft: rgba(var(--acc-rgb), .18); --ag-red: var(--t-red);
   --tm-ink: var(--t-ink); --tm-mute: var(--t-mute); --tm-line: var(--t-line);
@@ -72,7 +72,7 @@ body[data-kiosk="1"] .tm-wrap {
   display: flex; flex-direction: column; justify-content: center; flex: 1;
 }
 body[data-kiosk="1"] .tm-wrap > .d-flex { width: 100%; }
-body[data-kiosk="1"] .ag-wrap { max-width: 1100px; }
+body[data-kiosk="1"] .ag-wrap { max-width: 1280px; }
 
 /* ---------- Titulos ---------- */
 body[data-kiosk="1"] .tm-h,
@@ -93,8 +93,8 @@ body[data-kiosk="1"] .ag-wiz .ag-step[data-step="3"].ativo {
   box-shadow: 0 18px 40px rgba(0,0,0,.35); color: var(--t-ink);
 }
 body[data-kiosk="1"] .ag-wiz .ag-step[data-step="0"].ativo,
-body[data-kiosk="1"] .ag-wiz .ag-step[data-step="2"].ativo { max-width: 920px; margin: 0 auto; }
-body[data-kiosk="1"] .ag-wiz .ag-step[data-step="3"].ativo { max-width: 820px; margin: 0 auto; padding-top: clamp(14px, 2.4vmin, 28px); padding-bottom: clamp(14px, 2.4vmin, 28px); }
+body[data-kiosk="1"] .ag-wiz .ag-step[data-step="2"].ativo { max-width: 1100px; margin: 0 auto; }
+body[data-kiosk="1"] .ag-wiz .ag-step[data-step="3"].ativo { max-width: 1100px; margin: 0 auto; padding-top: clamp(14px, 2.4vmin, 28px); padding-bottom: clamp(14px, 2.4vmin, 28px); }
 
 /* ---------- Rotulos e campos ---------- */
 body[data-kiosk="1"] .tm-lbl,
@@ -188,14 +188,17 @@ body[data-kiosk="1"] .ag-step[data-step="3"] .ag-h::before {
   font-size: clamp(2.8rem, 7vmin, 4.4rem); line-height: 1; color: var(--acc); margin-bottom: 4px;
   text-shadow: 0 0 30px rgba(var(--acc-rgb), .6);
 }
-body[data-kiosk="1"] .ag-sum { background: var(--t-card-2); border: 1px solid var(--t-line); border-radius: 22px; padding: clamp(6px, 1.5vmin, 14px) clamp(18px, 3vmin, 32px); font-size: clamp(1.1rem, 2.6vmin, 1.5rem); text-align: center; }
+body[data-kiosk="1"] .ag-sum { background: var(--t-card-2); border: 1px solid var(--t-line); border-radius: 22px; padding: clamp(6px, 1.5vmin, 14px) clamp(18px, 3vmin, 32px); font-size: clamp(1.25rem, 3vmin, 1.8rem); text-align: center; }
 body[data-kiosk="1"] .ag-sum { display: grid; grid-template-columns: 1fr 1fr; column-gap: clamp(14px, 3vmin, 32px); }
-body[data-kiosk="1"] .ag-sum div:first-child, body[data-kiosk="1"] .ag-sum div:last-child { grid-column: 1 / -1; }
+body[data-kiosk="1"] .ag-sum div:nth-child(-n+2) { grid-column: 1 / -1; }  /* Quando e Responsavel (e-mail inteiro) ocupam a linha toda */
+body[data-kiosk="1"] .ag-sum { grid-template-columns: 1fr 1fr; }
+body[data-kiosk="1"] .ag-sum div:nth-child(n+3) { border-bottom: 0; }
+body[data-kiosk="1"] .ag-sum b { overflow-wrap: anywhere; }
 body[data-kiosk="1"] .ag-sum div:last-child { border-bottom: 0; }
 @media (max-width: 640px) { body[data-kiosk="1"] .ag-sum { grid-template-columns: 1fr; } }
 body[data-kiosk="1"] .ag-sum div { flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: clamp(8px, 1.5vmin, 14px) 0; border-bottom: 1px solid var(--t-line); }
 body[data-kiosk="1"] .ag-sum div span { color: var(--t-mute); font-size: clamp(.85rem, 1.9vmin, 1.1rem); text-transform: uppercase; letter-spacing: .09em; font-weight: 700; }
-body[data-kiosk="1"] .ag-sum b { color: #fff; text-align: center; font-size: clamp(1.4rem, 3.4vmin, 2.1rem); font-weight: 800; }
+body[data-kiosk="1"] .ag-sum b { color: #fff; text-align: center; font-size: clamp(1.6rem, 4vmin, 2.6rem); font-weight: 800; }
 
 /* ---------- Barra de baixo ---------- */
 body[data-kiosk="1"] .ag { padding-bottom: clamp(120px, 17vmin, 170px); }
@@ -207,9 +210,9 @@ body[data-kiosk="1"] .ag-back { margin-right: 12px; display: inline-flex; align-
 /* Ultimo passo: sem resumo de selecao, botoes grandes e centralizados */
 body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-bar { justify-content: center; }
 body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-bar-info { display: none; }
-body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-bar-actions { width: 100%; max-width: 820px; justify-content: center; gap: 14px; }
+body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-bar-actions { width: 100%; max-width: 1100px; justify-content: center; gap: 14px; }
 body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-back { margin: 0; flex: 0 0 auto; }
-body[data-kiosk="1"] .ag-wiz[data-passo="3"] #btnSubmit { flex: 1; justify-content: center; background: var(--t-green); box-shadow: 0 10px 28px rgba(16,185,129,.45); min-height: clamp(70px, 10vmin, 96px); font-size: clamp(1.3rem, 3.2vmin, 2rem); }
+body[data-kiosk="1"] .ag-wiz[data-passo="3"] #btnSubmit { flex: 1; justify-content: center; background: var(--t-green); box-shadow: 0 10px 28px rgba(16,185,129,.45); min-height: clamp(80px, 11vmin, 108px); font-size: clamp(1.5rem, 3.6vmin, 2.3rem); }
 
 /* ---------- Calendario e relogio (tocar no campo de data/hora) ---------- */
 body[data-kiosk="1"] .ag-clock-btn,
@@ -273,17 +276,22 @@ body[data-kiosk="1"] #kbdTouch .k.ok { background: var(--acc); color: #fff; }
 /* ---------- Pop-ups de confirmacao (final do agendamento, retirada liberada etc.) ---------- */
 html body.kiosk-mode .swal2-container { align-items: center !important; justify-content: center !important; background: rgba(5,9,18,.78) !important; backdrop-filter: blur(8px); }
 html body.kiosk-mode .swal2-popup:not(.swal2-toast) {
-  width: min(94vw, 640px) !important; border-radius: 32px !important; padding: clamp(1.2rem, 3.4vmin, 2.2rem) !important;
+  width: min(94vw, 780px) !important; max-width: 780px !important; border-radius: 32px !important; padding: clamp(1.2rem, 3.4vmin, 2.2rem) !important;
   border: 1px solid #334155 !important; border-bottom: 8px solid var(--t-green) !important; text-align: center !important;
   display: flex !important; flex-direction: column; align-items: center;
 }
-html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-title { font-size: clamp(1.7rem, 4.4vmin, 2.6rem) !important; }
-html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container { font-size: clamp(1.05rem, 2.4vmin, 1.4rem) !important; text-align: center !important; }
+html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-title { font-size: clamp(2rem, 5.4vmin, 3.2rem) !important; }
+html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container { font-size: clamp(1.2rem, 2.9vmin, 1.7rem) !important; text-align: center !important; }
 html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container p { font-size: clamp(1rem, 2.2vmin, 1.3rem) !important; }
-html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container h1 { font-size: clamp(2.2rem, 6.4vmin, 3.8rem) !important; letter-spacing: .1em !important; color: #6ee7b7 !important; }
-html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container img { width: min(220px, 26vh) !important; border-radius: 18px !important; border: 5px solid #10b981 !important; }
+html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container h1 { font-size: clamp(2.6rem, 7.4vmin, 4.6rem) !important; letter-spacing: .1em !important; color: #6ee7b7 !important; }
+html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-html-container img { width: min(280px, 32vh) !important; border-radius: 18px !important; border: 5px solid #10b981 !important; }
 html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-icon { font-size: clamp(1rem, 2.4vmin, 1.5rem) !important; }
 html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-actions { justify-content: center !important; }
-html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-styled { min-height: clamp(58px, 8vmin, 76px); font-size: clamp(1.1rem, 2.6vmin, 1.6rem) !important; border-radius: 18px !important; padding: .6rem 2.2rem !important; }
+html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-styled { min-height: clamp(66px, 9vmin, 88px); font-size: clamp(1.3rem, 3vmin, 1.9rem) !important; border-radius: 18px !important; padding: .6rem 2.2rem !important; }
 html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-confirm { background: var(--t-green) !important; color: #fff !important; box-shadow: 0 10px 26px rgba(16,185,129,.4) !important; }
 html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-cancel { background: transparent !important; color: #e2e8f0 !important; border: 2px solid #475569 !important; }
+
+/* Codigo da reserva e QR do pop-up final (tamanhos definidos em kiosk.html eram pequenos) */
+html body.kiosk-mode .kiosk-reservation-code { color: #6ee7b7 !important; font-size: clamp(2.4rem, 7vmin, 4.2rem) !important; letter-spacing: .12em !important; }
+html body.kiosk-mode .kiosk-reservation-hint { color: #cbd5e1 !important; font-size: clamp(1.1rem, 2.6vmin, 1.5rem) !important; }
+html body.kiosk-mode .kiosk-reservation-qr { width: min(280px, 32vh) !important; border-color: #10b981 !important; border-width: 5px !important; }
