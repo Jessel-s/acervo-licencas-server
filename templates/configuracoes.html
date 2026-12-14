@@ -205,11 +205,11 @@
                 {% if not g.modules.get('iot') %}<span class="module-badge locked" style="margin-left: auto;">Módulo Bloqueado</span>{% endif %}
             </h4>
             <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 15px;">
-                Conecte o ESP32 ao PDV pelo cabo USB. No Gerenciador de Dispositivos, localize a porta COM atribuída à placa.
+                Conecte a placa da fechadura ao PDV pelo cabo USB: o sistema encontra a porta sozinho. Só preencha abaixo se precisar forçar uma porta específica (ex.: COM5); deixe vazio para automático.
             </p>
             <form action="{{ url_for('settings.salvar_iot') }}" method="POST" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="text" name="porta_serial_iot" value="{{ porta_serial_iot }}" placeholder="Ex.: COM5" autocomplete="off" required style="flex: 1; min-width: 200px; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-body); color: var(--text-main); font-family: monospace; font-size: 1.1rem;">
+                <input type="text" name="porta_serial_iot" value="{{ porta_serial_iot }}" placeholder="Automático (deixe vazio)" autocomplete="off" style="flex: 1; min-width: 200px; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-body); color: var(--text-main); font-family: monospace; font-size: 1.1rem;">
                 <button type="submit" class="btn btn-primary" style="display: flex; align-items: center; gap: 5px; white-space: nowrap;">
                     <span class="material-icons-round" style="font-size: 18px;">save</span> Salvar porta USB
                 </button>

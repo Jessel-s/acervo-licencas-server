@@ -91,7 +91,12 @@ def configuracoes():
 def salvar_iot():
     porta = request.form.get('porta_serial_iot', '').strip()
     if not porta:
-        flash('Informe a porta USB/COM do ESP32.', 'error')
+        # Campo vazio = deixar a deteccao automatica da fechadura trabalhar sozinha.
+        config = db.session.get(ConfiguracaoSistema, 'porta_serial_iot')
+        if config:
+            db.session.delete(config)
+            db.session.commit()
+        flash('Porta manual removida: o sistema vai encontrar a fechadura sozinho.', 'success')
         return redirect(url_for('settings.configuracoes'))
 
     config = db.session.get(ConfiguracaoSistema, 'porta_serial_iot') or ConfiguracaoSistema(chave='porta_serial_iot')

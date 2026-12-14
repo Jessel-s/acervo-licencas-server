@@ -121,6 +121,72 @@ class IotSerialTests(unittest.TestCase):
         self.assertTrue(result)
         self.assertFalse(fake_serial.dtr)
 
+    def _run_with_ports(self, configured, found_ports, working_port):
+        """Simula o computador: found_ports = [(porta, vid)] vistas pelo Windows; so working_port
+        abre e responde como a placa."""
+        opened = []
+
+        class PortSerial(FakeSerial):
+            def open(inner):
+                opened.append(inner.port)
+                if inner.port != working_port:
+                    raise OSError("porta inexistente")
+                super().open()
+
+        fake_module = types.ModuleType("serial")
+        fake_module.Serial = PortSerial
+        fake_tools = types.ModuleType("serial.tools")
+        fake_list_ports = types.ModuleType("serial.tools.list_ports")
+        fake_list_ports.comports = lambda: [
+            types.SimpleNamespace(device=dev, vid=vid) for dev, vid in found_ports
+        ]
+        fake_tools.list_ports = fake_list_ports
+        fake_module.tools = fake_tools
+        fake_application = types.ModuleType("app")
+        fake_application.app = types.SimpleNamespace(app_context=lambda: nullcontext())
+        fake_database = types.SimpleNamespace(session=FakeConfigSession(configured))
+        modules = {
+            "serial": fake_module, "serial.tools": fake_tools,
+            "serial.tools.list_ports": fake_list_ports, "app": fake_application,
+        }
+        with (
+            patch.dict(sys.modules, modules),
+            patch.object(utils, "db", fake_database),
+            patch.object(utils.time, "sleep"),
+            self.flask_app.test_request_context("/")
+        ):
+            session["modules"] = {"iot": True}
+            result = utils.trigger_iot_relay()
+        return result, opened
+
+    def test_finds_the_board_by_itself_when_no_port_is_configured(self):
+        result, opened = self._run_with_ports(
+            configured="",
+            found_ports=[("COM1", None), ("COM7", 0x303A)],
+            working_port="COM7",
+        )
+        self.assertTrue(result)
+        self.assertEqual(opened, ["COM7"])  # COM1 (sem chip de placa ESP32) nem e testada
+        self.assertEqual(utils._iot_serial_port, "COM7")
+
+    def test_wrong_configured_port_falls_back_to_detection(self):
+        result, opened = self._run_with_ports(
+            configured="COM99",
+            found_ports=[("COM4", 0x303A)],
+            working_port="COM4",
+        )
+        self.assertTrue(result)
+        self.assertEqual(opened, ["COM99", "COM4"])
+
+    def test_reports_failure_when_no_port_answers_like_the_board(self):
+        result, opened = self._run_with_ports(
+            configured="",
+            found_ports=[("COM3", 0x0403)],
+            working_port="COM_OUTRA",
+        )
+        self.assertFalse(result)
+        self.assertEqual(opened, ["COM3"])
+
     def test_does_not_open_when_iot_module_is_disabled(self):
         fake_serial = FakeSerial()
 
