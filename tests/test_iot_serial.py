@@ -106,6 +106,21 @@ class IotSerialTests(unittest.TestCase):
         self.assertFalse(fake_serial.is_open)
         self.assertEqual(fake_serial.commands, [b"PING\n"])
 
+    def test_native_usb_port_opens_with_dtr_on(self):
+        fake_serial = FakeSerial()
+        with patch.object(utils, "_porta_usb_nativa", return_value=True):
+            result = self.run_with_fake_serial(fake_serial)
+        self.assertTrue(result)
+        self.assertTrue(fake_serial.dtr)
+        self.assertFalse(fake_serial.rts)
+
+    def test_usb_serial_converter_keeps_dtr_off_to_avoid_resetting_the_board(self):
+        fake_serial = FakeSerial()
+        with patch.object(utils, "_porta_usb_nativa", return_value=False):
+            result = self.run_with_fake_serial(fake_serial)
+        self.assertTrue(result)
+        self.assertFalse(fake_serial.dtr)
+
     def test_does_not_open_when_iot_module_is_disabled(self):
         fake_serial = FakeSerial()
 

@@ -27,6 +27,24 @@ def obter_ip_local():
         except:
             return "127.0.0.1"
 
+ESPRESSIF_USB_VID = 0x303A
+
+
+def _porta_usb_nativa(porta):
+    """True quando a porta e a USB nativa do ESP32-S3 (fabricante Espressif, VID 303A).
+    Nessa porta a placa so transmite com o sinal DTR ligado; nas portas com conversor
+    USB-serial (FTDI, CP210x, CH340) o DTR ligado poderia reiniciar a placa, entao la
+    ele continua desligado."""
+    try:
+        from serial.tools import list_ports
+        for info in list_ports.comports():
+            if str(info.device).upper() == str(porta).upper():
+                return info.vid == ESPRESSIF_USB_VID
+    except Exception:
+        pass
+    return False
+
+
 def trigger_iot_relay(force_open=False):
     """Aciona o relé do Kiosk pelo ESP32 conectado à USB do PDV."""
     global _iot_serial_connection, _iot_serial_port
@@ -64,7 +82,7 @@ def trigger_iot_relay(force_open=False):
                 connection.baudrate = 115200
                 connection.timeout = 3
                 connection.write_timeout = 2
-                connection.dtr = False
+                connection.dtr = _porta_usb_nativa(porta)
                 connection.rts = False
                 connection.open()
                 _iot_serial_connection = connection
