@@ -21,6 +21,9 @@ html body.kiosk-mode {
 }
 body[data-kiosk="1"] { background: var(--t-bg) !important; color: var(--t-ink); }
 
+/* ---------- Escala: letras e botoes crescem com a tela (so nas paginas do totem) ---------- */
+html:has(body[data-kiosk="1"]) { font-size: clamp(18px, 1.6vmin + 6px, 28px); }
+
 /* ---------- Variaveis por tela ---------- */
 body[data-kiosk="1"] .ag,
 body[data-kiosk="1"] .tm {
@@ -68,11 +71,11 @@ body[data-kiosk="1"] .ag-cancel:hover { background: var(--t-red); color: #fff; }
 /* ---------- Centro da tela: tudo centralizado, na horizontal e na vertical ---------- */
 body[data-kiosk="1"] .tm { display: flex; flex-direction: column; }
 body[data-kiosk="1"] .tm-wrap {
-  max-width: 1000px; margin: auto; padding: clamp(16px, 3vmin, 40px) clamp(14px, 3vmin, 32px) clamp(24px, 4vmin, 48px);
+  width: 100%; max-width: min(94vw, 1240px); margin: auto; padding: clamp(16px, 3vmin, 40px) clamp(14px, 3vmin, 32px) clamp(24px, 4vmin, 48px);
   display: flex; flex-direction: column; justify-content: center; flex: 1;
 }
 body[data-kiosk="1"] .tm-wrap > .d-flex { width: 100%; }
-body[data-kiosk="1"] .ag-wrap { max-width: 1280px; }
+body[data-kiosk="1"] .ag-wrap { max-width: min(96vw, 1760px); }
 
 /* ---------- Titulos ---------- */
 body[data-kiosk="1"] .tm-h,
@@ -93,8 +96,8 @@ body[data-kiosk="1"] .ag-wiz .ag-step[data-step="3"].ativo {
   box-shadow: 0 18px 40px rgba(0,0,0,.35); color: var(--t-ink);
 }
 body[data-kiosk="1"] .ag-wiz .ag-step[data-step="0"].ativo,
-body[data-kiosk="1"] .ag-wiz .ag-step[data-step="2"].ativo { max-width: 1100px; margin: 0 auto; }
-body[data-kiosk="1"] .ag-wiz .ag-step[data-step="3"].ativo { max-width: 1100px; margin: 0 auto; padding-top: clamp(14px, 2.4vmin, 28px); padding-bottom: clamp(14px, 2.4vmin, 28px); }
+body[data-kiosk="1"] .ag-wiz .ag-step[data-step="2"].ativo { max-width: 1240px; margin: 0 auto; }
+body[data-kiosk="1"] .ag-wiz .ag-step[data-step="3"].ativo { max-width: 1240px; margin: 0 auto; padding-top: clamp(14px, 2.4vmin, 28px); padding-bottom: clamp(14px, 2.4vmin, 28px); }
 
 /* ---------- Rotulos e campos ---------- */
 body[data-kiosk="1"] .tm-lbl,
@@ -116,7 +119,7 @@ body[data-kiosk="1"] .ag-search:focus { border-color: var(--acc); box-shadow: 0 
 body[data-kiosk="1"] .tm-input[readonly],
 body[data-kiosk="1"] .ag-input[readonly] { background: var(--t-card-2); color: #cbd5e1; }
 body[data-kiosk="1"] .tm-input option { background: #1e293b; color: #fff; }
-body[data-kiosk="1"] .ag-search { height: clamp(52px, 7vmin, 64px); font-size: 1.15rem; }
+body[data-kiosk="1"] .ag-search { height: clamp(56px, 7.4vmin, 72px); font-size: 1.15rem; width: clamp(280px, 34vw, 460px) !important; }
 
 /* ---------- Botoes ---------- */
 body[data-kiosk="1"] .tm-btn,
@@ -146,7 +149,7 @@ body[data-kiosk="1"] .ag-link .material-icons-round { color: var(--acc); }
 body[data-kiosk="1"] .ag-step[data-step="0"] .ag-link { display: flex; justify-content: center; margin: 22px auto 0; width: fit-content; }
 
 /* ---------- Passos do agendamento ---------- */
-body[data-kiosk="1"] .ag-steps { gap: 12px; margin: 6px 0 clamp(16px, 3.4vmin, 32px); }
+body[data-kiosk="1"] .ag-steps { max-width: 1240px; margin-left: auto; margin-right: auto; gap: 12px; margin: 6px 0 clamp(16px, 3.4vmin, 32px); }
 body[data-kiosk="1"] .ag-st { color: #64748b; font-size: clamp(.9rem, 2vmin, 1.2rem); font-weight: 700; }
 body[data-kiosk="1"] .ag-st i { height: 10px; background: #1e293b; border: 1px solid var(--t-line); margin-bottom: 8px; }
 body[data-kiosk="1"] .ag-st.feito i, body[data-kiosk="1"] .ag-st.ativo i { background: var(--acc); border-color: var(--acc); }
@@ -164,7 +167,7 @@ body[data-kiosk="1"] .ag-chip { background: var(--t-card); border: 2px solid var
 body[data-kiosk="1"] .ag-chip.ativo { background: var(--acc); border-color: var(--acc); color: #fff; box-shadow: 0 6px 18px rgba(var(--acc-rgb), .45); }
 
 /* ---------- Equipamentos (cartoes grandes de toque) ---------- */
-body[data-kiosk="1"] .ag-grid { grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 22vmin, 220px), 1fr)); gap: clamp(10px, 2vmin, 18px); }
+body[data-kiosk="1"] .ag-grid { grid-template-columns: repeat(auto-fill, minmax(clamp(170px, 20vmin, 260px), 1fr)); gap: clamp(10px, 2vmin, 18px); }
 body[data-kiosk="1"] .device-card {
   background: var(--t-card); border: 2px solid var(--t-line); border-bottom: 5px solid #475569; border-radius: 22px;
   min-height: clamp(124px, 19vmin, 180px); box-shadow: 0 8px 18px rgba(0,0,0,.25); gap: 6px;
@@ -172,7 +175,7 @@ body[data-kiosk="1"] .device-card {
 body[data-kiosk="1"] .device-card:hover { border-color: rgba(var(--acc-rgb), .8); }
 body[data-kiosk="1"] .device-icon { color: #7dd3fc; font-size: clamp(2.4rem, 6vmin, 3.8rem); }
 body[data-kiosk="1"] .device-id { color: #fff; font-size: clamp(1.4rem, 3.2vmin, 2rem); }
-body[data-kiosk="1"] .device-model { color: var(--t-mute); font-size: clamp(.8rem, 1.8vmin, 1.05rem); }
+body[data-kiosk="1"] .device-model { color: var(--t-mute); font-size: clamp(.9rem, 1.9vmin, 1.15rem); font-weight: 600; }
 body[data-kiosk="1"] .device-card.selecionado { background: rgba(var(--acc-rgb), .22); border-color: var(--acc); border-bottom-color: var(--acc); box-shadow: 0 0 0 4px rgba(var(--acc-rgb), .3), 0 10px 26px rgba(var(--acc-rgb), .35); }
 body[data-kiosk="1"] .check-badge { background: var(--acc); width: 34px; height: 34px; top: 10px; right: 10px; }
 body[data-kiosk="1"] .device-card.indisp { background: rgba(239,68,68,.09); border-color: rgba(239,68,68,.4); border-bottom-color: rgba(239,68,68,.6); box-shadow: none; opacity: .85; }
@@ -185,20 +188,23 @@ body[data-kiosk="1"] #gridEquipamentos > p { color: var(--t-mute) !important; te
 /* ---------- Passo 4: conferencia centralizada (estilo recibo) ---------- */
 body[data-kiosk="1"] .ag-step[data-step="3"] .ag-h::before {
   content: "task_alt"; font-family: 'Material Icons Round'; font-weight: 400; display: block;
-  font-size: clamp(2.8rem, 7vmin, 4.4rem); line-height: 1; color: var(--acc); margin-bottom: 4px;
+  font-size: clamp(2.2rem, 5.4vmin, 3.6rem); line-height: 1; color: var(--acc); margin-bottom: 2px;
   text-shadow: 0 0 30px rgba(var(--acc-rgb), .6);
 }
-body[data-kiosk="1"] .ag-sum { background: var(--t-card-2); border: 1px solid var(--t-line); border-radius: 22px; padding: clamp(6px, 1.5vmin, 14px) clamp(18px, 3vmin, 32px); font-size: clamp(1.25rem, 3vmin, 1.8rem); text-align: center; }
-body[data-kiosk="1"] .ag-sum { display: grid; grid-template-columns: 1fr 1fr; column-gap: clamp(14px, 3vmin, 32px); }
+body[data-kiosk="1"] .ag-sum {
+  background: var(--t-card-2); border: 1px solid var(--t-line); border-radius: 26px; text-align: center;
+  padding: clamp(2px, .8vmin, 10px) clamp(24px, 4vmin, 52px);
+  display: grid; grid-template-columns: 1fr 1fr; column-gap: clamp(20px, 4vmin, 52px);
+}
 body[data-kiosk="1"] .ag-sum div:nth-child(-n+2) { grid-column: 1 / -1; }  /* Quando e Responsavel (e-mail inteiro) ocupam a linha toda */
-body[data-kiosk="1"] .ag-sum { grid-template-columns: 1fr 1fr; }
-body[data-kiosk="1"] .ag-sum div:nth-child(n+3) { border-bottom: 0; }
-body[data-kiosk="1"] .ag-sum b { overflow-wrap: anywhere; }
-body[data-kiosk="1"] .ag-sum div:last-child { border-bottom: 0; }
+body[data-kiosk="1"] .ag-sum div {
+  flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: clamp(9px, 1.6vmin, 18px) 0; border-bottom: 1px solid var(--t-line);
+}
+body[data-kiosk="1"] .ag-sum div:nth-child(n+3), body[data-kiosk="1"] .ag-sum div:last-child { border-bottom: 0; }
+body[data-kiosk="1"] .ag-sum div span { color: var(--t-mute); font-size: clamp(.95rem, 2vmin, 1.2rem); text-transform: uppercase; letter-spacing: .14em; font-weight: 700; }
+body[data-kiosk="1"] .ag-sum b { color: #e2e8f0; text-align: center; font-size: clamp(1.5rem, 3.6vmin, 2.4rem); font-weight: 400; letter-spacing: .01em; line-height: 1.3; overflow-wrap: anywhere; }
 @media (max-width: 640px) { body[data-kiosk="1"] .ag-sum { grid-template-columns: 1fr; } }
-body[data-kiosk="1"] .ag-sum div { flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: clamp(8px, 1.5vmin, 14px) 0; border-bottom: 1px solid var(--t-line); }
-body[data-kiosk="1"] .ag-sum div span { color: var(--t-mute); font-size: clamp(.85rem, 1.9vmin, 1.1rem); text-transform: uppercase; letter-spacing: .09em; font-weight: 700; }
-body[data-kiosk="1"] .ag-sum b { color: #fff; text-align: center; font-size: clamp(1.6rem, 4vmin, 2.6rem); font-weight: 800; }
 
 /* ---------- Barra de baixo ---------- */
 body[data-kiosk="1"] .ag { padding-bottom: clamp(120px, 17vmin, 170px); }
@@ -210,7 +216,7 @@ body[data-kiosk="1"] .ag-back { margin-right: 12px; display: inline-flex; align-
 /* Ultimo passo: sem resumo de selecao, botoes grandes e centralizados */
 body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-bar { justify-content: center; }
 body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-bar-info { display: none; }
-body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-bar-actions { width: 100%; max-width: 1100px; justify-content: center; gap: 14px; }
+body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-bar-actions { width: 100%; max-width: 1240px; justify-content: center; gap: 14px; }
 body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-back { margin: 0; flex: 0 0 auto; }
 body[data-kiosk="1"] .ag-wiz[data-passo="3"] #btnSubmit { flex: 1; justify-content: center; background: var(--t-green); box-shadow: 0 10px 28px rgba(16,185,129,.45); min-height: clamp(80px, 11vmin, 108px); font-size: clamp(1.5rem, 3.6vmin, 2.3rem); }
 
@@ -295,3 +301,25 @@ html body.kiosk-mode .swal2-popup:not(.swal2-toast) .swal2-cancel { background: 
 html body.kiosk-mode .kiosk-reservation-code { color: #6ee7b7 !important; font-size: clamp(2.4rem, 7vmin, 4.2rem) !important; letter-spacing: .12em !important; }
 html body.kiosk-mode .kiosk-reservation-hint { color: #cbd5e1 !important; font-size: clamp(1.1rem, 2.6vmin, 1.5rem) !important; }
 html body.kiosk-mode .kiosk-reservation-qr { width: min(280px, 32vh) !important; border-color: #10b981 !important; border-width: 5px !important; }
+
+/* ---------- Cupom da reserva (tela depois de confirmar) ---------- */
+body[data-kiosk="1"] .cupom-tela {
+  max-width: min(96vw, 1240px); min-height: 100vh; min-height: 100dvh; margin: 0 auto; box-sizing: border-box;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: clamp(28px, 6vmin, 80px); padding: clamp(20px, 4vmin, 48px); color: var(--t-ink);
+}
+@media screen { body[data-kiosk="1"] .ticket-preview { zoom: 1.35; } }   /* so na tela; a impressao continua em 80 mm */
+body[data-kiosk="1"] .cupom-lado { flex: 1 1 420px; max-width: 620px; text-align: center; }
+body[data-kiosk="1"] .cupom-lado > div:first-child { font-size: clamp(4rem, 11vmin, 7rem) !important; line-height: 1; }
+body[data-kiosk="1"] .cupom-lado h2 { color: #fff; font-size: clamp(2rem, 5.4vmin, 3.4rem); font-weight: 800; margin: 10px 0 14px; }
+body[data-kiosk="1"] .cupom-lado p { color: var(--t-mute); font-size: clamp(1.1rem, 2.6vmin, 1.6rem); line-height: 1.4; margin: 0 0 clamp(18px, 3.4vmin, 32px); }
+body[data-kiosk="1"] .cupom-btn { min-height: clamp(76px, 11vmin, 108px); border-radius: 22px; font-size: clamp(1.4rem, 3.2vmin, 2.1rem); font-weight: 800; }
+body[data-kiosk="1"] .cupom-btn.principal { background: var(--t-green); color: #fff; box-shadow: 0 10px 28px rgba(16,185,129,.45); }
+body[data-kiosk="1"] .cupom-btn.secundario { background: transparent; color: #e2e8f0; border: 2px solid #475569; }
+body[data-kiosk="1"] .cupom-email-msg { color: var(--t-mute); font-size: clamp(1rem, 2.2vmin, 1.3rem); min-height: 1.6em; }
+@media (orientation: portrait) { body[data-kiosk="1"] .cupom-tela { flex-direction: column; } body[data-kiosk="1"] .cupom-lado { flex: 0 0 auto; width: 100%; } }
+
+/* Cartoes das telas Resgatar / Devolver / Defeito: ocupam a largura (o limite de 900/640 px vinha do HTML) */
+body[data-kiosk="1"] .tm-card { max-width: 100% !important; width: 100%; box-sizing: border-box; }
+body[data-kiosk="1"] .tm-wrap .tm-scan { width: min(100%, 900px) !important; }
+body[data-kiosk="1"] .tm-card label, body[data-kiosk="1"] .tm-lbl { font-size: clamp(1rem, 2.1vmin, 1.3rem); }
