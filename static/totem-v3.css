@@ -231,25 +231,25 @@ body[data-kiosk="1"] .ag-clock .ag-input { padding-right: 76px; }
 body[data-kiosk="1"] .ag-clock-pop,
 body[data-kiosk="1"] .dt-pop { background: #1e293b; color: #fff; border: 2px solid var(--t-line); border-radius: 24px; box-shadow: 0 0 0 100vmax rgba(5,9,18,.72), 0 24px 60px rgba(0,0,0,.6); padding: 18px; }
 body[data-kiosk="1"] .ag-clock-pop.centro,
-body[data-kiosk="1"] .ag-date .ag-clock-pop.centro { width: min(460px, 94vw); box-shadow: 0 0 0 100vmax rgba(5,9,18,.72), 0 24px 60px rgba(0,0,0,.6); }
-body[data-kiosk="1"] .dt-pop { width: min(430px, 94vw); }
+body[data-kiosk="1"] .ag-date .ag-clock-pop.centro { width: min(700px, 94vw); box-shadow: 0 0 0 100vmax rgba(5,9,18,.72), 0 24px 60px rgba(0,0,0,.6); }
+body[data-kiosk="1"] .dt-pop { width: min(700px, 94vw); }
 body[data-kiosk="1"] .dt-pop.centro { box-shadow: 0 0 0 100vmax rgba(5,9,18,.72), 0 24px 60px rgba(0,0,0,.6); }
 body[data-kiosk="1"] .ag-clock-tit, body[data-kiosk="1"] .dt-col-tit { background: #1e293b; color: var(--t-mute); font-size: 1rem; }
 body[data-kiosk="1"] .ag-clock-col button, body[data-kiosk="1"] .dt-col button,
 body[data-kiosk="1"] .ag-cal-grade button, body[data-kiosk="1"] .dt-cal-grade button,
 body[data-kiosk="1"] .ag-cal-cab button, body[data-kiosk="1"] .dt-cal-cab button { background: #0f172a; color: #fff; border-color: transparent; }
-body[data-kiosk="1"] .ag-clock-col button, body[data-kiosk="1"] .dt-col button { height: 54px; font-size: 1.4rem; }
-body[data-kiosk="1"] .ag-cal-grade button, body[data-kiosk="1"] .dt-cal-grade button { height: 54px; font-size: 1.2rem; }
-body[data-kiosk="1"] .ag-cal-cab, body[data-kiosk="1"] .dt-cal-cab { color: #fff; font-size: 1.3rem; }
-body[data-kiosk="1"] .ag-cal-cab button, body[data-kiosk="1"] .dt-cal-cab button { color: var(--acc); width: 54px; height: 54px; }
-body[data-kiosk="1"] .ag-cal-sem, body[data-kiosk="1"] .dt-cal-sem { color: var(--t-mute); font-size: 1rem; }
+body[data-kiosk="1"] .ag-clock-col button, body[data-kiosk="1"] .dt-col button { height: clamp(60px, 8vmin, 84px); font-size: 1.5rem; border-radius: 16px; }
+body[data-kiosk="1"] .ag-cal-grade button, body[data-kiosk="1"] .dt-cal-grade button { height: clamp(62px, 8.4vmin, 88px); font-size: 1.5rem; border-radius: 16px; }
+body[data-kiosk="1"] .ag-cal-cab, body[data-kiosk="1"] .dt-cal-cab { color: #fff; font-size: 1.6rem; margin-bottom: 10px; }
+body[data-kiosk="1"] .ag-cal-cab button, body[data-kiosk="1"] .dt-cal-cab button { color: var(--acc); width: clamp(60px, 8vmin, 80px); height: clamp(60px, 8vmin, 80px); font-size: 2rem; }
+body[data-kiosk="1"] .ag-cal-sem, body[data-kiosk="1"] .dt-cal-sem { color: var(--t-mute); font-size: 1.15rem; padding: 6px 0 10px; }
 body[data-kiosk="1"] .ag-clock-col button:hover, body[data-kiosk="1"] .dt-col button:hover,
 body[data-kiosk="1"] .ag-cal-grade button:hover:not(:disabled), body[data-kiosk="1"] .dt-cal-grade button:hover:not(:disabled),
 body[data-kiosk="1"] .ag-cal-grade button.hoje, body[data-kiosk="1"] .dt-cal-grade button.hoje { border-color: var(--acc); }
 body[data-kiosk="1"] .ag-clock-col button.sel, body[data-kiosk="1"] .dt-col button.sel,
 body[data-kiosk="1"] .ag-cal-grade button.sel, body[data-kiosk="1"] .dt-cal-grade button.sel { background: var(--acc); color: #fff; }
 body[data-kiosk="1"] .ag-cal-grade button:disabled, body[data-kiosk="1"] .dt-cal-grade button:disabled { background: transparent; color: #475569; }
-body[data-kiosk="1"] .ag-cal-hoje, body[data-kiosk="1"] .dt-cal-hoje { background: transparent; border-color: var(--t-line); color: var(--acc); height: 54px; font-size: 1.15rem; }
+body[data-kiosk="1"] .ag-cal-hoje, body[data-kiosk="1"] .dt-cal-hoje { background: transparent; border-color: var(--t-line); color: var(--acc); height: clamp(60px, 8vmin, 80px); font-size: 1.3rem; margin-top: 8px; }
 
 /* ---------- Resgatar / Devolver / Defeito ---------- */
 body[data-kiosk="1"] .tm-scan { padding: clamp(26px, 5vmin, 56px) clamp(20px, 4vmin, 48px); }
@@ -323,3 +323,10 @@ body[data-kiosk="1"] .cupom-email-msg { color: var(--t-mute); font-size: clamp(1
 body[data-kiosk="1"] .tm-card { max-width: 100% !important; width: 100%; box-sizing: border-box; }
 body[data-kiosk="1"] .tm-wrap .tm-scan { width: min(100%, 900px) !important; }
 body[data-kiosk="1"] .tm-card label, body[data-kiosk="1"] .tm-lbl { font-size: clamp(1rem, 2.1vmin, 1.3rem); }
+
+/* Calendario e relogio: mais espaco entre os dias/horas (toque com o dedo) */
+body[data-kiosk="1"] .ag-cal-grade, body[data-kiosk="1"] .dt-cal-grade { gap: clamp(8px, 1.4vmin, 14px); }
+body[data-kiosk="1"] .ag-clock-cols, body[data-kiosk="1"] .dt-cols { gap: 16px; }
+body[data-kiosk="1"] .ag-clock-col, body[data-kiosk="1"] .dt-col { gap: 10px; max-height: clamp(260px, 52vh, 520px); }
+body[data-kiosk="1"] .ag-clock-tit, body[data-kiosk="1"] .dt-col-tit { font-size: 1.15rem; padding-bottom: 10px; }
+body[data-kiosk="1"] .ag-clock-pop.centro:not(.ag-cal), body[data-kiosk="1"] .ag-date .ag-clock-pop.centro:not(.ag-cal) { width: min(560px, 94vw); }
