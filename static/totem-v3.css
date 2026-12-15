@@ -112,7 +112,15 @@ body[data-kiosk="1"] .ag-search {
 body[data-kiosk="1"] textarea.tm-input { height: auto; min-height: 150px; }
 body[data-kiosk="1"] .tm-input::placeholder,
 body[data-kiosk="1"] .ag-input::placeholder,
-body[data-kiosk="1"] .ag-search::placeholder { color: #64748b; font-weight: 600; }
+body[data-kiosk="1"] .ag-search::placeholder { color: #64748b; font-weight: 500; font-size: .62em; letter-spacing: 0; text-transform: none; opacity: .85; }
+/* todas as caixas e listas do totem com a mesma fonte e tamanho (inclusive as com estilo escrito direto no HTML) */
+body[data-kiosk="1"] input.tm-input, body[data-kiosk="1"] select.tm-input, body[data-kiosk="1"] textarea.tm-input,
+body[data-kiosk="1"] .input-with-icon input { font-family: inherit !important; font-size: clamp(1.2rem, 2.7vmin, 1.6rem) !important; font-weight: 700 !important; color: #fff !important; }
+body[data-kiosk="1"] select.tm-input { appearance: none; -webkit-appearance: none; padding-right: 52px; cursor: pointer;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path fill='%2394a3b8' d='M7 10l5 5 5-5z'/></svg>");
+  background-repeat: no-repeat; background-position: right 16px center; background-size: 28px; }
+body[data-kiosk="1"] select.tm-input:invalid { color: #64748b !important; font-weight: 500 !important; font-size: clamp(.9rem, 2vmin, 1.1rem) !important; }
+body[data-kiosk="1"] select.tm-input option { font-size: 1.1rem; font-weight: 600; color: #fff; }
 body[data-kiosk="1"] .tm-input:focus,
 body[data-kiosk="1"] .ag-input:focus,
 body[data-kiosk="1"] .ag-search:focus { border-color: var(--acc); box-shadow: 0 0 0 5px rgba(var(--acc-rgb), .28); outline: none; }

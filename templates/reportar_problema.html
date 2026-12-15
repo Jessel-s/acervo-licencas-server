@@ -32,10 +32,10 @@
 
             {% if not notebook %}
             <div class="form-group">
-                <label class="{{ 'tm-lbl' if k else '' }}">Patrimônio do Equipamento (Opcional)</label>
+                <label class="{{ 'tm-lbl' if k else '' }}">Patrimônio (Opcional)</label>
                 <div class="input-with-icon">
                     <span class="material-icons-round">qr_code_scanner</span>
-                    <input type="text" name="patrimonio" class="{{ 'tm-input' if k else '' }}" placeholder="Bipe o QR Code ou digite o ID..." style="text-transform: uppercase; font-weight: bold; color: var(--primary); font-size: 1.1rem;" oninput="this.value = this.value.toUpperCase()" autofocus>
+                    <input type="text" name="patrimonio" class="{{ 'tm-input' if k else '' }}" placeholder="Bipe o QR Code ou digite o ID" style="text-transform: uppercase; font-weight: bold; color: var(--primary); font-size: 1.1rem;" oninput="this.value = this.value.toUpperCase()" autofocus>
                 </div>
             </div>
             {% else %}
@@ -50,7 +50,20 @@
                     </div>
                     <div class="form-group">
                         <label class="{{ 'tm-lbl' if k else '' }}">Categoria</label>
-                        <input class="{{ 'tm-input' if k else '' }}" type="text" name="categoria" list="lista_categorias" placeholder="EX: TI, ELÉTRICA..." required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                        {% if k %}
+                        {# No totem a lista é uma caixa de seleção igual à Prioridade (a lista nativa do navegador não segue o visual) #}
+                        <select name="categoria" class="tm-input" required>
+                            <option value="" selected disabled>Selecione</option>
+                            <option value="EQUIPAMENTOS / TI">EQUIPAMENTOS / TI</option>
+                            <option value="SISTEMAS / SOFTWARE">SISTEMAS / SOFTWARE</option>
+                            <option value="INFRAESTRUTURA / PREDIAL">INFRAESTRUTURA / PREDIAL</option>
+                            <option value="ELÉTRICA / ILUMINAÇÃO">ELÉTRICA / ILUMINAÇÃO</option>
+                            <option value="HIDRÁULICA">HIDRÁULICA</option>
+                            <option value="MOBILIÁRIO / MÓVEIS">MOBILIÁRIO / MÓVEIS</option>
+                            <option value="OUTROS">OUTROS</option>
+                        </select>
+                        {% else %}
+                        <input type="text" name="categoria" list="lista_categorias" placeholder="EX: TI, ELÉTRICA..." required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
                         <datalist id="lista_categorias">
                             <option value="EQUIPAMENTOS / TI">
                             <option value="SISTEMAS / SOFTWARE">
@@ -60,6 +73,7 @@
                             <option value="MOBILIÁRIO / MÓVEIS">
                             <option value="OUTROS">
                         </datalist>
+                        {% endif %}
                     </div>
                 </div>
                 <div class="form-group">
