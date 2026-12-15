@@ -330,3 +330,45 @@ body[data-kiosk="1"] .ag-clock-cols, body[data-kiosk="1"] .dt-cols { gap: 16px; 
 body[data-kiosk="1"] .ag-clock-col, body[data-kiosk="1"] .dt-col { gap: 10px; max-height: clamp(260px, 52vh, 520px); }
 body[data-kiosk="1"] .ag-clock-tit, body[data-kiosk="1"] .dt-col-tit { font-size: 1.15rem; padding-bottom: 10px; }
 body[data-kiosk="1"] .ag-clock-pop.centro:not(.ag-cal), body[data-kiosk="1"] .ag-date .ag-clock-pop.centro:not(.ag-cal) { width: min(560px, 94vw); }
+
+/* ---------- Agendamento: topo fixo e rolagem so na lista de equipamentos ---------- */
+html:has(.ag-wiz), body[data-kiosk="1"]:has(.ag-wiz) { overflow: hidden !important; height: 100%; }
+body[data-kiosk="1"] .ag-wiz { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; box-sizing: border-box; }
+body[data-kiosk="1"] .ag-wiz .ag-top { flex: none; position: relative; }
+body[data-kiosk="1"] .ag-wiz .ag-wrap { flex: 1; min-height: 0; }
+body[data-kiosk="1"] .ag-wiz .ag-steps { flex: none; }
+body[data-kiosk="1"] .ag-wiz .ag-body { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #475569 transparent; }
+body[data-kiosk="1"] .ag-wiz .ag-body > .ag-step.ativo { margin-top: auto; margin-bottom: auto; flex: none; }
+/* passo 2: titulo e filtros ficam parados; so a grade rola */
+body[data-kiosk="1"] .ag-wiz .ag-body > .ag-step[data-step="1"].ativo { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; }
+body[data-kiosk="1"] .ag-step[data-step="1"] .ag-grid { flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding: 8px 8px 22px; scrollbar-width: thin; scrollbar-color: #475569 transparent; }
+body[data-kiosk="1"] .ag-step[data-step="1"] .ag-h { margin-bottom: 2px; }
+body[data-kiosk="1"] .ag-step[data-step="1"] .ag-resumo-disp { margin: 0 0 clamp(10px, 1.8vmin, 18px); }
+/* filtros, busca e "Selecionar tudo" numa linha so */
+body[data-kiosk="1"] .ag-tools { justify-content: space-between; align-items: center; flex-wrap: wrap; row-gap: 10px; }
+body[data-kiosk="1"] .ag-tools #catChips { flex: 1 1 auto; justify-content: flex-start; }
+body[data-kiosk="1"] .ag-tools #filtroGrid { order: 2; width: clamp(240px, 24vw, 380px) !important; }
+body[data-kiosk="1"] .ag-tools #btnSelecionarTodos { order: 3; margin-left: 0 !important; }
+/* a data/hora escolhida fica no cabecalho (passos 2 e 3), nao mais no meio da tela */
+body[data-kiosk="1"] .ag-top .ag-pill { margin: 0 auto; }
+body[data-kiosk="1"] .ag-wiz[data-passo="0"] .ag-top .ag-pill,
+body[data-kiosk="1"] .ag-wiz[data-passo="3"] .ag-top .ag-pill { display: none !important; }
+@media (orientation: portrait) { body[data-kiosk="1"] .ag-top .ag-pill { font-size: 1rem; padding: 8px 14px; } }
+
+/* ---------- Reportar Defeito: formulario compacto em 2 colunas (cabe na tela sem rolar) ---------- */
+body[data-kiosk="1"] .tm-vermelho .tm-card { padding: clamp(16px, 2.6vmin, 30px) clamp(20px, 3.4vmin, 40px); }
+body[data-kiosk="1"] .tm-vermelho .tm-card .tm-h { font-size: clamp(1.6rem, 3.8vmin, 2.4rem); }
+body[data-kiosk="1"] .tm-vermelho .tm-card .tm-h + p { margin: 0 0 clamp(8px, 1.6vmin, 16px) !important; font-size: clamp(1rem, 2.1vmin, 1.3rem) !important; }
+body[data-kiosk="1"] .tm-vermelho .tm-card form { display: grid; grid-template-columns: 1fr 1fr; column-gap: clamp(16px, 2.6vmin, 28px); row-gap: 2px; }
+body[data-kiosk="1"] .tm-vermelho .tm-card form .form-row { display: contents; }
+body[data-kiosk="1"] .tm-vermelho .tm-card form > .form-group:nth-last-of-type(-n+3),
+body[data-kiosk="1"] .tm-vermelho .tm-card form > .tm-actions { grid-column: 1 / -1; }   /* Resumo, Descricao e botoes: linha inteira */
+body[data-kiosk="1"] .tm-vermelho .tm-card .tm-lbl { margin: 8px 0 6px; }
+body[data-kiosk="1"] .tm-vermelho .tm-card .tm-input { height: clamp(54px, 6.8vmin, 70px); }
+body[data-kiosk="1"] .tm-vermelho .tm-card textarea.tm-input { height: clamp(84px, 12vmin, 130px); min-height: 0; }
+body[data-kiosk="1"] .tm-vermelho .tm-card .tm-actions { margin-top: 12px !important; }
+body[data-kiosk="1"] .tm-vermelho .tm-card .tm-btn { min-height: clamp(60px, 8vmin, 76px); }
+@media (max-width: 760px) { body[data-kiosk="1"] .tm-vermelho .tm-card form { grid-template-columns: 1fr; } }
+
+/* Sem faixa extra no topo (a base do sistema soma 10 px e fazia a pagina rolar a toa) */
+body[data-kiosk="1"] .main-content { padding-top: 0 !important; }

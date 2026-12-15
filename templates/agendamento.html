@@ -158,6 +158,7 @@
             <span class="material-icons-round">touch_app</span>
             {% if modo == 'express' %}Saída Rápida{% else %}Novo Agendamento{% endif %}
         </div>
+        <div class="ag-pill" id="agPillQuando" style="display:none;"></div>
         <a href="{{ url_for('kiosk_home') if request.args.get('kiosk') else url_for('dashboard') }}" class="ag-cancel">
             <span class="material-icons-round">close</span> Cancelar e Voltar
         </a>
@@ -213,7 +214,6 @@
             <!-- PASSO 2: EQUIPAMENTOS -->
             <section class="ag-step" data-step="1">
                 <div class="ag-h">2. {% if modo == 'express' %}Toque no equipamento para retirar{% else %}Toque nos equipamentos desejados{% endif %}</div>
-                <div class="ag-pill" id="agPillQuando" style="display:none;"></div>
                 <div class="ag-resumo-disp" id="resumoDisp"></div>
                 <div class="ag-tools">
                     <div id="catChips" style="display:flex; gap:10px; flex-wrap:wrap;"></div>
