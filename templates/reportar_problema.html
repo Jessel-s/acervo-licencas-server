@@ -48,33 +48,6 @@
                         <label class="{{ 'tm-lbl' if k else '' }}">Local / Setor do Incidente</label>
                         <input class="{{ 'tm-input' if k else '' }}" type="text" name="local_incidente" value="{{ notebook['localizacao'] if notebook else '' }}" placeholder="EX: SALA 01..." required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
                     </div>
-                    <div class="form-group">
-                        <label class="{{ 'tm-lbl' if k else '' }}">Categoria</label>
-                        {% if k %}
-                        {# No totem a lista é uma caixa de seleção igual à Prioridade (a lista nativa do navegador não segue o visual) #}
-                        <select name="categoria" class="tm-input" required>
-                            <option value="" selected disabled>Selecione</option>
-                            <option value="EQUIPAMENTOS / TI">EQUIPAMENTOS / TI</option>
-                            <option value="SISTEMAS / SOFTWARE">SISTEMAS / SOFTWARE</option>
-                            <option value="INFRAESTRUTURA / PREDIAL">INFRAESTRUTURA / PREDIAL</option>
-                            <option value="ELÉTRICA / ILUMINAÇÃO">ELÉTRICA / ILUMINAÇÃO</option>
-                            <option value="HIDRÁULICA">HIDRÁULICA</option>
-                            <option value="MOBILIÁRIO / MÓVEIS">MOBILIÁRIO / MÓVEIS</option>
-                            <option value="OUTROS">OUTROS</option>
-                        </select>
-                        {% else %}
-                        <input type="text" name="categoria" list="lista_categorias" placeholder="EX: TI, ELÉTRICA..." required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
-                        <datalist id="lista_categorias">
-                            <option value="EQUIPAMENTOS / TI">
-                            <option value="SISTEMAS / SOFTWARE">
-                            <option value="INFRAESTRUTURA / PREDIAL">
-                            <option value="ELÉTRICA / ILUMINAÇÃO">
-                            <option value="HIDRÁULICA">
-                            <option value="MOBILIÁRIO / MÓVEIS">
-                            <option value="OUTROS">
-                        </datalist>
-                        {% endif %}
-                    </div>
                 </div>
                 <div class="form-group">
                     <label class="{{ 'tm-lbl' if k else '' }}">Prioridade</label>

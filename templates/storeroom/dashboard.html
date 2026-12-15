@@ -28,8 +28,9 @@
                     <label>Produto (SKU ou Nome)</label>
                     <div class="input-with-icon">
                         <span class="material-icons-round">search</span>
-                        <input type="text" id="buscaProduto" list="listaProdutos" placeholder="BIPE O CÓDIGO OU DIGITE O NOME..." autocomplete="off" required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase();">
+                        <input type="text" id="buscaProduto" placeholder="BIPE O CÓDIGO OU DIGITE O NOME..." autocomplete="off" required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase();">
                         <input type="hidden" name="produto_id" id="produto_id" required>
+                        <div id="sugestoesProduto" class="sug-box" role="listbox" hidden></div>
                     </div>
                 </div>
                 <div class="form-group">
@@ -135,31 +136,80 @@
     </div>
 </div>
 
-<!-- Lógica de Autocomplete do Produto via Datalist -->
-<datalist id="listaProdutos">
-    {% for p in produtos %}
-    <option data-id="{{ p.id }}" value="{{ p.sku }} - {{ p.nome }}"></option>
-    {% endfor %}
-</datalist>
-
+<!-- Busca de produto: mostra os cadastrados conforme se digita (igual à busca de Gestão de Ativos) -->
+<div id="listaProdutos" hidden>
+    {% for p in produtos %}<span data-id="{{ p.id }}" data-v="{{ p.sku }} - {{ p.nome }}"></span>{% endfor %}
+</div>
+<style>
+    .sug-box { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 50; max-height: 280px; overflow-y: auto;
+        background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius); box-shadow: var(--shadow-md); }
+    .sug-box[hidden] { display: none; }
+    .sug-item { padding: 10px 14px; cursor: pointer; font-size: .9rem; font-weight: 600; color: var(--text-main); border-bottom: 1px solid var(--border-soft); }
+    .sug-item:last-child { border-bottom: 0; }
+    .sug-item small { display: block; font-weight: 500; color: var(--text-muted); font-size: .78rem; }
+    .sug-item.ativo, .sug-item:hover { background: var(--primary-light); }
+    .sug-vazio { padding: 10px 14px; color: var(--text-muted); font-size: .85rem; }
+</style>
 <script>
-    document.getElementById('buscaProduto').addEventListener('input', function(e) {
-        var inputVal = this.value;
-        var options = document.getElementById('listaProdutos').options;
-        var hiddenInput = document.getElementById('produto_id');
-        
-        hiddenInput.value = ''; // Limpa antes de checar
-        
-        for (var i = 0; i < options.length; i++) {
-            // Verifica se bate o nome inteiro ou se o leitor USB bipou só o código SKU no início
-            if (options[i].value === inputVal || options[i].value.startsWith(inputVal + " -")) {
-                hiddenInput.value = options[i].getAttribute('data-id');
-                if (options[i].value !== inputVal) {
-                    this.value = options[i].value; // Autocompleta visualmente o nome da peça!
-                }
-                break;
-            }
+    (function () {
+        var campo = document.getElementById('buscaProduto');
+        var oculto = document.getElementById('produto_id');
+        var caixa = document.getElementById('sugestoesProduto');
+        var itens = Array.prototype.map.call(document.querySelectorAll('#listaProdutos [data-id]'), function (e) {
+            return { id: e.getAttribute('data-id'), v: e.getAttribute('data-v') };
+        });
+        var ativo = -1, atuais = [];
+
+        function escolher(it) { campo.value = it.v; oculto.value = it.id; fechar(); }
+        function fechar() { caixa.hidden = true; caixa.innerHTML = ''; ativo = -1; atuais = []; }
+        function marcar() {
+            Array.prototype.forEach.call(caixa.children, function (el, i) { el.classList.toggle('ativo', i === ativo); });
+            if (caixa.children[ativo]) caixa.children[ativo].scrollIntoView({ block: 'nearest' });
         }
-    });
+        function mostrar(termo) {
+            var t = termo.trim().toUpperCase();
+            if (!t) { fechar(); return; }
+            atuais = itens.filter(function (it) { return it.v.toUpperCase().indexOf(t) !== -1; }).slice(0, 8);
+            caixa.innerHTML = '';
+            if (!atuais.length) {
+                caixa.innerHTML = '<div class="sug-vazio">Nenhum produto encontrado.</div>';
+            } else {
+                atuais.forEach(function (it, i) {
+                    var d = document.createElement('div');
+                    d.className = 'sug-item'; d.setAttribute('role', 'option');
+                    var partes = it.v.split(' - ');
+                    d.textContent = partes.shift();
+                    var sm = document.createElement('small'); sm.textContent = partes.join(' - ');
+                    d.appendChild(sm);
+                    d.addEventListener('mousedown', function (ev) { ev.preventDefault(); escolher(it); });
+                    caixa.appendChild(d);
+                });
+            }
+            ativo = -1; caixa.hidden = false;
+        }
+
+        campo.addEventListener('input', function () {
+            var valor = this.value;
+            oculto.value = '';
+            // leitor USB: se bipou o código exato (ou o nome completo), seleciona na hora
+            for (var i = 0; i < itens.length; i++) {
+                if (itens[i].v === valor || itens[i].v.indexOf(valor + ' -') === 0) {
+                    oculto.value = itens[i].id;
+                    if (itens[i].v !== valor) this.value = itens[i].v;
+                    fechar();
+                    return;
+                }
+            }
+            mostrar(valor);
+        });
+        campo.addEventListener('keydown', function (ev) {
+            if (caixa.hidden || !atuais.length) return;
+            if (ev.key === 'ArrowDown') { ev.preventDefault(); ativo = (ativo + 1) % atuais.length; marcar(); }
+            else if (ev.key === 'ArrowUp') { ev.preventDefault(); ativo = (ativo - 1 + atuais.length) % atuais.length; marcar(); }
+            else if (ev.key === 'Enter' && ativo >= 0) { ev.preventDefault(); escolher(atuais[ativo]); }
+            else if (ev.key === 'Escape') { fechar(); }
+        });
+        campo.addEventListener('blur', function () { setTimeout(fechar, 120); });
+    })();
 </script>
 {% endblock %}
