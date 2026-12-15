@@ -71,13 +71,7 @@
 
             <div class="form-group" style="margin-top: 20px;">
                 <label class="{{ 'tm-lbl' if k else '' }}">Observações (Opcional)</label>
-                <input type="text" name="observacoes" {% if not k %}list="listaObs"{% endif %} class="form-input-std {{ 'tm-input' if k else '' }}" placeholder="Alguma observação sobre a devolução? Ex: Item com defeito." style="width: 100%; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
-                
-                <datalist id="listaObs">
-                    {% for obs in obs_historico %}
-                        <option value="{{ obs }}">
-                    {% endfor %}
-                </datalist>
+                <input type="text" name="observacoes" autocomplete="off" class="form-input-std {{ 'tm-input' if k else '' }}" placeholder="Alguma observação sobre a devolução? Ex: Item com defeito." style="width: 100%; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
             </div>
 
             <div class="{{ 'tm-actions' if k else 'actions' }}" style="margin-top: 30px;">
