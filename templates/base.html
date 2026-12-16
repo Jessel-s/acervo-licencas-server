@@ -250,7 +250,7 @@
                 <!-- Logo Marca -->
                 <a href="{{ url_for('dashboard') }}" class="brand-block" aria-label="Acervo TI - Gestão de ativos">
                     <span class="brand-emblem">
-                        <img src="{{ url_for('static', filename='favicon.png') }}" alt="Logo do Colégio de Vinhedo">
+                        <img src="{{ url_for('static', filename='favicon.png') }}" alt="Logo">
                     </span>
                     <span class="brand-copy">
                         <strong>Acervo TI</strong>
@@ -347,7 +347,7 @@
                             <div style="padding: 15px 15px 5px 15px; font-size: 0.7rem; font-weight: bold; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;">Módulo Premium</div>
                             <a href="{{ url_for('storeroom.dashboard') }}" class="{{ 'active' if request.endpoint == 'storeroom.dashboard' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">analytics</span> Painel de Estoque</a>
                             <a href="{{ url_for('storeroom.listar_produtos') }}" class="{{ 'active' if request.endpoint == 'storeroom.listar_produtos' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">category</span> Catálogo de Peças</a>
-                            <a href="{{ url_for('storeroom.historico') }}" class="{{ 'active' if request.endpoint == 'storeroom.historico' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">history</span> Histórico de Movimentações</a>
+                            <a href="{{ url_for('storeroom.historico') }}" class="{{ 'active' if request.endpoint == 'storeroom.historico' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">history</span> Movimentações</a>
                         </div>
                     </div>
                     {% endif %}

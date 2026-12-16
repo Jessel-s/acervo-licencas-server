@@ -30,6 +30,17 @@ def _queue_history_sync(record):
     except Exception:
         current_app.logger.exception('Falha ao registrar sincronizacao pendente do historico %s.', record.id)
 
+def _com_data_formatada(linha):
+    """Devolve a linha como dicionário, com data_fmt no formato dd/mm/aaaa hh:mm."""
+    d = linha._asdict()
+    bruto = str(d.get('data_fmt') or '')
+    try:
+        d['data_fmt'] = datetime.fromisoformat(bruto).strftime('%d/%m/%Y %H:%M')
+    except ValueError:
+        d['data_fmt'] = bruto
+    return d
+
+
 @maintenance_bp.route('/manutencao/dashboard')
 @permission_required('perm_chamados')
 def dashboard():
@@ -50,6 +61,8 @@ def dashboard():
         Problema.prioridade, Problema.tipo_problema,
         Problema.data_registro.label('data_fmt') # O template irá formatar
     ).filter(Problema.status == 'Aberto').order_by(Problema.data_registro.desc()).limit(5).all()
+
+    recentes = [_com_data_formatada(r) for r in recentes]
 
     return render_template('helpdesk_dashboard.html', 
                            abertos=abertos, 

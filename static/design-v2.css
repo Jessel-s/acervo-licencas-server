@@ -290,6 +290,9 @@ table.dataTable thead th {
     letter-spacing: -0.01em;
 }
 .dash-hero-text { margin: 0 0 1.1rem; color: #b8cacf; font-size: 1rem; }
+/* a regra de contraste do tema claro (style.css) forçava texto escuro sobre o fundo escuro do cabeçalho */
+body:not(.kiosk-mode) .content-wrapper .dash-hero .dash-hero-title { color: #ffffff !important; }
+body:not(.kiosk-mode) .content-wrapper .dash-hero .dash-hero-text { color: #b8cacf !important; }
 .dash-hero #sync-status {
     display: inline-flex !important;
     flex-wrap: wrap;

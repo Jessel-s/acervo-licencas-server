@@ -224,11 +224,15 @@ def handle_exception(e):
     from werkzeug.exceptions import HTTPException
     # Se for um erro normal de navegação (como página ou imagem não encontrada - 404), deixa o Flask cuidar
     if isinstance(e, HTTPException):
+        if e.code == 404 and not request.path.startswith('/static/'):
+            return render_template('erro.html', icone='search_off', titulo='Página não encontrada',
+                                   mensagem='O endereço acessado não existe. Volte ao início e tente novamente.'), 404
         return e
     # Grava o erro completo (Traceback) no arquivo de log
     app.logger.error(f"Erro não tratado capturado:\n{traceback.format_exc()}")
-    # Retorna uma mensagem amigável para o usuário em vez da tela branca do Flask
-    return "Ocorreu um erro interno no sistema. Por favor, contate o suporte e envie o arquivo 'sistema_erros.log'.", 500
+    # Mensagem amigável para o usuário em vez da tela branca do Flask
+    return render_template('erro.html', icone='error_outline', titulo='Algo deu errado',
+                           mensagem="Ocorreu um erro interno no sistema. Entre em contato com o suporte e envie o arquivo 'sistema_erros.log'."), 500
 
 # --- SISTEMA DE LICENÇA MODULAR E TRIAL ---
 def modulos_da_instalacao():

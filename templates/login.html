@@ -29,9 +29,7 @@
         .login-header { display: flex; flex-direction: column; align-items: center; margin-bottom: 2rem; }
         /* Ajuste da marca para fundo claro */
         .login-header .brand-text { color: var(--text-main); font-size: 2rem; }
-        .login-header .brand-symbol { width: 48px; height: 48px; margin-bottom: 10px; }
-        .login-header .brand-symbol::before { width: 24px; height: 24px; top: 12px; left: 12px; border-width: 3px; }
-        .login-header .brand-symbol::after { width: 12px; height: 12px; bottom: 12px; right: 12px; }
+        .login-header .brand-logo-login { width: 56px; height: 56px; margin-bottom: 12px; border-radius: 14px; object-fit: cover; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
         .login-header p { color: var(--text-muted); font-size: 0.875rem; }
         .pw-wrap { position: relative; }
         .pw-wrap input { padding-right: 44px; }
@@ -54,7 +52,7 @@
 
     <div class="login-card">
         <div class="login-header">
-            <div class="brand-symbol"></div>
+            <img class="brand-logo-login" src="{{ url_for('static', filename='favicon.png') }}" alt="Logo">
             <span class="brand-text">Acervo</span>
             <p>Entre com suas credenciais para continuar</p>
         </div>
