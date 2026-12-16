@@ -813,7 +813,7 @@ window.resgatarReservaKiosk = function(codigoLimpo) {
                             if (res.tipo === 'saida') {
                                 fetch('/api/iot/confirmar_saida', {
                                     method: 'POST',
-                                    headers: {'Content-Type': 'application/json'},
+                                    headers: {'Content-Type': 'application/json', 'X-CSRFToken': ((document.querySelector('meta[name="csrf-token"]') || {}).content || '')},
                                     body: JSON.stringify({agendamento_id: res.agendamento_id})
                                 }).then(r2 => r2.json()).then(out => {
                                     window.hideLoader();

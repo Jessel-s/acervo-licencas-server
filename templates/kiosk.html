@@ -270,7 +270,7 @@
                     body: JSON.stringify({username: user, password: pass})
                 }).then(res => res.json()).then(data => {
                     if (data.success) { sessionStorage.removeItem('kiosk_locked'); errorMsg.style.display = "none"; overlay.classList.remove('active'); idleTime = 0; } 
-                    else { errorMsg.innerText = "Credenciais inválidas!"; errorMsg.style.display = "block"; }
+                    else { errorMsg.innerText = data.msg || "Credenciais inválidas!"; errorMsg.style.display = "block"; }
                 }).catch(err => { errorMsg.innerText = "Erro de conexão!"; errorMsg.style.display = "block"; })
                 .finally(() => { btnUnlock.innerText = "Desbloquear"; btnUnlock.disabled = false; });
             };

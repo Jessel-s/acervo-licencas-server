@@ -1,0 +1,146 @@
+import unittest
+from unittest import mock
+
+import app
+import auth
+
+
+class RotasIotExigemLoginTests(unittest.TestCase):
+    """A API do totem/fechadura nao pode responder a quem nao entrou no sistema."""
+
+    rotas = (
+        ('get', '/api/iot/validar_reserva/AG000001'),
+        ('post', '/api/iot/confirmar_saida'),
+        ('post', '/api/iot/confirmar_devolucao'),
+        ('post', '/api/iot/devolucao_avulsa/00001'),
+        ('post', '/api/iot/devolucao_lote'),
+    )
+
+    def setUp(self):
+        self.csrf_anterior = app.app.config['WTF_CSRF_ENABLED']
+        app.app.config['WTF_CSRF_ENABLED'] = False
+        self.client = app.app.test_client()
+
+    def tearDown(self):
+        app.app.config['WTF_CSRF_ENABLED'] = self.csrf_anterior
+
+    def test_sem_sessao_responde_401_em_json(self):
+        for metodo, rota in self.rotas:
+            with self.subTest(rota=rota):
+                resposta = getattr(self.client, metodo)(rota, json={'agendamento_id': 1, 'ids': ['00001']} if metodo == 'post' else None)
+                self.assertEqual(resposta.status_code, 401)
+                corpo = resposta.get_json()
+                self.assertFalse(corpo['sucesso'])
+                self.assertFalse(corpo['autorizado'])
+
+    def test_com_sessao_a_consulta_funciona(self):
+        with self.client.session_transaction() as sessao:
+            sessao.update({'user_id': 1, 'username': 'admin', 'perm_kiosk': 1, 'modules': {'iot': True}})
+        resposta = self.client.get('/api/iot/validar_reserva/CODIGO-QUE-NAO-EXISTE')
+        self.assertEqual(resposta.status_code, 200)
+        self.assertFalse(resposta.get_json()['autorizado'])
+
+    def test_post_sem_token_csrf_e_recusado(self):
+        app.app.config['WTF_CSRF_ENABLED'] = True
+        with self.client.session_transaction() as sessao:
+            sessao.update({'user_id': 1, 'username': 'admin', 'perm_kiosk': 1, 'modules': {'iot': True}})
+        for metodo, rota in self.rotas[1:]:
+            with self.subTest(rota=rota):
+                self.assertEqual(self.client.post(rota, json={'ids': ['00001']}).status_code, 400)
+
+
+class CabecalhosDeSegurancaTests(unittest.TestCase):
+    def test_paginas_e_api_trazem_os_cabecalhos(self):
+        cliente = app.app.test_client()
+        for rota in ('/login', '/api/iot/validar_reserva/X', '/static/script.js'):
+            with self.subTest(rota=rota):
+                h = cliente.get(rota).headers
+                self.assertEqual(h['X-Frame-Options'], 'SAMEORIGIN')
+                self.assertEqual(h['X-Content-Type-Options'], 'nosniff')
+                self.assertIn("frame-ancestors 'self'", h['Content-Security-Policy'])
+                self.assertEqual(h['Referrer-Policy'], 'same-origin')
+                self.assertIn('camera=(self)', h['Permissions-Policy'])
+
+
+class LimiteDeTentativasTests(unittest.TestCase):
+    def setUp(self):
+        auth._login_falhas.clear()
+        self.csrf_anterior = app.app.config['WTF_CSRF_ENABLED']
+        app.app.config['WTF_CSRF_ENABLED'] = False
+
+    def tearDown(self):
+        auth._login_falhas.clear()
+        app.app.config['WTF_CSRF_ENABLED'] = self.csrf_anterior
+
+    def _contexto(self, ip='10.0.0.5'):
+        return app.app.test_request_context('/', environ_base={'REMOTE_ADDR': ip})
+
+    def test_bloqueia_na_quinta_falha_do_mesmo_usuario_e_computador(self):
+        with self._contexto():
+            for _ in range(auth.LOGIN_MAX_POR_USUARIO - 1):
+                auth.login_registrar_falha('Maria')
+                self.assertEqual(auth.login_segundos_bloqueado('maria'), 0)
+            auth.login_registrar_falha('MARIA')
+            espera = auth.login_segundos_bloqueado('maria')
+            self.assertGreater(espera, 0)
+            self.assertLessEqual(espera, auth.LOGIN_JANELA_SEGUNDOS + 1)
+
+    def test_outro_computador_nao_e_afetado(self):
+        with self._contexto('10.0.0.5'):
+            for _ in range(auth.LOGIN_MAX_POR_USUARIO):
+                auth.login_registrar_falha('maria')
+        with self._contexto('10.0.0.9'):
+            self.assertEqual(auth.login_segundos_bloqueado('maria'), 0)
+
+    def test_acerto_zera_as_falhas_do_usuario(self):
+        with self._contexto():
+            for _ in range(auth.LOGIN_MAX_POR_USUARIO - 1):
+                auth.login_registrar_falha('maria')
+            auth.login_limpar_falhas('maria')
+            for _ in range(auth.LOGIN_MAX_POR_USUARIO - 1):
+                auth.login_registrar_falha('maria')
+            self.assertEqual(auth.login_segundos_bloqueado('maria'), 0)
+
+    def test_libera_depois_da_janela(self):
+        with self._contexto():
+            for _ in range(auth.LOGIN_MAX_POR_USUARIO):
+                auth.login_registrar_falha('maria')
+            self.assertGreater(auth.login_segundos_bloqueado('maria'), 0)
+            adiante = auth._agora() + auth.LOGIN_JANELA_SEGUNDOS + 5
+            with mock.patch.object(auth, '_agora', return_value=adiante):
+                self.assertEqual(auth.login_segundos_bloqueado('maria'), 0)
+
+    def test_varios_usuarios_do_mesmo_computador_tambem_sao_limitados(self):
+        with self._contexto():
+            for i in range(auth.LOGIN_MAX_POR_ORIGEM):
+                auth.login_registrar_falha(f'usuario{i}')
+            self.assertGreater(auth.login_segundos_bloqueado('quem-nunca-errou'), 0)
+
+    def test_desbloqueio_do_totem_bloqueia_apos_tentativas_erradas(self):
+        cliente = app.app.test_client()
+        ultima = None
+        for _ in range(auth.LOGIN_MAX_POR_USUARIO + 1):
+            ultima = cliente.post('/api/kiosk_unlock', json={'username': 'nao-existe-xyz', 'password': 'errada'}).get_json()
+        self.assertFalse(ultima['success'])
+        self.assertIn('Muitas tentativas', ultima['msg'])
+
+    def test_saida_do_totem_bloqueia_apos_tentativas_erradas(self):
+        cliente = app.app.test_client()
+        for _ in range(auth.LOGIN_MAX_POR_USUARIO):
+            cliente.post('/api/kiosk_exit', json={'username': 'nao-existe-xyz', 'password': 'errada'})
+        corpo = cliente.post('/api/kiosk_exit', json={'username': 'nao-existe-xyz', 'password': 'errada'}).get_json()
+        self.assertIn('Muitas tentativas', corpo['msg'])
+
+    def test_tela_de_login_bloqueia_apos_tentativas_erradas(self):
+        cliente = app.app.test_client()
+        html = ''
+        # Sem rede: o teste nunca deve falar com o Supabase de verdade.
+        with mock.patch.object(auth, 'sign_in_with_supabase', side_effect=Exception('Invalid login credentials')), \
+                mock.patch('app.get_license_info', return_value=('VALID', 30, {})):
+            for _ in range(auth.LOGIN_MAX_POR_USUARIO + 1):
+                html = cliente.post('/login', data={'username': 'nao-existe-xyz', 'password': 'errada'}).get_data(as_text=True)
+        self.assertIn('Muitas tentativas', html)
+
+
+if __name__ == '__main__':
+    unittest.main()

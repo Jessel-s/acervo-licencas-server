@@ -23,7 +23,7 @@ import threading
 import urllib.request # Importação já existe
 from cryptography.fernet import Fernet, InvalidToken
 
-from auth import auth_bp, login_required, permission_required, kiosk_unlock, kiosk_exit
+from auth import auth_bp, login_required, api_login_required, permission_required, kiosk_unlock, kiosk_exit
 from inventory import inventory_bp
 from movements import movements_bp # Importa o novo Blueprint de Movimentações
 from maintenance import maintenance_bp # Importa o novo Blueprint de Manutenção
@@ -380,6 +380,19 @@ def dated_url_for(endpoint, **values):
                 pass
     from flask import url_for as flask_url_for
     return flask_url_for(endpoint, **values)
+
+@app.after_request
+def cabecalhos_de_seguranca(resposta):
+    """Proteções do navegador: impedem que o sistema seja aberto dentro de outra página
+    (clickjacking) e que o navegador "adivinhe" tipos de arquivo. A câmera continua liberada
+    para a leitura de QR Code."""
+    resposta.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+    resposta.headers.setdefault('Content-Security-Policy', "frame-ancestors 'self'")
+    resposta.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    resposta.headers.setdefault('Referrer-Policy', 'same-origin')
+    resposta.headers.setdefault('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()')
+    return resposta
+
 
 @app.before_request
 def check_license_access():
@@ -1230,6 +1243,7 @@ def historico_agendamentos():
 
 # --- API IoT (CARRINHO INTELIGENTE) ---
 @app.route('/api/iot/validar_reserva/<string:codigo>')
+@api_login_required
 def iot_validar_reserva(codigo):
     agendamento = Agendamento.query.filter(
         Agendamento.codigo_reserva == codigo.upper(),
@@ -1266,7 +1280,7 @@ def iot_validar_reserva(codigo):
     }
 
 @app.route('/api/iot/confirmar_saida', methods=['POST'])
-@csrf.exempt
+@api_login_required
 def iot_confirmar_saida():
     data = request.get_json()
     if not data or 'agendamento_id' not in data:
@@ -1319,7 +1333,7 @@ def iot_confirmar_saida():
     }
 
 @app.route('/api/iot/confirmar_devolucao', methods=['POST'])
-@csrf.exempt
+@api_login_required
 def iot_confirmar_devolucao():
     data = request.get_json()
     if not data or 'agendamento_id' not in data:
@@ -1355,7 +1369,7 @@ def iot_confirmar_devolucao():
     return {"sucesso": True, "rele_acionado": rele_acionado, "mensagem": "Devolução registrada." if rele_acionado else "Devolução registrada, mas o ESP32 não confirmou a abertura da fechadura."}
 
 @app.route('/api/iot/devolucao_avulsa/<string:asset_id>', methods=['POST'])
-@csrf.exempt
+@api_login_required
 def iot_devolucao_avulsa(asset_id):
     notebook = db.session.get(Ativo, asset_id) # MODERNIZADO
 
@@ -1382,7 +1396,7 @@ def iot_devolucao_avulsa(asset_id):
             "slot": notebook.numero_carrinho}
 
 @app.route('/api/iot/devolucao_lote', methods=['POST'])
-@csrf.exempt
+@api_login_required
 def iot_devolucao_lote():
     data = request.get_json(silent=True)
     if not data or 'ids' not in data:

@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, g, jsonify
 import os
+import threading
 import time
 from werkzeug.security import check_password_hash, generate_password_hash
 from functools import wraps
@@ -20,6 +21,61 @@ auth_bp = Blueprint('auth', __name__)
 
 class DeviceTenantMismatchError(Exception):
     pass
+
+
+# --- Limite de tentativas de senha (login, desbloqueio e saída do totem) ---
+# Conta só as falhas recentes. Cada usuário+computador tem 5 tentativas a cada 15 minutos;
+# um mesmo computador da rede tem 20 (cobre quem testa vários usuários). Fica na memória:
+# reiniciar o sistema zera, o que é aceitável para uma proteção contra adivinhação.
+LOGIN_MAX_POR_USUARIO = 5
+LOGIN_MAX_POR_ORIGEM = 20
+LOGIN_JANELA_SEGUNDOS = 15 * 60
+_login_falhas = {}
+_login_lock = threading.Lock()
+
+
+def _chaves_tentativa(username):
+    origem = request.remote_addr or '?'
+    return (f"u|{(username or '').strip().lower()}|{origem}", f"o|{origem}")
+
+
+def _agora():
+    return time.monotonic()
+
+
+def login_segundos_bloqueado(username):
+    """0 se pode tentar; senão, quantos segundos faltam para a próxima tentativa."""
+    agora = _agora()
+    restante = 0
+    with _login_lock:
+        for chave, limite in zip(_chaves_tentativa(username), (LOGIN_MAX_POR_USUARIO, LOGIN_MAX_POR_ORIGEM)):
+            instantes = [t for t in _login_falhas.get(chave, []) if agora - t < LOGIN_JANELA_SEGUNDOS]
+            _login_falhas[chave] = instantes
+            if len(instantes) >= limite:
+                restante = max(restante, int(LOGIN_JANELA_SEGUNDOS - (agora - instantes[len(instantes) - limite])) + 1)
+        if not _login_falhas.get(_chaves_tentativa(username)[0]):
+            _login_falhas.pop(_chaves_tentativa(username)[0], None)
+    return restante
+
+
+def login_registrar_falha(username):
+    agora = _agora()
+    with _login_lock:
+        for chave in _chaves_tentativa(username):
+            _login_falhas.setdefault(chave, []).append(agora)
+        if len(_login_falhas) > 5000:  # nunca cresce sem limite
+            for chave in [c for c, v in _login_falhas.items() if not v or agora - v[-1] >= LOGIN_JANELA_SEGUNDOS]:
+                _login_falhas.pop(chave, None)
+
+
+def login_limpar_falhas(username):
+    with _login_lock:
+        _login_falhas.pop(_chaves_tentativa(username)[0], None)
+
+
+def _mensagem_bloqueio(segundos):
+    minutos = max(1, (segundos + 59) // 60)
+    return f"Muitas tentativas. Aguarde {minutos} minuto{'s' if minutos != 1 else ''} e tente de novo."
 
 
 # --- "Esqueci minha senha": limite local de pedidos (além do limite do próprio Supabase) ---
@@ -90,6 +146,16 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
+def api_login_required(f):
+    """Como login_required, mas para rotas de API: responde 401 em JSON (sem redirecionar)."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'user_id' not in session:
+            return jsonify({"sucesso": False, "autorizado": False, "mensagem": "Sessão expirada. Entre novamente."}), 401
+        return f(*args, **kwargs)
+    return decorated_function
+
+
 def permission_required(permission):
     def decorator(f):
         @wraps(f)
@@ -156,6 +222,11 @@ def login():
         username = request.form['username']
         password = request.form['password']
 
+        espera = login_segundos_bloqueado(username)
+        if espera:
+            flash(_mensagem_bloqueio(espera), 'error')
+            return render_template('login.html')
+
         # Primeiro tenta autenticar no Supabase quando configurado.
         if sign_in_with_supabase is not None:
             try:
@@ -171,6 +242,7 @@ def login():
                     supabase_result['refresh_token'],
                 )
 
+                login_limpar_falhas(username)
                 session.clear()
                 session.permanent = True
                 session['user_id'] = supabase_result['user_id']
@@ -198,6 +270,7 @@ def login():
         user = Usuario.query.filter_by(username=username).first()
 
         if user and check_password_hash(user.password, password):
+            login_limpar_falhas(username)
             user.last_login = datetime.now()
             db.session.commit()
             try:
@@ -236,6 +309,7 @@ def login():
                 return redirect(next_url)
             return redirect(url_for('dashboard'))
         else:
+            login_registrar_falha(username)
             flash('E-mail/usuário ou senha inválidos. Para contas criadas pela Central, use o e-mail de acesso do administrador, não o e-mail comercial.', 'error')
 
     return render_template('login.html')
@@ -247,8 +321,12 @@ def kiosk_unlock():
         return jsonify({"success": False})
     username = data.get('username')
     password = data.get('password')
+    espera = login_segundos_bloqueado(username)
+    if espera:
+        return jsonify({"success": False, "msg": _mensagem_bloqueio(espera)})
     user = Usuario.query.filter_by(username=username).first()
-    if user and check_password_hash(user.password, password):
+    if user and check_password_hash(user.password, password or ''):
+        login_limpar_falhas(username)
         # ATUALIZA O HORÁRIO DO ÚLTIMO LOGIN
         user.last_login = datetime.now()
         db.session.commit()
@@ -266,6 +344,7 @@ def kiosk_unlock():
         session['perm_almoxarifado'] = user.perm_almoxarifado
 
         return jsonify({"success": True})
+    login_registrar_falha(username)
     return jsonify({"success": False})
 
 @auth_bp.route('/api/kiosk_exit', methods=['POST'])
@@ -276,8 +355,12 @@ def kiosk_exit():
         return jsonify({"success": False, "msg": "Dados vazios"})
     username = data.get('username')
     password = data.get('password')
+    espera = login_segundos_bloqueado(username)
+    if espera:
+        return jsonify({"success": False, "msg": _mensagem_bloqueio(espera)})
     user = Usuario.query.filter_by(username=username).first()
-    if user and check_password_hash(user.password, password):
+    if user and check_password_hash(user.password, password or ''):
+        login_limpar_falhas(username)
         if user.perm_config:
             # ATUALIZA O HORÁRIO DO ÚLTIMO LOGIN
             user.last_login = datetime.now()
@@ -301,6 +384,7 @@ def kiosk_exit():
             return jsonify({"success": True})
         else:
             return jsonify({"success": False, "msg": "Apenas Administradores podem desligar o Totem."})
+    login_registrar_falha(username)
     return jsonify({"success": False, "msg": "Credenciais inválidas."})
 
 @auth_bp.route('/api/current_user')
