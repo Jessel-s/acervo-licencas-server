@@ -354,13 +354,17 @@
 
                     {% set lic_status = g.get('license_status') %}
                     {% set lic_dias = g.get('days_left') %}
+                    {% set lic_sem_conf = g.get('license_sem_confirmar') or 0 %}
                     {% if lic_status %}
-                    <div class="nav-license {{ 'aviso' if (lic_status == 'TRIAL' or (lic_status == 'VALID' and lic_dias is not none and lic_dias <= 15)) else ('erro' if lic_status in ['EXPIRED', 'INVALID'] else '') }}">
+                    <div class="nav-license {{ 'aviso' if (lic_status == 'TRIAL' or (lic_status == 'VALID' and ((lic_dias is not none and lic_dias <= 15) or lic_sem_conf >= 1))) else ('erro' if lic_status in ['EXPIRED', 'INVALID'] else '') }}">
                         <span class="material-icons-round nav-license-ic">{{ 'verified_user' if lic_status == 'VALID' else ('hourglass_top' if lic_status == 'TRIAL' else 'gpp_maybe') }}</span>
                         <span class="nav-license-txt">
                             {% if lic_status == 'TRIAL' %}
                                 <strong>Período de teste</strong>
                                 <small>{{ lic_dias }} dia{{ '' if lic_dias == 1 else 's' }} restante{{ '' if lic_dias == 1 else 's' }}</small>
+                            {% elif lic_status == 'VALID' and lic_sem_conf >= 1 %}
+                                <strong>Licença ativa</strong>
+                                <small>Sem confirmar há {{ lic_sem_conf }} dia{{ '' if lic_sem_conf == 1 else 's' }} (verifique a internet). Restam {{ g.get('license_tolerancia') }} dia(s) de tolerância</small>
                             {% elif lic_status == 'VALID' and lic_dias is not none and lic_dias <= 15 %}
                                 <strong>Licença ativa</strong>
                                 <small>{% if lic_dias == 0 %}Vence hoje{% else %}Vence em {{ lic_dias }} dia{{ '' if lic_dias == 1 else 's' }}{% endif %}</small>

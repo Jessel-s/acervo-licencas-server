@@ -9,6 +9,11 @@ import requests
 
 from database_local import LocalDatabase
 
+# Quantos dias o sistema continua liberado quando NAO consegue confirmar a licenca
+# (internet do cliente caiu, ou o servidor de licencas esta com problema).
+# So conta quando nao foi possivel perguntar; licenca vencida/revogada bloqueia na hora.
+DIAS_TOLERANCIA_OFFLINE = 7
+
 
 def obter_identificacao_computador() -> Dict[str, str]:
     """Identifica este computador para a trava de licença.
@@ -37,7 +42,7 @@ def obter_identificacao_computador() -> Dict[str, str]:
 
 
 class LicencaManager:
-    """Valida a licença do PDV com fallback local por até 3 dias."""
+    """Valida a licença do PDV com tolerância local de DIAS_TOLERANCIA_OFFLINE dias."""
 
     def __init__(
         self,
@@ -88,39 +93,49 @@ class LicencaManager:
 
         try:
             response = requests.post(url, json=payload, headers=headers, timeout=15)
-            if response.status_code != 200:
-                return {"ok": False, "valid": False, "mensagem": response.text}
-
-            data = response.json()
-            agora = datetime.now(timezone.utc)
-            data_expiracao = data.get("data_expiracao")
-
-            estado = self.db.get_estado(self.serial_pdv, self.chave_ativacao)
-            if estado:
-                self.db.atualizar_estado(
-                    self.serial_pdv,
-                    self.chave_ativacao,
-                    status="ativa" if data.get("valid") else "expirada",
-                    ultima_checagem=agora,
-                    ultima_validacao_sucesso=agora if data.get("valid") else None,
-                    data_expiracao=data_expiracao,
-                    bloqueado=0 if data.get("valid") else 1,
-                )
-            else:
-                self.db.salvar_estado(
-                    self.serial_pdv,
-                    self.chave_ativacao,
-                    self.colegio_id,
-                    status="ativa" if data.get("valid") else "expirada",
-                    ultima_checagem=agora,
-                    ultima_validacao_sucesso=agora if data.get("valid") else None,
-                    data_expiracao=data_expiracao,
-                    bloqueado=0 if data.get("valid") else 1,
-                )
-
-            return data
         except Exception as exc:
-            return {"ok": False, "valid": False, "mensagem": str(exc)}
+            # Sem resposta (internet, DNS, tempo esgotado): nao e decisao sobre a licenca.
+            return {"ok": False, "valid": False, "indisponivel": True, "mensagem": str(exc)}
+
+        try:
+            data = response.json()
+        except Exception:
+            data = None
+        if not isinstance(data, dict):
+            data = {}
+
+        # Erro do servidor (5xx) ou resposta que nao traz "valid" (funcao ausente, projeto
+        # pausado, erro de configuracao) NAO significa licenca invalida: o cliente segue pela
+        # tolerancia. So bloqueia na hora quando o servidor diz claramente "valid: false".
+        if response.status_code >= 500 or "valid" not in data:
+            return {
+                "ok": False,
+                "valid": False,
+                "indisponivel": True,
+                "mensagem": (response.text or "")[:300],
+            }
+
+        valido = bool(data.get("valid")) and response.status_code == 200
+        data["valid"] = valido
+        agora = datetime.now(timezone.utc)
+        data_expiracao = data.get("data_expiracao")
+
+        try:
+            campos = dict(
+                status="ativa" if valido else "expirada",
+                ultima_checagem=agora,
+                ultima_validacao_sucesso=agora if valido else None,
+                data_expiracao=data_expiracao,
+                bloqueado=0 if valido else 1,
+            )
+            if self.db.get_estado(self.serial_pdv, self.chave_ativacao):
+                self.db.atualizar_estado(self.serial_pdv, self.chave_ativacao, **campos)
+            else:
+                self.db.salvar_estado(self.serial_pdv, self.chave_ativacao, self.colegio_id, **campos)
+        except Exception:
+            pass  # a resposta do servidor vale mesmo se o estado local nao puder ser gravado
+
+        return data
 
     def validar_licenca_local(self) -> bool:
         estado = self.db.get_estado(self.serial_pdv, self.chave_ativacao)
@@ -134,7 +149,7 @@ class LicencaManager:
         try:
             data_ultima = datetime.fromisoformat(ultima_validacao.replace("Z", "+00:00"))
             agora = datetime.now(timezone.utc)
-            limite = data_ultima + timedelta(days=3)
+            limite = data_ultima + timedelta(days=DIAS_TOLERANCIA_OFFLINE)
 
             if agora <= limite:
                 return True
@@ -168,5 +183,19 @@ class LicencaManager:
     def verificar(self) -> bool:
         if self._online_status():
             resultado = self.validar_licenca_online()
+            if resultado.get("indisponivel"):
+                return self.validar_licenca_local()
             return bool(resultado.get("valid"))
         return self.validar_licenca_local()
+
+    def dias_sem_confirmar(self) -> int:
+        """Dias inteiros desde a ultima confirmacao da licenca (0 se confirmou hoje ou nunca)."""
+        estado = self.db.get_estado(self.serial_pdv, self.chave_ativacao)
+        ultima = (estado or {}).get("ultima_validacao_sucesso")
+        if not ultima:
+            return 0
+        try:
+            data = datetime.fromisoformat(ultima.replace("Z", "+00:00"))
+            return max(0, (datetime.now(timezone.utc) - data).days)
+        except Exception:
+            return 0

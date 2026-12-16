@@ -29,8 +29,9 @@ class LicencaManagerOfflineTests(unittest.TestCase):
 
         self.assertTrue(self.manager.validar_licenca_local())
 
-    def test_offline_after_three_days_is_blocked(self):
-        old_date = datetime.now(timezone.utc) - timedelta(days=4)
+    def test_offline_after_tolerance_is_blocked(self):
+        from licenca_manager import DIAS_TOLERANCIA_OFFLINE
+        old_date = datetime.now(timezone.utc) - timedelta(days=DIAS_TOLERANCIA_OFFLINE + 1)
 
         self.db.salvar_estado(
             serial_pdv='PDV-TESTE-001',
@@ -43,6 +44,85 @@ class LicencaManagerOfflineTests(unittest.TestCase):
         )
 
         self.assertFalse(self.manager.validar_licenca_local())
+
+    # ---- Erro do servidor x licenca realmente invalida ----
+    def _estado(self, dias):
+        quando = datetime.now(timezone.utc) - timedelta(days=dias)
+        self.db.salvar_estado(
+            serial_pdv='PDV-TESTE-001', chave_ativacao='LIC-TESTE-123', colegio_id='colegio-123',
+            status='ativa', ultima_checagem=quando, ultima_validacao_sucesso=quando, bloqueado=0,
+        )
+
+    def _resposta(self, status, corpo):
+        class R:
+            status_code = status
+            text = str(corpo)
+
+            def json(self_inner):
+                if isinstance(corpo, Exception):
+                    raise corpo
+                return corpo
+        return R()
+
+    def _verificar_com(self, resposta=None, erro=None):
+        self.manager.supabase_url = 'https://exemplo.supabase.co'
+        efeito = {'side_effect': erro} if erro else {'return_value': resposta}
+        with patch.object(self.manager, '_online_status', return_value=True), \
+                patch('licenca_manager.requests.post', **efeito):
+            return self.manager.verificar()
+
+    def test_tolerancia_padrao_e_de_sete_dias(self):
+        from licenca_manager import DIAS_TOLERANCIA_OFFLINE
+        self.assertEqual(DIAS_TOLERANCIA_OFFLINE, 7)
+        self._estado(6)
+        self.assertTrue(self.manager.validar_licenca_local())
+
+    def test_erro_500_do_servidor_nao_bloqueia_dentro_da_tolerancia(self):
+        self._estado(1)
+        self.assertTrue(self._verificar_com(self._resposta(500, {'ok': False, 'mensagem': 'Erro interno'})))
+
+    def test_erro_500_com_valid_false_tambem_e_so_indisponibilidade(self):
+        self._estado(1)
+        self.assertTrue(self._verificar_com(self._resposta(500, {'ok': False, 'valid': False})))
+
+    def test_funcao_ausente_ou_projeto_pausado_nao_bloqueia(self):
+        self._estado(1)
+        self.assertTrue(self._verificar_com(self._resposta(404, {'code': 'NOT_FOUND'})))
+        self.assertTrue(self._verificar_com(self._resposta(401, {'msg': 'Invalid JWT'})))
+        self.assertTrue(self._verificar_com(self._resposta(200, ValueError('html'))))
+
+    def test_tempo_esgotado_nao_bloqueia_dentro_da_tolerancia(self):
+        self._estado(2)
+        self.assertTrue(self._verificar_com(erro=TimeoutError('timeout')))
+
+    def test_erro_do_servidor_apos_a_tolerancia_bloqueia(self):
+        self._estado(8)
+        self.assertFalse(self._verificar_com(self._resposta(500, {'ok': False})))
+
+    def test_licenca_vencida_ou_revogada_bloqueia_na_hora(self):
+        self._estado(0)
+        self.assertFalse(self._verificar_com(self._resposta(200, {'ok': True, 'valid': False})))
+        estado = self.db.get_estado('PDV-TESTE-001', 'LIC-TESTE-123')
+        self.assertEqual(estado['bloqueado'], 1)
+        self.assertIsNone(estado['ultima_validacao_sucesso'])
+        # sem internet logo depois: NAO volta a liberar pela tolerancia
+        self.assertFalse(self.manager.validar_licenca_local())
+
+    def test_licenca_nao_encontrada_ou_de_outro_colegio_bloqueia(self):
+        self._estado(0)
+        self.assertFalse(self._verificar_com(self._resposta(404, {'ok': False, 'valid': False})))
+        self._estado(0)
+        self.assertFalse(self._verificar_com(self._resposta(403, {'ok': False, 'valid': False})))
+
+    def test_confirmacao_valida_renova_a_data(self):
+        self._estado(5)
+        self.assertTrue(self._verificar_com(self._resposta(200, {'ok': True, 'valid': True, 'data_expiracao': None})))
+        self.assertEqual(self.manager.dias_sem_confirmar(), 0)
+
+    def test_dias_sem_confirmar(self):
+        self.assertEqual(self.manager.dias_sem_confirmar(), 0)
+        self._estado(3)
+        self.assertEqual(self.manager.dias_sem_confirmar(), 3)
 
     def test_identificacao_do_computador_e_estavel_e_e_hash(self):
         from licenca_manager import obter_identificacao_computador
