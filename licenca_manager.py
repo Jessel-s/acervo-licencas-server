@@ -16,6 +16,23 @@ from database_local import LocalDatabase
 # Depois deste número de dias sem confirmar, a lateral passa a mostrar um aviso (não bloqueia).
 DIAS_AVISO_SEM_CONFIRMAR = 7
 
+# O fim do contrato é respeitado mesmo offline (a data de vencimento fica guardada no
+# computador): lembrete nos últimos dias e uma carência depois do vencimento, para dar tempo
+# da renovação. Passada a carência, o sistema bloqueia até a licença ser renovada e confirmada.
+DIAS_AVISO_ANTES_VENCIMENTO = 7
+DIAS_CARENCIA_APOS_VENCIMENTO = 7
+
+
+def _interpretar_data(texto):
+    """Lê uma data ISO (com ou sem fuso) e devolve datetime em UTC; None se não houver/invalida."""
+    if not texto:
+        return None
+    try:
+        data = datetime.fromisoformat(str(texto).replace("Z", "+00:00"))
+    except Exception:
+        return None
+    return data if data.tzinfo else data.replace(tzinfo=timezone.utc)
+
 
 def obter_identificacao_computador() -> Dict[str, str]:
     """Identifica este computador para a trava de licença.
@@ -118,13 +135,22 @@ class LicencaManager:
             }
 
         valido = bool(data.get("valid")) and response.status_code == 200
-        data["valid"] = valido
         agora = datetime.now(timezone.utc)
         data_expiracao = data.get("data_expiracao")
 
+        # Contrato vencido há poucos dias: carência para renovar. Só vale para "vencida"
+        # de fato (data já passou); revogada, bloqueada, outro computador etc. bloqueiam na hora.
+        em_carencia = False
+        if not valido and response.status_code == 200 and data.get("status_licenca") == "expirada":
+            vencimento = _interpretar_data(data_expiracao)
+            if vencimento and vencimento < agora <= vencimento + timedelta(days=DIAS_CARENCIA_APOS_VENCIMENTO):
+                valido = em_carencia = True
+                data["carencia"] = True
+        data["valid"] = valido
+
         try:
             campos = dict(
-                status="ativa" if valido else "expirada",
+                status=("carencia" if em_carencia else "ativa") if valido else "expirada",
                 ultima_checagem=agora,
                 ultima_validacao_sucesso=agora if valido else None,
                 data_expiracao=data_expiracao,
@@ -145,7 +171,24 @@ class LicencaManager:
         estado = self.db.get_estado(self.serial_pdv, self.chave_ativacao)
         if not estado or estado.get("bloqueado"):
             return False
-        return bool(estado.get("ultima_validacao_sucesso"))
+        if not estado.get("ultima_validacao_sucesso"):
+            return False
+        # O fim do contrato vale mesmo sem internet (depois da carência).
+        vencimento = _interpretar_data(estado.get("data_expiracao"))
+        if vencimento and datetime.now(timezone.utc) > vencimento + timedelta(days=DIAS_CARENCIA_APOS_VENCIMENTO):
+            return False
+        return True
+
+    def carencia_dias_restantes(self):
+        """Se o contrato já venceu e está na carência: quantos dias faltam para bloquear (0 = último dia).
+        None se o contrato não está vencido (ou não há data de vencimento)."""
+        estado = self.db.get_estado(self.serial_pdv, self.chave_ativacao)
+        vencimento = _interpretar_data((estado or {}).get("data_expiracao"))
+        agora = datetime.now(timezone.utc)
+        if not vencimento or agora <= vencimento:
+            return None
+        limite = vencimento + timedelta(days=DIAS_CARENCIA_APOS_VENCIMENTO)
+        return max(0, int((limite - agora).total_seconds() // 86400))
 
     def obter_dias_restantes(self) -> int:
         estado = self.db.get_estado(self.serial_pdv, self.chave_ativacao)

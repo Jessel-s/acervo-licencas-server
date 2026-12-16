@@ -135,6 +135,67 @@ class LicencaManagerOfflineTests(unittest.TestCase):
         self._estado(3)
         self.assertEqual(self.manager.dias_sem_confirmar(), 3)
 
+    # ---- Fim do contrato: vale mesmo offline, com carencia ----
+    def _estado_com_vencimento(self, dias_para_vencer):
+        agora = datetime.now(timezone.utc)
+        self.db.salvar_estado(
+            serial_pdv='PDV-TESTE-001', chave_ativacao='LIC-TESTE-123', colegio_id='colegio-123',
+            status='ativa', ultima_checagem=agora, ultima_validacao_sucesso=agora, bloqueado=0,
+            data_expiracao=(agora + timedelta(days=dias_para_vencer)).isoformat(),
+        )
+
+    def test_offline_antes_do_vencimento_libera(self):
+        self._estado_com_vencimento(200)
+        self.assertTrue(self.manager.validar_licenca_local())
+        self.assertIsNone(self.manager.carencia_dias_restantes())
+
+    def test_offline_vencido_dentro_da_carencia_libera_e_conta_os_dias(self):
+        self._estado_com_vencimento(-3)
+        self.assertTrue(self.manager.validar_licenca_local())
+        self.assertEqual(self.manager.carencia_dias_restantes(), 3)
+
+    def test_offline_vencido_alem_da_carencia_bloqueia(self):
+        self._estado_com_vencimento(-8)
+        self.assertFalse(self.manager.validar_licenca_local())
+
+    def test_offline_sem_data_de_vencimento_libera(self):
+        self._estado(2)
+        self.assertTrue(self.manager.validar_licenca_local())
+        self.assertIsNone(self.manager.carencia_dias_restantes())
+
+    def _resp_vencida(self, dias_vencida, status_licenca='expirada'):
+        vencimento = (datetime.now(timezone.utc) - timedelta(days=dias_vencida)).isoformat()
+        return self._resposta(200, {'ok': True, 'valid': False, 'status_licenca': status_licenca, 'data_expiracao': vencimento})
+
+    def test_online_vencida_ha_poucos_dias_entra_em_carencia(self):
+        self._estado(1)
+        self.assertTrue(self._verificar_com(self._resp_vencida(3)))
+        estado = self.db.get_estado('PDV-TESTE-001', 'LIC-TESTE-123')
+        self.assertEqual(estado['status'], 'carencia')
+        self.assertEqual(estado['bloqueado'], 0)
+
+    def test_online_vencida_alem_da_carencia_bloqueia(self):
+        self._estado(1)
+        self.assertFalse(self._verificar_com(self._resp_vencida(8)))
+        self.assertFalse(self.manager.validar_licenca_local())
+
+    def test_online_revogada_bloqueia_na_hora_mesmo_com_contrato_recente(self):
+        self._estado(1)
+        self.assertFalse(self._verificar_com(self._resp_vencida(3, status_licenca='revogada')))
+
+    def test_online_recusada_com_vencimento_no_futuro_bloqueia(self):
+        # ex.: assinatura suspensa: a data ainda nao passou, entao nao e "carencia"
+        self._estado(1)
+        futuro = (datetime.now(timezone.utc) + timedelta(days=100)).isoformat()
+        resposta = self._resposta(200, {'ok': True, 'valid': False, 'status_licenca': 'expirada', 'data_expiracao': futuro})
+        self.assertFalse(self._verificar_com(resposta))
+
+    def test_renovacao_confirmada_volta_ao_normal(self):
+        self._estado_com_vencimento(-3)
+        futuro = (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()
+        self.assertTrue(self._verificar_com(self._resposta(200, {'ok': True, 'valid': True, 'data_expiracao': futuro})))
+        self.assertIsNone(self.manager.carencia_dias_restantes())
+
     def test_identificacao_do_computador_e_estavel_e_e_hash(self):
         from licenca_manager import obter_identificacao_computador
 

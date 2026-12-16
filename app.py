@@ -258,6 +258,7 @@ def get_saas_license_info():
         is_valid = manager.verificar()
         days_left = manager.obter_dias_restantes()
         app.config['LICENCA_DIAS_SEM_CONFIRMAR'] = manager.dias_sem_confirmar()
+        app.config['LICENCA_CARENCIA_RESTANTE'] = manager.carencia_dias_restantes()
         return ('VALID', days_left, SAAS_MODULES) if is_valid else ('EXPIRED', days_left, SAAS_MODULES)
     finally:
         local_db.close()
@@ -415,6 +416,9 @@ def check_license_access():
     from licenca_manager import DIAS_AVISO_SEM_CONFIRMAR
     g.license_sem_confirmar = app.config.get('LICENCA_DIAS_SEM_CONFIRMAR', 0)
     g.license_aviso_dias = DIAS_AVISO_SEM_CONFIRMAR
+    g.license_carencia = app.config.get('LICENCA_CARENCIA_RESTANTE')
+    from licenca_manager import DIAS_AVISO_ANTES_VENCIMENTO
+    g.license_aviso_vencimento = DIAS_AVISO_ANTES_VENCIMENTO
 
     # Mantém as rotas de recuperação disponíveis quando a licença expirou.
     allowed_endpoints = {
