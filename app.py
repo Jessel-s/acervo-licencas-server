@@ -1682,6 +1682,24 @@ def desligar_sistema():
     </html>
     """)
 
+def fechar_chrome_do_totem(user_dir):
+    """Encerra apenas os processos do Chrome que foram abertos com a pasta de perfil do totem.
+    Não usa taskkill por nome (isso derrubaria o Chrome pessoal do usuário)."""
+    import subprocess
+    pasta = os.path.basename(user_dir.rstrip('\\/')) or user_dir
+    comando = (
+        "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | "
+        f"Where-Object {{ $_.CommandLine -like '*{pasta}*' }} | "
+        "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+    )
+    try:
+        subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', comando],
+                       capture_output=True, timeout=20,
+                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except Exception:
+        app.logger.exception('Não foi possível fechar o Chrome antigo do totem; seguindo sem fechar.')
+
+
 if __name__ == '__main__':
     try:
         if os.name == 'nt':
@@ -1778,10 +1796,9 @@ if __name__ == '__main__':
                 # Fecha qualquer Chrome antigo do totem. Se ele ficar rodando,
                 # o novo comando só abre uma aba numa janela NORMAL (com barra
                 # de endereço), em vez de abrir em modo kiosk.
-                subprocess.run(
-                    ['taskkill', '/F', '/FI', 'IMAGENAME eq chrome.exe'],
-                    capture_output=True
-                )
+                # Fecha SÓ o Chrome do totem (o que usa a pasta C:\ChromeTotem). O Chrome pessoal
+                # do usuário, com as abas dele, nunca é fechado.
+                fechar_chrome_do_totem(user_dir)
                 time.sleep(1)
 
                 if totem_fixado:
