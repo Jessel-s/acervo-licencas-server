@@ -9,10 +9,12 @@ import requests
 
 from database_local import LocalDatabase
 
-# Quantos dias o sistema continua liberado quando NAO consegue confirmar a licenca
-# (internet do cliente caiu, ou o servidor de licencas esta com problema).
-# So conta quando nao foi possivel perguntar; licenca vencida/revogada bloqueia na hora.
-DIAS_TOLERANCIA_OFFLINE = 7
+# A falta de internet (ou um problema no servidor de licenças) NUNCA bloqueia o sistema:
+# quem já ativou continua trabalhando offline pelo tempo que for preciso e, quando a
+# conexão volta, tudo sincroniza. O sistema só bloqueia quando o servidor responde
+# claramente que a licença é inválida (vencida, revogada, de outro computador).
+# Depois deste número de dias sem confirmar, a lateral passa a mostrar um aviso (não bloqueia).
+DIAS_AVISO_SEM_CONFIRMAR = 7
 
 
 def obter_identificacao_computador() -> Dict[str, str]:
@@ -42,7 +44,7 @@ def obter_identificacao_computador() -> Dict[str, str]:
 
 
 class LicencaManager:
-    """Valida a licença do PDV com tolerância local de DIAS_TOLERANCIA_OFFLINE dias."""
+    """Valida a licença do PDV. Sem conseguir confirmar online, mantém o último resultado válido."""
 
     def __init__(
         self,
@@ -138,32 +140,12 @@ class LicencaManager:
         return data
 
     def validar_licenca_local(self) -> bool:
+        """Sem confirmação online: vale o último resultado. Quem já teve a licença confirmada
+        continua liberado; quem nunca ativou, ou foi recusado pelo servidor, não entra."""
         estado = self.db.get_estado(self.serial_pdv, self.chave_ativacao)
-        if not estado:
+        if not estado or estado.get("bloqueado"):
             return False
-
-        ultima_validacao = estado.get("ultima_validacao_sucesso")
-        if not ultima_validacao:
-            return False
-
-        try:
-            data_ultima = datetime.fromisoformat(ultima_validacao.replace("Z", "+00:00"))
-            agora = datetime.now(timezone.utc)
-            limite = data_ultima + timedelta(days=DIAS_TOLERANCIA_OFFLINE)
-
-            if agora <= limite:
-                return True
-
-            self.db.atualizar_estado(
-                self.serial_pdv,
-                self.chave_ativacao,
-                status="bloqueado",
-                ultima_checagem=agora,
-                bloqueado=1,
-            )
-            return False
-        except Exception:
-            return False
+        return bool(estado.get("ultima_validacao_sucesso"))
 
     def obter_dias_restantes(self) -> int:
         estado = self.db.get_estado(self.serial_pdv, self.chave_ativacao)

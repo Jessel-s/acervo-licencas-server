@@ -21,7 +21,7 @@ def main() -> int:
 
     try:
         if not manager.verificar():
-            print(f"[{datetime.utcnow().isoformat()}] PDV bloqueado: licença inválida ou sem checagem há mais de 3 dias.")
+            print(f"[{datetime.utcnow().isoformat()}] PDV bloqueado: licença inválida, recusada pelo servidor ou nunca ativada.")
             return 1
 
         print(f"[{datetime.utcnow().isoformat()}] Licença validada com sucesso.")

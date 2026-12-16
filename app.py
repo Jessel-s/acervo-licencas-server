@@ -412,9 +412,9 @@ def check_license_access():
     g.days_left = days
     g.modules = modules # Armazena os módulos disponíveis para esta requisição
     # Aviso discreto na lateral quando o sistema está há dias sem conseguir confirmar a licença.
-    from licenca_manager import DIAS_TOLERANCIA_OFFLINE
+    from licenca_manager import DIAS_AVISO_SEM_CONFIRMAR
     g.license_sem_confirmar = app.config.get('LICENCA_DIAS_SEM_CONFIRMAR', 0)
-    g.license_tolerancia = max(0, DIAS_TOLERANCIA_OFFLINE - g.license_sem_confirmar)
+    g.license_aviso_dias = DIAS_AVISO_SEM_CONFIRMAR
 
     # Mantém as rotas de recuperação disponíveis quando a licença expirou.
     allowed_endpoints = {

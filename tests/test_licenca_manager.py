@@ -29,9 +29,9 @@ class LicencaManagerOfflineTests(unittest.TestCase):
 
         self.assertTrue(self.manager.validar_licenca_local())
 
-    def test_offline_after_tolerance_is_blocked(self):
-        from licenca_manager import DIAS_TOLERANCIA_OFFLINE
-        old_date = datetime.now(timezone.utc) - timedelta(days=DIAS_TOLERANCIA_OFFLINE + 1)
+    def test_offline_nunca_bloqueia_por_tempo(self):
+        # 30 dias de ferias, 1 ano... sem internet o sistema segue liberado.
+        old_date = datetime.now(timezone.utc) - timedelta(days=400)
 
         self.db.salvar_estado(
             serial_pdv='PDV-TESTE-001',
@@ -43,7 +43,7 @@ class LicencaManagerOfflineTests(unittest.TestCase):
             bloqueado=0,
         )
 
-        self.assertFalse(self.manager.validar_licenca_local())
+        self.assertTrue(self.manager.validar_licenca_local())
 
     # ---- Erro do servidor x licenca realmente invalida ----
     def _estado(self, dias):
@@ -71,11 +71,20 @@ class LicencaManagerOfflineTests(unittest.TestCase):
                 patch('licenca_manager.requests.post', **efeito):
             return self.manager.verificar()
 
-    def test_tolerancia_padrao_e_de_sete_dias(self):
-        from licenca_manager import DIAS_TOLERANCIA_OFFLINE
-        self.assertEqual(DIAS_TOLERANCIA_OFFLINE, 7)
+    def test_aviso_comeca_com_sete_dias_sem_confirmar(self):
+        from licenca_manager import DIAS_AVISO_SEM_CONFIRMAR
+        self.assertEqual(DIAS_AVISO_SEM_CONFIRMAR, 7)
         self._estado(6)
         self.assertTrue(self.manager.validar_licenca_local())
+
+    def test_nunca_ativado_ou_recusado_pelo_servidor_nao_entra_offline(self):
+        self.assertFalse(self.manager.validar_licenca_local())  # sem estado: nunca ativou
+        self.db.salvar_estado(
+            serial_pdv='PDV-TESTE-001', chave_ativacao='LIC-TESTE-123', colegio_id='colegio-123',
+            status='expirada', ultima_checagem=datetime.now(timezone.utc),
+            ultima_validacao_sucesso=None, bloqueado=1,
+        )
+        self.assertFalse(self.manager.validar_licenca_local())
 
     def test_erro_500_do_servidor_nao_bloqueia_dentro_da_tolerancia(self):
         self._estado(1)
@@ -95,9 +104,11 @@ class LicencaManagerOfflineTests(unittest.TestCase):
         self._estado(2)
         self.assertTrue(self._verificar_com(erro=TimeoutError('timeout')))
 
-    def test_erro_do_servidor_apos_a_tolerancia_bloqueia(self):
-        self._estado(8)
-        self.assertFalse(self._verificar_com(self._resposta(500, {'ok': False})))
+    def test_volta_de_ferias_com_internet_fora_continua_trabalhando(self):
+        self._estado(30)
+        self.assertTrue(self._verificar_com(erro=TimeoutError('sem internet')))
+        self.assertTrue(self._verificar_com(self._resposta(500, {'ok': False})))
+        self.assertEqual(self.manager.dias_sem_confirmar(), 30)
 
     def test_licenca_vencida_ou_revogada_bloqueia_na_hora(self):
         self._estado(0)
