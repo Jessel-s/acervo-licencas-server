@@ -147,5 +147,35 @@ class LimiteDeTentativasTests(unittest.TestCase):
         self.assertIn('Muitas tentativas', html)
 
 
+
+class SemDependenciaDeInternetTests(unittest.TestCase):
+    """As telas nao podem carregar bibliotecas, fontes ou icones de sites externos."""
+
+    def test_templates_e_css_nao_apontam_para_cdn(self):
+        import glob
+        import re
+        proibidos = re.compile(r'https?://(fonts\.(googleapis|gstatic)\.com|cdn\.[\w.]+|cdnjs\.[\w.]+|unpkg\.com|code\.jquery\.com|ajax\.googleapis\.com)')
+        arquivos = glob.glob('templates/**/*.html', recursive=True) + glob.glob('static/*.css') + glob.glob('static/*.js')
+        achados = []
+        for caminho in arquivos:
+            with open(caminho, encoding='utf-8') as f:
+                for numero, linha in enumerate(f, 1):
+                    if proibidos.search(linha):
+                        achados.append(f'{caminho}:{numero}')
+        self.assertEqual(achados, [])
+
+    def test_arquivos_locais_referenciados_existem(self):
+        import glob
+        import os
+        import re
+        faltando = []
+        for caminho in glob.glob('templates/**/*.html', recursive=True):
+            with open(caminho, encoding='utf-8') as f:
+                for ref in re.findall(r"filename='(vendor/[^']+)'", f.read()):
+                    if not os.path.exists(os.path.join('static', ref)):
+                        faltando.append(f'{caminho}: {ref}')
+        self.assertEqual(faltando, [])
+
+
 if __name__ == '__main__':
     unittest.main()

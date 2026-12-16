@@ -102,7 +102,7 @@
     </div>
 </div>
 
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<script src="{{ url_for('static', filename='vendor/html5-qrcode/html5-qrcode-2.3.9.min.js') }}" type="text/javascript"></script>
 <script>
     let scannedItems = new Set();
     let localScanner = null;

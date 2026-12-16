@@ -95,7 +95,7 @@
         }
     </style>
     <!-- Biblioteca para gerar QR Code no navegador (sem pesar o servidor) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="{{ url_for('static', filename='vendor/qrcodejs/qrcode-1.0.0.min.js') }}"></script>
 </head>
 <body>
     <button class="print-btn" onclick="window.print()">

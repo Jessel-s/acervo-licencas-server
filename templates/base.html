@@ -11,21 +11,21 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='design-v2.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='kiosk-popups.css') }}">
     {% if request.args.get('kiosk') %}<link rel="stylesheet" href="{{ url_for('static', filename='totem-v3.css') }}">{% endif %}
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <link href="{{ url_for('static', filename='vendor/fonts/plex.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='vendor/fonts/material-icons-round.css') }}" rel="stylesheet">
     <!-- DataTables CSS (Estilo Profissional de Tabela) -->
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.1/css/buttons.dataTables.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/datatables/css/jquery.dataTables.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/datatables/css/buttons.dataTables.min.css') }}">
 
     <!-- jQuery e DataTables JS (Movido para o head para garantir carregamento correto) -->
-    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.4.1/js/dataTables.buttons.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/vfs_fonts.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.colVis.min.js"></script>
+    <script src="{{ url_for('static', filename='vendor/jquery/jquery-3.7.0.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/datatables/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/datatables/js/dataTables.buttons.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/jszip/jszip-3.10.1.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/pdfmake/pdfmake-0.1.53.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/pdfmake/vfs_fonts-0.1.53.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/datatables/js/buttons.html5.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/datatables/js/buttons.colVis.min.js') }}"></script>
     
     <!-- PADRONIZAÇÃO GLOBAL DE EXPORTAÇÃO (DATATABLES) -->
     <script>
@@ -121,10 +121,10 @@
     </script>
 
     <!-- SweetAlert2 (Alertas Bonitos) -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{{ url_for('static', filename='vendor/sweetalert2/sweetalert2.all-11.26.28.min.js') }}"></script>
     
     <!-- Leitor de Câmera Nativo (HTML5-QRCode) -->
-    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="{{ url_for('static', filename='vendor/html5-qrcode/html5-qrcode-2.3.9.min.js') }}"></script>
     
     <style>
     /* Estilos Locais Adicionais (Se necessário) */
