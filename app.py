@@ -1700,6 +1700,23 @@ def fechar_chrome_do_totem(user_dir):
         app.logger.exception('Não foi possível fechar o Chrome antigo do totem; seguindo sem fechar.')
 
 
+def impressao_digital_do_certificado(caminho_pem):
+    """Hash (SPKI, base64) do certificado local, no formato que o Chrome aceita em
+    --ignore-certificate-errors-spki-list. None se não for possível calcular."""
+    try:
+        import base64
+        import hashlib
+        from cryptography import x509
+        from cryptography.hazmat.primitives import serialization
+        with open(caminho_pem, 'rb') as arquivo:
+            certificado = x509.load_pem_x509_certificate(arquivo.read())
+        der = certificado.public_key().public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        return base64.b64encode(hashlib.sha256(der).digest()).decode()
+    except Exception:
+        return None
+
+
 def mostrar_aviso_ao_usuario(titulo, texto):
     """Janela de aviso simples do Windows, para quando o sistema não consegue nem abrir a tela."""
     try:
@@ -1825,6 +1842,12 @@ if __name__ == '__main__':
                 fechar_chrome_do_totem(user_dir)
                 time.sleep(1)
 
+                # O Chrome do sistema (perfil exclusivo C:\ChromeTotem) passa a confiar SOMENTE neste
+                # certificado local, então não aparece o aviso de "conexão não segura". Não altera
+                # o Windows nem o Chrome pessoal do usuário.
+                impressao_certificado = impressao_digital_do_certificado(cert_file)
+                arg_certificado = [f"--ignore-certificate-errors-spki-list={impressao_certificado}"] if impressao_certificado else []
+
                 if totem_fixado:
                     # Modo Totem: tela cheia travada (sem barra de endereço nem menu)
                     args = [
@@ -1834,6 +1857,7 @@ if __name__ == '__main__':
                         "--disable-pinch",              # evita zoom acidental por toque
                         "--overscroll-history-navigation=0",  # sem voltar/avancar por gesto
                         f"--user-data-dir={user_dir}",
+                        *arg_certificado,
                         url,
                     ]
                     escala = (os.environ.get('KIOSK_SCALE') or '0.75').strip()
@@ -1841,7 +1865,7 @@ if __name__ == '__main__':
                         args.insert(1, f"--force-device-scale-factor={escala}")
                 else:
                     # Modo normal: navegação livre, mas com impressão direta na impressora padrão
-                    args = ["--kiosk-printing", f"--user-data-dir={user_dir}", url]
+                    args = ["--kiosk-printing", f"--user-data-dir={user_dir}", *arg_certificado, url]
 
                 if os.path.exists(chrome_path): subprocess.Popen([chrome_path] + args)
                 elif os.path.exists(chrome_path_x86): subprocess.Popen([chrome_path_x86] + args)
