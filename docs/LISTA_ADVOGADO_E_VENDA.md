@@ -15,7 +15,8 @@ Perguntas para levar (os [CONFIRMAR] do rascunho):
 - Quanto tempo a cópia na nuvem fica guardada após o fim do contrato, e quando é excluída?
 - Qual o procedimento e o prazo para excluir dados do cliente quando ele pedir?
 - Preciso de encarregado (DPO)? Sou agente de pequeno porte (dispensa da ANPD)?
-- Como tratar a possibilidade de o cliente cadastrar dados de alunos menores de idade?
+- Como tratar a possibilidade de o cliente (escola) cadastrar dados de alunos menores de idade? E, para clientes empresa,
+  qual a base legal para registrar quais colaboradores usam cada equipamento?
 - Prazo e canal para comunicar incidente de segurança ao cliente.
 - Posso usar uso offline prolongado intencional como descumprimento contratual?
 - Troca de computador: prazo e custo.

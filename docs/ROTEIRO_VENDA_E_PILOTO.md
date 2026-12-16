@@ -3,31 +3,39 @@
 Guardado em 16/12/2026. Sugestão de condução, a ajustar com a prática. Preços e prazos são decisão sua.
 
 ## 1. Quem procurar primeiro
-- Escolas e colégios pequenos e médios que você já conhece (o primeiro cliente é por relacionamento).
-- Quem decide: diretor, coordenador administrativo ou responsável de TI. Quem usa: TI, biblioteca/
-  laboratório, almoxarifado, professores no totem.
-- Dor típica: "não sei onde estão os notebooks/tablets", "sumiu equipamento", "reserva feita em papel
-  ou planilha", "chamado de defeito se perde no WhatsApp", "controle de estoque de material".
+O sistema serve a qualquer organização que empresta equipamentos compartilhados. Dois públicos:
+- **Escolas e colégios** (notebooks, tablets, projetores): quem decide é diretor, coordenador ou TI;
+  quem usa é TI, biblioteca/laboratório, almoxarifado e professores no totem.
+- **Empresas** (coletores de dados, leitores de código de barras, tablets e celulares de campo, rádios,
+  notebooks, ferramentas, EPIs): quem decide é gerente de operações, logística, TI ou patrimônio; quem usa
+  é a TI, o almoxarifado e os supervisores/operadores que retiram e devolvem.
+Comece por quem você já conhece (o primeiro cliente é por relacionamento) e por UM público, para
+aprender a linguagem dele antes de abrir o segundo.
+- Dor típica na escola: "não sei onde estão os notebooks/tablets", "reserva em papel ou planilha".
+- Dor típica na empresa: "coletor some entre turnos", "ninguém sabe quem estava com o equipamento",
+  "falta de coletor no começo do turno", "equipamento quebrado sem registro", "controle de estoque".
+- Dor comum: "sumiu equipamento", "chamado de defeito se perde no WhatsApp".
 
 ## 2. Conversa inicial (10 min): descobrir antes de mostrar
 Perguntas:
-1. Quantos equipamentos (notebooks, tablets, projetores) a escola controla hoje? Como (papel, Excel)?
+1. Quantos equipamentos (notebooks, tablets, coletores, projetores...) a organização controla hoje? Como (papel, Excel)?
 2. Quem pega e devolve? Já perderam ou quebraram algo sem saber quem estava com ele?
-3. Como os professores reservam? E como avisam defeito?
+3. Como as pessoas reservam (professores, operadores, supervisores)? E como avisam defeito?
 4. Controlam estoque de material (cabos, toners, peças)?
-5. A internet da escola é estável? Os computadores onde ficariam são Windows?
+5. A internet do local é estável? Os computadores onde ficariam são Windows? Há mais de um turno ou unidade?
 6. Quem decide a compra e qual o orçamento? Em que época do ano compram?
 Anote as respostas: elas definem o que mostrar na demonstração.
 
 ## 3. Demonstração (20 min) na ordem da dor do cliente
 1. **Inventário:** equipamentos com etiqueta QR, status (disponível, em uso, manutenção), importação por Excel.
-2. **Totem (Saída Rápida / Devolução / Reserva):** professor pega e devolve sozinho; fica registrado
+2. **Totem (Saída Rápida / Devolução / Reserva):** o usuário (professor, operador ou supervisor) pega e devolve sozinho; fica registrado
    quem, quando e qual equipamento. Mostrar a devolução em lote.
 3. **Chamados:** professor registra o defeito no totem; a TI vê, prioriza e acompanha.
 4. **Almoxarifado:** entrada e saída de material, busca de produto.
 5. **Painel:** quantos disponíveis, em uso, em atraso, em manutenção.
 6. **Segurança e continuidade:** funciona sem internet; cópia de segurança; exporta os dados em planilha.
-Dica: demonstre com dados de exemplo, nunca com dados reais de outra escola.
+Dica: demonstre com dados de exemplo, nunca com dados reais de outro cliente. Para empresa, monte o exemplo com
+coletores/tablets e "Setor / Destino" (turno, linha, loja) em vez de turma.
 
 ## 4. Respostas para as dúvidas mais comuns (só o que é verdade)
 - "E se a internet cair?" → O sistema continua funcionando; os dados ficam no computador.

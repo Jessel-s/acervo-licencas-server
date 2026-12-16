@@ -5,7 +5,7 @@
 > Itens marcados com [CONFIRMAR] dependem de decisão sua ou de conferência.
 
 ## 1. Como o sistema funciona (para o contrato)
-- O Acervo TI é instalado no computador do cliente e funciona **localmente**: os dados do dia a dia
+- O Acervo TI atende escolas e empresas. É instalado no computador do cliente e funciona **localmente**: os dados do dia a dia
   ficam no banco do próprio computador (offline-first).
 - Uma **cópia dos dados é enviada para a nuvem** (Supabase) para sincronização e backup, separada por cliente
   (isolamento por escola/empresa).
@@ -39,7 +39,7 @@
 |---|---|---|
 | Nome/usuário e e-mail de operadores do sistema | Acesso e auditoria | Computador local e nuvem |
 | Senhas | Autenticação (armazenadas protegidas, não em texto aberto) | Local e nuvem |
-| Nome de quem retira/devolve equipamentos, turma, professor | Controle de empréstimo | Local e nuvem |
+| Nome de quem retira/devolve equipamentos e setor/destino (turma, turno, linha, loja) | Controle de empréstimo | Local e nuvem |
 | Equipamentos, histórico, chamados, estoque | Operação | Local e nuvem |
 | Identificação do computador (código resumido, não reversível) e serial/chave de licença | Vincular e validar a licença | Nuvem |
 | E-mail do contato do cliente | Envio de cupom/avisos de licença | Nuvem (serviço de e-mail terceirizado) |
@@ -52,6 +52,11 @@ e DNS da Central), serviço de envio de e-mail (Resend), GitHub (código, sem da
 
 **Incidentes:** definir canal e prazo de comunicação ao cliente em caso de incidente de segurança.
 [CONFIRMAR]
+
+**Diferença escola x empresa:** na escola, atenção a dados de **alunos menores de idade** (exigem mais
+cuidado); o sistema não pede dados de alunos, e o contrato deve proibir cadastrá-los. Na empresa, os
+titulares são colaboradores: avaliar com o advogado a base legal (execução de contrato de trabalho /
+interesse legítimo) e a política interna do cliente sobre registro de quem usa cada equipamento.
 
 ## 5. Segurança (para o anexo do contrato)
 - Acesso por login; limite de tentativas de senha; sessões protegidas.
