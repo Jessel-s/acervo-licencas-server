@@ -553,6 +553,29 @@
                 {% endif %}
             {% endwith %}
 
+            {% if licenca_bloqueada %}
+            <div class="alert-box alert-danger" style="display: block;">
+                <div class="alert-title">
+                    <span class="material-icons-round" style="font-size: 18px;">lock</span>
+                    <span>Licença vencida ou desativada</span>
+                </div>
+                <div>
+                    O uso do sistema está bloqueado. Se você já renovou, confirme abaixo (é preciso estar com internet
+                    e com a data e hora do computador corretas). Seus dados continuam guardados neste computador.
+                </div>
+                <form method="post" action="{{ url_for('licenca_verificar') }}" style="margin-top: 12px;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-submit" style="width: 100%;">
+                        <span class="material-icons-round">refresh</span>
+                        <span>Já renovei: verificar agora</span>
+                    </button>
+                </form>
+                <a href="{{ url_for('licenca_exportar') }}" style="display: block; margin-top: 10px; text-align: center; color: inherit; font-weight: 600;">
+                    Baixar meus dados (planilhas) — exige login de administrador
+                </a>
+            </div>
+            {% endif %}
+
             <!-- Form View -->
             <form id="form-ativacao" autocomplete="off" method="post" action="{{ url_for('ativacao_online') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

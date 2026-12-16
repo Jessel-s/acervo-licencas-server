@@ -34,6 +34,19 @@ def _interpretar_data(texto):
     return data if data.tzinfo else data.replace(tzinfo=timezone.utc)
 
 
+def _data_do_servidor(resposta):
+    """Hora oficial informada pelo servidor no cabeçalho 'Date' da resposta (None se não vier)."""
+    try:
+        bruto = resposta.headers.get("Date")
+        if not isinstance(bruto, str):
+            return None
+        from email.utils import parsedate_to_datetime
+        data = parsedate_to_datetime(bruto)
+        return data if data.tzinfo else data.replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
 def obter_identificacao_computador() -> Dict[str, str]:
     """Identifica este computador para a trava de licença.
 
@@ -135,7 +148,8 @@ class LicencaManager:
             }
 
         valido = bool(data.get("valid")) and response.status_code == 200
-        agora = datetime.now(timezone.utc)
+        # Com o servidor respondendo, a hora dele manda (relógio do computador pode estar errado).
+        agora = _data_do_servidor(response) or datetime.now(timezone.utc)
         data_expiracao = data.get("data_expiracao")
 
         # Contrato vencido há poucos dias: carência para renovar. Só vale para "vencida"
@@ -155,6 +169,7 @@ class LicencaManager:
                 ultima_validacao_sucesso=agora if valido else None,
                 data_expiracao=data_expiracao,
                 bloqueado=0 if valido else 1,
+                ultima_data_vista=agora.isoformat(),
             )
             if self.db.get_estado(self.serial_pdv, self.chave_ativacao):
                 self.db.atualizar_estado(self.serial_pdv, self.chave_ativacao, **campos)
@@ -164,6 +179,23 @@ class LicencaManager:
             pass  # a resposta do servidor vale mesmo se o estado local nao puder ser gravado
 
         return data
+
+    def _agora(self) -> datetime:
+        """Hora de referência das regras de vencimento: nunca anda para trás.
+        Se o relógio do computador for voltado (ou estiver errado para trás), vale a maior data
+        já vista, então não dá para ganhar dias mexendo na data. A cada confirmação do servidor
+        a referência é refeita com a hora oficial dele."""
+        real = datetime.now(timezone.utc)
+        try:
+            estado = self.db.get_estado(self.serial_pdv, self.chave_ativacao)
+            vista = _interpretar_data((estado or {}).get("ultima_data_vista"))
+            if vista and vista > real:
+                return vista
+            if estado and (vista is None or real - vista > timedelta(minutes=30)):
+                self.db.atualizar_estado(self.serial_pdv, self.chave_ativacao, ultima_data_vista=real.isoformat())
+        except Exception:
+            pass
+        return real
 
     def validar_licenca_local(self) -> bool:
         """Sem confirmação online: vale o último resultado. Quem já teve a licença confirmada
@@ -175,7 +207,7 @@ class LicencaManager:
             return False
         # O fim do contrato vale mesmo sem internet (depois da carência).
         vencimento = _interpretar_data(estado.get("data_expiracao"))
-        if vencimento and datetime.now(timezone.utc) > vencimento + timedelta(days=DIAS_CARENCIA_APOS_VENCIMENTO):
+        if vencimento and self._agora() > vencimento + timedelta(days=DIAS_CARENCIA_APOS_VENCIMENTO):
             return False
         return True
 
@@ -184,7 +216,7 @@ class LicencaManager:
         None se o contrato não está vencido (ou não há data de vencimento)."""
         estado = self.db.get_estado(self.serial_pdv, self.chave_ativacao)
         vencimento = _interpretar_data((estado or {}).get("data_expiracao"))
-        agora = datetime.now(timezone.utc)
+        agora = self._agora()
         if not vencimento or agora <= vencimento:
             return None
         limite = vencimento + timedelta(days=DIAS_CARENCIA_APOS_VENCIMENTO)
@@ -199,7 +231,7 @@ class LicencaManager:
             return 0
         try:
             dt_exp = datetime.fromisoformat(data_exp_str.replace("Z", "+00:00"))
-            agora = datetime.now(timezone.utc)
+            agora = self._agora()
             diff = (dt_exp - agora).total_seconds()
             return max(0, int(diff // 86400))
         except Exception:
@@ -221,6 +253,6 @@ class LicencaManager:
             return 0
         try:
             data = datetime.fromisoformat(ultima.replace("Z", "+00:00"))
-            return max(0, (datetime.now(timezone.utc) - data).days)
+            return max(0, (self._agora() - data).days)
         except Exception:
             return 0

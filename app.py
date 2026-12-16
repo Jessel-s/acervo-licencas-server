@@ -1,5 +1,5 @@
 # c:\DESENVOLVIMENTO\gestao_ativos_web\app.py
-from flask import Flask, render_template, render_template_string, request, redirect, url_for, flash, g, send_file, session, jsonify
+from flask import Flask, render_template, render_template_string, request, redirect, url_for, flash, g, send_file, session, jsonify, Response
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import event, func, or_, and_
@@ -422,7 +422,7 @@ def check_license_access():
 
     # Mantém as rotas de recuperação disponíveis quando a licença expirou.
     allowed_endpoints = {
-        'ativacao', 'ativacao_online', 'onboarding', 'concluir_onboarding', 'static', 'favicon',
+        'ativacao', 'ativacao_online', 'licenca_verificar', 'licenca_exportar', 'onboarding', 'concluir_onboarding', 'static', 'favicon',
         'auth.login', 'auth.logout', 'auth.esqueci_senha'
     }
     if request.endpoint in allowed_endpoints or request.path == '/ativacao':
@@ -1415,7 +1415,38 @@ def ativacao():
         serial_pdv=serial_env,
         colegio_id=colegio_env,
         supabase_configured=supabase_configured,
+        # Instalação já ativada cuja licença está bloqueada (vencida/revogada): mostra o painel de renovação.
+        licenca_bloqueada=bool(serial_env and colegio_env and getattr(g, 'license_status', None) == 'EXPIRED'),
     )
+
+
+@app.route('/licenca/verificar', methods=['POST'])
+def licenca_verificar():
+    """Botão "Já renovei": refaz a verificação da licença agora (sem esperar o intervalo normal)."""
+    status, _dias, _modulos = get_license_info(force_revalidate=True)
+    if status == 'VALID':
+        flash('Licença confirmada. Entre para continuar.', 'success')
+        return redirect(url_for('auth.login'))
+    flash('Ainda não foi possível confirmar a renovação. Verifique a internet e a data e hora do computador, '
+          'e confirme com o suporte se a renovação já foi registrada.', 'warning')
+    return redirect(url_for('ativacao'))
+
+
+@app.route('/licenca/exportar')
+@login_required
+@permission_required('perm_config')
+def licenca_exportar():
+    """Entrega os dados do cliente (planilhas) mesmo com a licença bloqueada. Só administradores."""
+    from exportar_dados import gerar_zip_de_dados
+    caminho = os.path.join(basedir, 'patrimonio_ti.db')
+    if not os.path.isfile(caminho):
+        flash('Não há dados locais para exportar neste computador.', 'warning')
+        return redirect(url_for('ativacao'))
+    conteudo = gerar_zip_de_dados(caminho)
+    nome = f"acervo-ti-dados-{datetime.now().strftime('%Y%m%d')}.zip"
+    app.logger.info('Exportação de dados feita por user_id=%s', session.get('user_id'))
+    return Response(conteudo, mimetype='application/zip',
+                    headers={'Content-Disposition': f'attachment; filename="{nome}"'})
 
 @app.route('/ativacao/online', methods=['POST'])
 def ativacao_online():

@@ -54,6 +54,56 @@ class RotasIotExigemLoginTests(unittest.TestCase):
                 self.assertEqual(self.client.post(rota, json={'ids': ['00001']}).status_code, 400)
 
 
+class LicencaBloqueadaTests(unittest.TestCase):
+    """Com a licenca vencida: renovar destrava sozinho e a exportacao de dados e so de administrador."""
+
+    def setUp(self):
+        self.csrf_anterior = app.app.config['WTF_CSRF_ENABLED']
+        app.app.config['WTF_CSRF_ENABLED'] = False
+        self.client = app.app.test_client()
+
+    def tearDown(self):
+        app.app.config['WTF_CSRF_ENABLED'] = self.csrf_anterior
+
+    def test_exportar_sem_login_vai_para_o_login_e_nao_entrega_nada(self):
+        with mock.patch('app.get_license_info', return_value=('EXPIRED', 0, {})):
+            resposta = self.client.get('/licenca/exportar')
+        self.assertEqual(resposta.status_code, 302)
+        self.assertIn('/login', resposta.headers['Location'])
+
+    def test_exportar_sem_ser_administrador_e_negado(self):
+        with self.client.session_transaction() as sessao:
+            sessao.update({'user_id': 5, 'username': 'comum', 'perm_config': False})
+        with mock.patch('app.get_license_info', return_value=('EXPIRED', 0, {})):
+            resposta = self.client.get('/licenca/exportar')
+        self.assertEqual(resposta.status_code, 302)
+        self.assertNotIn('zip', resposta.headers.get('Content-Type', ''))
+
+    def test_administrador_baixa_o_zip_mesmo_bloqueado(self):
+        with self.client.session_transaction() as sessao:
+            sessao.update({'user_id': 1, 'username': 'admin', 'perm_config': True})
+        with mock.patch('app.get_license_info', return_value=('EXPIRED', 0, {})), \
+             mock.patch('exportar_dados.gerar_zip_de_dados', return_value=b'PK-teste'), \
+             mock.patch('os.path.isfile', return_value=True):
+            resposta = self.client.get('/licenca/exportar')
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.mimetype, 'application/zip')
+        self.assertIn('acervo-ti-dados-', resposta.headers['Content-Disposition'])
+
+    def test_ja_renovei_com_licenca_confirmada_vai_para_o_login(self):
+        with mock.patch('app.get_license_info', return_value=('VALID', 300, {})) as gli:
+            resposta = self.client.post('/licenca/verificar')
+        self.assertEqual(resposta.status_code, 302)
+        self.assertIn('/login', resposta.headers['Location'])
+        gli.assert_any_call(force_revalidate=True)
+
+    def test_ja_renovei_sem_confirmacao_volta_para_a_ativacao(self):
+        with mock.patch('app.get_license_info', return_value=('EXPIRED', 0, {})):
+            resposta = self.client.post('/licenca/verificar')
+        self.assertEqual(resposta.status_code, 302)
+        self.assertIn('/ativacao', resposta.headers['Location'])
+
+
 class CabecalhosDeSegurancaTests(unittest.TestCase):
     def test_paginas_e_api_trazem_os_cabecalhos(self):
         cliente = app.app.test_client()

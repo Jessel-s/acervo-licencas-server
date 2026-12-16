@@ -196,6 +196,36 @@ class LicencaManagerOfflineTests(unittest.TestCase):
         self.assertTrue(self._verificar_com(self._resposta(200, {'ok': True, 'valid': True, 'data_expiracao': futuro})))
         self.assertIsNone(self.manager.carencia_dias_restantes())
 
+    # ---- Relogio do computador ----
+    def _com_vista(self, dias_para_vencer, vista_dias_a_frente):
+        """Contrato vence em N dias; a maior data ja vista esta X dias a frente de hoje."""
+        self._estado_com_vencimento(dias_para_vencer)
+        vista = datetime.now(timezone.utc) + timedelta(days=vista_dias_a_frente)
+        self.db.atualizar_estado('PDV-TESTE-001', 'LIC-TESTE-123', ultima_data_vista=vista.isoformat())
+
+    def test_relogio_voltado_nao_ganha_dias(self):
+        # Venceu ha 10 dias na data "real" (maior data vista), mas o relogio foi voltado 15 dias.
+        self._com_vista(-10 + 15, 0)  # vence em 5 dias pelo relogio voltado
+        self.db.atualizar_estado('PDV-TESTE-001', 'LIC-TESTE-123',
+                                 ultima_data_vista=(datetime.now(timezone.utc) + timedelta(days=15)).isoformat())
+        self.assertFalse(self.manager.validar_licenca_local())
+
+    def test_relogio_normal_registra_a_data_vista(self):
+        self._estado_com_vencimento(100)
+        self.assertTrue(self.manager.validar_licenca_local())
+        estado = self.db.get_estado('PDV-TESTE-001', 'LIC-TESTE-123')
+        self.assertIsNotNone(estado['ultima_data_vista'])
+
+    def test_confirmacao_do_servidor_refaz_a_referencia_com_a_hora_dele(self):
+        # relogio adiantado por engano: a data vista ficou no futuro; o servidor corrige.
+        self._com_vista(100, 400)
+        resposta = self._resposta(200, {'ok': True, 'valid': True,
+                                        'data_expiracao': (datetime.now(timezone.utc) + timedelta(days=100)).isoformat()})
+        resposta.headers = {'Date': 'Wed, 16 Dec 2026 12:00:00 GMT'}
+        self.assertTrue(self._verificar_com(resposta))
+        estado = self.db.get_estado('PDV-TESTE-001', 'LIC-TESTE-123')
+        self.assertTrue(estado['ultima_data_vista'].startswith('2026-12-16'))
+
     def test_identificacao_do_computador_e_estavel_e_e_hash(self):
         from licenca_manager import obter_identificacao_computador
 
