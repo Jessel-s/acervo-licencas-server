@@ -147,3 +147,33 @@ Contas rápidas (custo R$ 7.000 por estação):
 - Custo fixo de R$ 520 a R$ 850/mês. Com Essencial (R$ 149/mês, ~R$ 131 após imposto de 12%), o ponto de
   equilíbrio fica em 4 a 7 clientes; com Profissional (R$ 299, ~R$ 263 líquido), em 2 a 4 clientes.
 - Esse custo é compartilhado por TODOS os clientes: dobrar de 5 para 10 clientes não dobra o Supabase.
+
+## 10. Norte: o que vender e em que ordem (decisão de 16/12/2026)
+Princípio: **só vender o que está pronto, testado e que você consegue entregar e dar suporte.** Quem vende
+o que ainda não entrega herda o problema de "não entregue". Tudo que ainda estiver em teste é vendido como
+**piloto/beta, por escrito**, com preço de fundador e sem data prometida.
+
+Escada de ofertas:
+| Nível | O que é | Estado | Como vender |
+|---|---|---|---|
+| **1. Acervo TI (software)** | Ativos, agendamento, movimentação, chamados, almoxarifado. O responsável do setor faz agendamento, entrega e coleta. | Pronto | **Vender já** (Essencial/Profissional). |
+| **2. + Totem de autoatendimento** | Tela touch para retirar/devolver com código da reserva, ticket impresso. Sem fechadura. | Pronto em software; falta teste físico (tela vertical, impressão 80 mm) | Complemento, após teste físico no cliente piloto. |
+| **3. + Fechadura inteligente (IoT)** | Abre a porta/armário ao validar a reserva (Arduino + fechadura). | Falta teste físico (Saída Rápida com Arduino fechado) e roteiro de instalação | **Somente piloto** em 1 cliente amigo, com preço de fundador, até ficar provado. |
+
+Ordem sugerida:
+1. **Fase 1 (agora):** vender o nível 1. Sem hardware, sem visita, sem capital parado.
+2. **Fase 2:** escolher 1 cliente amigo para o piloto do totem + IoT (30 a 60 dias). Cobrar só o custo do
+   equipamento + implantação, e dizer claramente que é piloto.
+3. **Fase 3:** depois de 1 a 2 instalações bem-sucedidas, vender o nível 2 e 3 como módulos opcionais, com
+   preço de equipamento + instalação + mensalidade de suporte.
+
+Antes de vender IoT (checklist):
+- [ ] Teste físico completo: Saída Rápida com o Arduino fechado, falha de energia, queda de internet.
+- [ ] A fechadura abre em emergência/falta de energia? Há abertura manual (chave)? (segurança das pessoas)
+- [ ] Roteiro de instalação passo a passo e tempo de instalação medido.
+- [ ] Peças de reposição e prazo de troca; garantia (quem cobre e por quanto tempo).
+- [ ] Contrato do hardware (venda ou comodato) revisado pelo advogado.
+- [ ] Quem instala: você, parceiro técnico ou o cliente?
+
+No contrato/proposta: listar exatamente o que está incluído; o que for beta aparece escrito como beta;
+nunca prometer data para recurso futuro.
