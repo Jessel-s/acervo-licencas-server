@@ -1700,6 +1700,18 @@ def fechar_chrome_do_totem(user_dir):
         app.logger.exception('Não foi possível fechar o Chrome antigo do totem; seguindo sem fechar.')
 
 
+def mostrar_aviso_ao_usuario(titulo, texto):
+    """Janela de aviso simples do Windows, para quando o sistema não consegue nem abrir a tela."""
+    try:
+        if os.name == 'nt':
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(0, texto, titulo, 0x10)  # 0x10 = ícone de erro
+        else:
+            print(f'{titulo}: {texto}')
+    except Exception:
+        pass
+
+
 if __name__ == '__main__':
     try:
         if os.name == 'nt':
@@ -1851,3 +1863,11 @@ if __name__ == '__main__':
     except Exception as e:
         import traceback
         with open("erro_critico.txt", "w") as f: f.write(f"ERRO FATAL:\n{traceback.format_exc()}")
+        if type(e).__name__ == 'ErroAtualizacaoBanco':
+            mostrar_aviso_ao_usuario(
+                'Acervo TI',
+                'Não foi possível concluir a atualização do sistema.\n\n'
+                'Seus dados estão seguros e foram mantidos como estavam.\n'
+                'Feche esta mensagem e entre em contato com o suporte, informando o arquivo erro_critico.txt '
+                'que está na pasta do sistema.'
+            )

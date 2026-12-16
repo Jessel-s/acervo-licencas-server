@@ -3,6 +3,7 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
+import unittest.mock
 
 from sqlalchemy import Column, Integer, MetaData, String, Table
 
@@ -104,6 +105,14 @@ class BancoLocalTests(unittest.TestCase):
         c = sqlite3.connect(self.caminho)
         self.assertEqual(c.execute('SELECT modelo FROM ativos').fetchall(), [('Dell',)])
         c.close()
+
+
+class AvisoAoUsuarioTests(unittest.TestCase):
+    def test_aviso_nao_quebra_mesmo_sem_janela(self):
+        import app
+        with unittest.mock.patch('ctypes.windll', create=True) as windll:
+            windll.user32.MessageBoxW.side_effect = OSError('sem tela')
+            app.mostrar_aviso_ao_usuario('Acervo TI', 'texto')  # nao deve levantar excecao
 
 
 class ModelosReaisTests(unittest.TestCase):
