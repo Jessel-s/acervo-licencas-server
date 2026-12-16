@@ -38,7 +38,7 @@ tabela oficial. Valores em R$ marcados "(estimativa)" são meus, para você corr
 ## 2. Seus custos (estimativas para você corrigir)
 | Item | Custo | Fonte |
 |---|---|---|
-| Supabase Pro (1 projeto atende todos os clientes) | US$ 25/mês (~R$ 130 a 160) | Página do Supabase e comparadores |
+| Supabase Pro (1 projeto atende todos os clientes) | ~R$ 250/mês (valor informado por você; tabela do provedor: US$ 25 + impostos/câmbio) | Seu cálculo; página do Supabase |
 | Certificado de assinatura do `.exe` | ~US$ 129 a ~400/ano (≈ R$ 55 a 180/mês) | SSL.com e relato de usuário; exige token/hardware |
 | Domínio, e-mail, Cloudflare | ~R$ 20/mês (estimativa; confirmar) | |
 | Contador (empresa no Simples) | ~R$ 150 a 400/mês (estimativa) | Não pesquisado |
@@ -46,7 +46,7 @@ tabela oficial. Valores em R$ marcados "(estimativa)" são meus, para você corr
 | Impostos | MEI não vende software (só CNAE permitido); segue Simples como ME. Software costuma cair no Anexo V (~15,5%), podendo cair para o Anexo III (~6%) se a folha/pró-labore for ≥ 28% do faturamento (Fator R) | Resumo de guias contábeis; o contador calcula |
 | Seu tempo de suporte | o maior custo | veja abaixo |
 
-**Custo fixo mensal aproximado: R$ 400 a R$ 800** (sem contar o seu tempo). O custo por cliente adicional
+**Custo fixo mensal aproximado: R$ 520 a R$ 850** (com Supabase a R$ 250) (sem contar o seu tempo). O custo por cliente adicional
 é muito baixo (a infraestrutura é compartilhada); o que cresce com cada cliente é **suporte**.
 
 ## 3. A pergunta do "valor mínimo"
@@ -118,3 +118,32 @@ limite não é a tecnologia, é o seu tempo de suporte e de venda.
 - Certificado de assinatura de código: https://www.ssl.com/pt/products/software-integrity/code-signing/ov/
 - MEI/software e Simples: https://agilize.com.br/artigos/cnae-para-edicao-de-programas · https://www.contabeis.com.br/tudo-sobre/faturamento-mei
 - Precificação SaaS: https://sebraepr.com.br/comunidade/artigo/precificacao-saas-como-precificar-segmentando-nichos-de-clientes
+
+## 8. Hardware do totem (PDV físico): de quem é e como cobrar
+Atenção ao vocabulário, que deve ficar claro no contrato:
+- **Licença do sistema (um "PDV" no sistema):** direito de usar o software em UM computador. É sempre do
+  cliente por licença, mas o software continua sendo seu.
+- **Equipamento do totem (computador, tela, fechadura, Arduino):** é físico, tem custo (no seu caso ~R$ 7.000
+  por estação) e pode ser: (A) vendido, (B) cedido em comodato/locação, ou (C) híbrido.
+- O software roda em qualquer Windows; o totem completo é um produto opcional de valor mais alto.
+
+| Modelo | Como funciona | Prós | Contras |
+|---|---|---|---|
+| **A. Venda** | Cliente compra o equipamento (custo + 20% a 35%, ex.: R$ 8.500 a R$ 9.500) e paga a licença à parte | Recupera o capital na hora; sem risco de perda/dano; mais simples | Preço de entrada alto para o cliente; garantia e assistência por sua conta |
+| **B. Comodato/locação** | Equipamento fica seu; cliente paga mensalidade extra (R$ 7.000 / 36 meses ≈ R$ 195, mais risco e manutenção: ~R$ 250 a 300/mês) | Entrada baixa para o cliente; receita recorrente; cliente "preso" ao sistema | Capital parado (R$ 7 mil por cliente); risco de inadimplência, dano, perda; recolher o equipamento no fim |
+| **C. Híbrido** | Entrada de 30% a 40% + parcelas, ou venda parcelada com reserva de domínio | Reduz seu risco de capital | Exige contrato mais cuidadoso e cobrança de parcelas |
+
+Recomendação para o começo: **modelo A** (venda) nos primeiros clientes: você não prende capital nem
+assume risco de equipamento enquanto valida o produto. Use **B ou C** só com entrada paga, contrato próprio
+(cláusulas de guarda, dano, perda, multa e devolução; pergunte ao advogado) e depois de ter caixa.
+
+Contas rápidas (custo R$ 7.000 por estação):
+- Venda a R$ 9.000: margem R$ 2.000 (22%), antes de imposto sobre mercadoria e garantia.
+- Comodato a R$ 280/mês: R$ 7.000 recuperados em ~25 meses; contrato de 36 meses rende ~R$ 3.000 de sobra,
+  menos manutenção e risco.
+- Venda de equipamento é mercadoria, com tributação diferente de serviço/licença: falar com o contador.
+
+## 9. Preço do sistema com o seu custo atual (Supabase R$ 250)
+- Custo fixo de R$ 520 a R$ 850/mês. Com Essencial (R$ 149/mês, ~R$ 131 após imposto de 12%), o ponto de
+  equilíbrio fica em 4 a 7 clientes; com Profissional (R$ 299, ~R$ 263 líquido), em 2 a 4 clientes.
+- Esse custo é compartilhado por TODOS os clientes: dobrar de 5 para 10 clientes não dobra o Supabase.
