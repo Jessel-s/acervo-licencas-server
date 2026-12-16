@@ -11,8 +11,6 @@ class RotasIotExigemLoginTests(unittest.TestCase):
     rotas = (
         ('get', '/api/iot/validar_reserva/AG000001'),
         ('post', '/api/iot/confirmar_saida'),
-        ('post', '/api/iot/confirmar_devolucao'),
-        ('post', '/api/iot/devolucao_avulsa/00001'),
         ('post', '/api/iot/devolucao_lote'),
     )
 
@@ -32,6 +30,13 @@ class RotasIotExigemLoginTests(unittest.TestCase):
                 corpo = resposta.get_json()
                 self.assertFalse(corpo['sucesso'])
                 self.assertFalse(corpo['autorizado'])
+
+    def test_rotas_antigas_sem_uso_foram_removidas(self):
+        with self.client.session_transaction() as sessao:
+            sessao.update({'user_id': 1, 'username': 'admin', 'modules': {'iot': True}})
+        for rota in ('/api/iot/confirmar_devolucao', '/api/iot/devolucao_avulsa/00001'):
+            with self.subTest(rota=rota):
+                self.assertEqual(self.client.post(rota, json={}).status_code, 404)
 
     def test_com_sessao_a_consulta_funciona(self):
         with self.client.session_transaction() as sessao:

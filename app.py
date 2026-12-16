@@ -1332,69 +1332,6 @@ def iot_confirmar_saida():
         "mensagem": "Saída registrada." if rele_acionado else "Saída registrada, mas o ESP32 não confirmou a abertura da fechadura.",
     }
 
-@app.route('/api/iot/confirmar_devolucao', methods=['POST'])
-@api_login_required
-def iot_confirmar_devolucao():
-    data = request.get_json()
-    if not data or 'agendamento_id' not in data:
-        return {"sucesso": False, "mensagem": "Dados inválidos."}, 400
-
-    agendamento_id = data['agendamento_id']
-    agendamento = Agendamento.query.filter_by(id=agendamento_id, status='Realizado').first()
-
-    if not agendamento:
-        return {"sucesso": False, "mensagem": "Agendamento não encontrado para devolução."}
-
-    from movements import extrair_ids_limpos
-    ids_list = extrair_ids_limpos(agendamento.itens_reservados)
-
-    # Devolve fisicamente os itens ao estoque
-    for notebook_id in ids_list:
-        Ativo.query.filter_by(id=notebook_id).update({'status': 'Disponível', 'localizacao': ''})
-        novo_historico = Historico(id_etiqueta=notebook_id, acao='Devolução', usuario_movimentacao='Automacao_IoT', responsavel=agendamento.solicitante, data=datetime.now(), obs="Devolução em lote via Carrinho Inteligente (IoT)")
-        db.session.add(novo_historico)
-
-    # Finaliza a reserva para não ser usada de novo
-    agendamento.status = 'Finalizado'
-    db.session.commit()
-    queue_booking_sync(agendamento)
-    for notebook_id in ids_list:
-        asset = db.session.get(Ativo, notebook_id)
-        if asset:
-            queue_asset_sync(asset)
-
-    # --- COMANDO IOT: O SERVIDOR CHAMA O ESP32-S3 ---
-    rele_acionado = trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
-
-    return {"sucesso": True, "rele_acionado": rele_acionado, "mensagem": "Devolução registrada." if rele_acionado else "Devolução registrada, mas o ESP32 não confirmou a abertura da fechadura."}
-
-@app.route('/api/iot/devolucao_avulsa/<string:asset_id>', methods=['POST'])
-@api_login_required
-def iot_devolucao_avulsa(asset_id):
-    notebook = db.session.get(Ativo, asset_id) # MODERNIZADO
-
-    if not notebook:
-        return {"sucesso": False, "mensagem": "Equipamento não reconhecido no sistema."}
-
-    if notebook.status != 'Em uso':
-        return {"sucesso": False, "mensagem": f"O equipamento {asset_id} não consta como 'Em uso'. Acesso negado."}
-
-    # Devolve o item unitário
-    notebook.status = 'Disponível'
-    notebook.localizacao = ''
-    novo_historico = Historico(id_etiqueta=asset_id, acao='Devolução', usuario_movimentacao='Automacao_IoT', responsavel='Devolução Expressa', data=datetime.now(), obs="Devolução unitária expressa via Carrinho (IoT)")
-    db.session.add(novo_historico)
-    db.session.commit()
-    queue_asset_sync(notebook)
-
-    # --- COMANDO IOT: O SERVIDOR CHAMA O ESP32-S3 ---
-    rele_acionado = trigger_iot_relay(force_open=getattr(g, 'modules', {}).get('iot', False))
-
-    return {"sucesso": True,
-            "rele_acionado": rele_acionado,
-            "mensagem": "Porta destravada para devolução." if rele_acionado else "Devolução registrada, mas o ESP32 não confirmou a abertura.",
-            "slot": notebook.numero_carrinho}
-
 @app.route('/api/iot/devolucao_lote', methods=['POST'])
 @api_login_required
 def iot_devolucao_lote():
