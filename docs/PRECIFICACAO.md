@@ -177,3 +177,14 @@ Antes de vender IoT (checklist):
 
 No contrato/proposta: listar exatamente o que está incluído; o que for beta aparece escrito como beta;
 nunca prometer data para recurso futuro.
+
+### Como ligar/desligar a fechadura (implementado em 16/12/2026)
+- O totem (reserva, retirada, devolução, chamado) é produto base e **sempre funciona**.
+- Tudo que fala de porta/fechadura/IoT (avisos "Porta Liberada", configuração da placa USB, tópico da
+  ajuda, texto do cupom) **só aparece** quando a instalação tem `MODULO_IOT=1` no arquivo `.env`.
+- O padrão é **desligado** (`MODULO_IOT=0` no `.env.example`). Para o cliente que contratar a fechadura:
+  instalar o equipamento e colocar `MODULO_IOT=1` no `.env` dele.
+- Sem a fechadura, o fluxo é: o usuário reserva no totem; na hora, o responsável passa o papel (QR) no leitor e a
+  saída é registrada ("Retirada Registrada!").
+- Limite atual: o módulo é local (arquivo `.env`), não vem da Central. Se um dia quiser ligar/desligar por
+  cliente pela Central, é preciso criar o campo na licença (mudança no Supabase, a combinar).

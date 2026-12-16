@@ -459,6 +459,7 @@
                     </ul>
                 {% endcall %}
 
+                {% if g.modules.get('iot') %}
                 {% call topic('iot', 'admin', 'router', 'Carrinho inteligente (IoT)', 'Módulo opcional de liberação automática de slots.', perm='perm_config', link='settings.configuracoes', link_label='Configurações', keys='iot esp32 carrinho slot porta com usb módulo licença relé') %}
                     <p>O módulo IoT é opcional e depende da sua licença. Quando liberado, o carrinho abre os slots dos equipamentos reservados.</p>
                     <ol>
@@ -468,6 +469,7 @@
                     </ol>
                     <p>Se o módulo aparecer como "não liberado", fale com o suporte.</p>
                 {% endcall %}
+                {% endif %}
 
                 {% call topic('backup', 'admin', 'cloud_download', 'Backup, exportação e limpeza', 'Proteja e organize os dados.', perm='perm_config', link='settings.configuracoes', link_label='Configurações', keys='backup exportar limpar histórico banco dados restaurar excel antigo') %}
                     <ul>
@@ -569,7 +571,7 @@
                             {{ linha('Almoxarifado', 'Catálogo de Peças', 'storeroom.listar_produtos', 'Cadastrar, importar e imprimir QR de produtos.', 'perm_almoxarifado', 'Almoxarifado') }}
                             {{ linha('Almoxarifado', 'Histórico de Movimentações', 'storeroom.historico', 'Entradas e saídas de estoque.', 'perm_almoxarifado', 'Almoxarifado') }}
                             {{ linha('Totem', 'Autoatendimento', 'kiosk_home', 'Tela simplificada para uso por toque.', 'perm_kiosk', 'Modo Totem') }}
-                            {{ linha('Configurações', 'Configurações', 'settings.configuracoes', 'Usuários, licença, logotipo, IoT, e-mail do cupom, backup e limpeza.', 'perm_config', 'Administrador') }}
+                            {{ linha('Configurações', 'Configurações', 'settings.configuracoes', 'Usuários, licença, logotipo, e-mail do cupom, backup e limpeza.', 'perm_config', 'Administrador') }}
                             {{ linha('Menu do usuário', 'QRs de Acesso', 'atalhos_acesso', 'Folha A4 com QR Code do portal de autoatendimento.', 'perm_config', 'Administrador') }}
                             {{ linha('Menu do usuário', 'Fixar / Soltar Modo Totem', None, 'Trava o computador na tela de autoatendimento.', 'perm_config', 'Administrador') }}
                         </tbody>

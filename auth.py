@@ -295,13 +295,13 @@ def login():
 
             next_url = session.pop('next_url', None)
             next_path = urlparse(next_url).path if next_url else None
-            if next_path == '/kiosk' and not session.get('modules', {}).get('iot', False):
-                flash('Módulo Kiosk/IoT não licenciado. Acesso redirecionado para o painel principal.', 'warning')
+            if next_path == '/kiosk' and not session.get('modules', {}).get('kiosk', False):
+                flash('Módulo Totem não licenciado. Acesso redirecionado para o painel principal.', 'warning')
                 return redirect(url_for('dashboard'))
             # Cliente (só totem): sempre entra direto no totem, sem tela principal.
             if user.perm_kiosk and not user.perm_config:
-                if not session.get('modules', {}).get('iot', False):
-                    flash('Módulo Kiosk/IoT não licenciado. Contate o suporte.', 'error')
+                if not session.get('modules', {}).get('kiosk', False):
+                    flash('Módulo Totem não licenciado. Contate o suporte.', 'error')
                     session.clear()
                     return render_template('login.html')
                 return redirect(url_for('kiosk_home'))

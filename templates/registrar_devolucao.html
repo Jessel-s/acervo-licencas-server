@@ -215,7 +215,8 @@
 
     {% if request.args.get('kiosk') %}
     function enviarDevolucaoKiosk() {
-        if (typeof window.showLoader === 'function') window.showLoader('Destravando porta...');
+        const iotAtivo = document.body.dataset.iot === '1';
+        if (typeof window.showLoader === 'function') window.showLoader(iotAtivo ? 'Destravando porta...' : 'Registrando devolução...');
         
         fetch('/api/iot/devolucao_lote', {
             method: 'POST',
@@ -225,7 +226,13 @@
         .then(r => r.json())
         .then(data => {
             if (typeof window.hideLoader === 'function') window.hideLoader();
-            if (data.sucesso) {
+            if (data.sucesso && !iotAtivo) {
+                Swal.fire({
+                    icon: 'success', title: 'Devolução Registrada!',
+                    html: `<div style="font-size: clamp(1.2rem, 3vmin, 1.7rem); color: #e8eef3;">Devolução confirmada! <b>${data.qtd} ${data.qtd == 1 ? 'item' : 'itens'}</b>.</div>`,
+                    confirmButtonText: 'OK', confirmButtonColor: '#087f8c', allowOutsideClick: false
+                }).then(() => { window.location.href = '/kiosk'; });
+            } else if (data.sucesso) {
                 Swal.fire({
                     icon: 'success', title: 'Porta Liberada!',
                     html: `<div style="font-size: clamp(1.2rem, 3vmin, 1.7rem); color: #e8eef3; margin-bottom: 14px;">Devolução confirmada! <b>${data.qtd} itens</b>.</div>
@@ -242,7 +249,7 @@
             } else { Swal.fire('Erro', data.mensagem, 'error'); }
         }).catch(() => { 
             if (typeof window.hideLoader === 'function') window.hideLoader();
-            Swal.fire('Erro', 'Falha na comunicação IoT.', 'error'); 
+            Swal.fire('Erro', 'Falha na comunicação com o sistema. Tente novamente.', 'error'); 
         });
     }
     {% endif %}

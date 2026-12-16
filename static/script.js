@@ -74,8 +74,22 @@ document.addEventListener('DOMContentLoaded', function() {
         let slots = urlParams.get('slots');
         if (!slots || slots === 'None' || slots === 'null') slots = 'Qualquer';
         const releAcionado = urlParams.get('rele_acionado') === '1';
+        const iotAtivo = body.dataset.iot === '1';
 
-        Swal.fire({
+        if (!iotAtivo) {
+            // Sem módulo de fechadura: só confirma o registro da retirada.
+            Swal.fire({
+                icon: 'success',
+                title: 'Retirada Registrada!',
+                html: `<div style="font-size: clamp(1.2rem, 3vmin, 1.7rem); color: #e8eef3;">Saída confirmada para <b>${usuario}</b>.</div>
+                       ${slots !== 'Qualquer' ? `<div style="font-size: clamp(1rem, 2.4vmin, 1.3rem); color: #9fb3c2; margin-top: 10px;">Endereços: <b>${slots}</b></div>` : ''}`,
+                confirmButtonText: 'OK',
+                confirmButtonColor: '#087f8c',
+                allowOutsideClick: false
+            }).then(() => {
+                window.history.replaceState({}, document.title, window.location.pathname);
+            });
+        } else Swal.fire({
             icon: releAcionado ? 'success' : 'warning',
             title: releAcionado ? 'Porta Liberada!' : 'Saída registrada',
             html: `<div style="font-size: clamp(1.2rem, 3vmin, 1.7rem); color: #e8eef3; margin-bottom: 14px;">Saída confirmada para <b>${usuario}</b>.</div>

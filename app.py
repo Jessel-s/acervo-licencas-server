@@ -231,7 +231,14 @@ def handle_exception(e):
     return "Ocorreu um erro interno no sistema. Por favor, contate o suporte e envie o arquivo 'sistema_erros.log'.", 500
 
 # --- SISTEMA DE LICENÇA MODULAR E TRIAL ---
-SAAS_MODULES = {'iot': True, 'helpdesk': True, 'storeroom': True}
+def modulos_da_instalacao():
+    """Módulos liberados nesta instalação. O carrinho inteligente (IoT/fechadura) é um módulo à parte:
+    fica DESLIGADO por padrão e só é ligado quando o cliente contratou e o equipamento foi instalado
+    (MODULO_IOT=1 no arquivo .env da instalação)."""
+    iot = (os.environ.get('MODULO_IOT') or '').strip().lower() in ('1', 'true', 'sim', 'on')
+    # 'kiosk' = a tela do totem (reserva/retirada/devolução), parte do produto base.
+    # 'iot' = só a fechadura/carrinho inteligente.
+    return {'iot': iot, 'kiosk': True, 'helpdesk': True, 'storeroom': True}
 
 
 def get_saas_license_info():
@@ -243,7 +250,7 @@ def get_saas_license_info():
     chave_ativacao = os.environ.get('PDV_CHAVE')
     colegio_id = os.environ.get('COLEGIO_ID')
     if not serial_pdv or not chave_ativacao or not colegio_id:
-        return 'INVALID', 0, SAAS_MODULES
+        return 'INVALID', 0, modulos_da_instalacao()
 
     local_db = LocalDatabase(os.path.join(basedir, 'pdv_local.db'))
     try:
@@ -259,7 +266,7 @@ def get_saas_license_info():
         days_left = manager.obter_dias_restantes()
         app.config['LICENCA_DIAS_SEM_CONFIRMAR'] = manager.dias_sem_confirmar()
         app.config['LICENCA_CARENCIA_RESTANTE'] = manager.carencia_dias_restantes()
-        return ('VALID', days_left, SAAS_MODULES) if is_valid else ('EXPIRED', days_left, SAAS_MODULES)
+        return ('VALID', days_left, modulos_da_instalacao()) if is_valid else ('EXPIRED', days_left, modulos_da_instalacao())
     finally:
         local_db.close()
 
@@ -289,7 +296,7 @@ def get_license_info(force_revalidate: bool = False) -> tuple:
     # LÓGICA DE TRIAL APRIMORADA: Uma vez que o Trial é iniciado, ele não pode ser resetado.
     # NOVA LÓGICA: Help Desk e Almoxarifado são padrão. Apenas IoT é opcional.
     # CORREÇÃO: Durante o Trial, TODOS os módulos devem estar liberados para teste.
-    default_modules = {'iot': True, 'helpdesk': True, 'storeroom': True}
+    default_modules = {'iot': True, 'kiosk': True, 'helpdesk': True, 'storeroom': True}
 
     first_run_file = os.path.join(basedir, '.sys_first_run')
     trial_file = os.path.join(basedir, '.sys_init')
@@ -747,8 +754,8 @@ def dashboard():
 def kiosk_home():
     # CORREÇÃO DE SEGURANÇA: Verifica se o módulo IoT está licenciado antes de permitir o acesso.
     # A permissão do usuário não é suficiente se o módulo não foi adquirido.
-    if not g.modules.get('iot', False):
-        flash('Módulo Kiosk/IoT não licenciado. Contate o suporte para ativar.', 'error')
+    if not g.modules.get('kiosk', False):
+        flash('Módulo Totem não licenciado. Contate o suporte para ativar.', 'error')
         return redirect(url_for('dashboard'))
     return render_template('kiosk.html')
 
@@ -1333,7 +1340,7 @@ def iot_confirmar_saida():
         "sucesso": True,
         "rele_acionado": rele_acionado,
         "iot_ativo": bool(session.get('modules', {}).get('iot', False)),
-        "mensagem": "Saída registrada." if rele_acionado else "Saída registrada, mas o ESP32 não confirmou a abertura da fechadura.",
+        "mensagem": "Saída registrada." if (rele_acionado or not session.get('modules', {}).get('iot', False)) else "Saída registrada, mas a fechadura não confirmou a abertura.",
     }
 
 @app.route('/api/iot/devolucao_lote', methods=['POST'])
@@ -1382,7 +1389,7 @@ def iot_devolucao_lote():
     slots = sorted(list(set(slots)), key=lambda x: int(x) if str(x).isdigit() else 999)
     slots_str = ", ".join(slots) if slots else "Qualquer"
 
-    return {"sucesso": True, "rele_acionado": rele_acionado, "slots": slots_str, "qtd": len(ids_list)}
+    return {"sucesso": True, "rele_acionado": rele_acionado, "iot_ativo": bool(session.get('modules', {}).get('iot', False)), "slots": slots_str, "qtd": len(ids_list)}
 
 @app.route('/onboarding')
 def onboarding():

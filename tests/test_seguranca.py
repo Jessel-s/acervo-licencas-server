@@ -227,5 +227,45 @@ class SemDependenciaDeInternetTests(unittest.TestCase):
         self.assertEqual(faltando, [])
 
 
+
+class ModuloIotTests(unittest.TestCase):
+    """O carrinho inteligente (fechadura) e modulo a parte: desligado por padrao."""
+
+    def test_desligado_por_padrao_e_liga_so_com_a_variavel(self):
+        with mock.patch.dict('os.environ', {}, clear=False) as ambiente:
+            ambiente.pop('MODULO_IOT', None)
+            self.assertFalse(app.modulos_da_instalacao()['iot'])
+        for valor in ('1', 'true', 'SIM', 'on'):
+            with mock.patch.dict('os.environ', {'MODULO_IOT': valor}):
+                self.assertTrue(app.modulos_da_instalacao()['iot'], valor)
+        for valor in ('0', '', 'nao', 'false'):
+            with mock.patch.dict('os.environ', {'MODULO_IOT': valor}):
+                self.assertFalse(app.modulos_da_instalacao()['iot'], valor)
+
+    def test_outros_modulos_seguem_ligados(self):
+        modulos = app.modulos_da_instalacao()
+        self.assertTrue(modulos['helpdesk'] and modulos['storeroom'])
+
+    def test_totem_funciona_sem_a_fechadura(self):
+        """O totem (reserva/retirada/devolucao) e produto base; so a fechadura e modulo a parte."""
+        with mock.patch.dict('os.environ', {'MODULO_IOT': '0'}):
+            modulos = app.modulos_da_instalacao()
+        self.assertTrue(modulos['kiosk'])
+        self.assertFalse(modulos['iot'])
+        cliente = app.app.test_client()
+        with cliente.session_transaction() as sessao:
+            sessao.update({'user_id': 1, 'username': 'admin', 'perm_kiosk': 1, 'perm_config': 1, 'modules': modulos})
+        with mock.patch('app.get_license_info', return_value=('VALID', 300, modulos)):
+            resposta = cliente.get('/kiosk')
+        self.assertEqual(resposta.status_code, 200)
+
+    def test_sem_modulo_o_relay_nem_tenta_a_placa(self):
+        import utils
+        from flask import session
+        with app.app.test_request_context():
+            session['modules'] = {'iot': False}
+            self.assertFalse(utils.trigger_iot_relay(force_open=False))
+
+
 if __name__ == '__main__':
     unittest.main()

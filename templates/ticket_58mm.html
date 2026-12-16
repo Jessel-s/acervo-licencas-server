@@ -66,7 +66,7 @@
     <div class="cupom-lado no-print">
         <div style="font-size: 3.4rem;">✅</div>
         <h2>Reserva confirmada</h2>
-        <p>Imprima o cupom e apresente o QR no leitor para liberar a porta na hora da retirada.</p>
+        <p>Imprima o cupom e apresente o QR ao responsável{% if g.get('modules', {}).get('iot') %}, no leitor para liberar a porta,{% endif %} na hora da retirada.</p>
         <button type="button" class="cupom-btn principal" onclick="imprimirCupom()">
             <span class="material-icons-round">print</span> Imprimir cupom
         </button>

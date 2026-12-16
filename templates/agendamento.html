@@ -261,7 +261,7 @@
             <button type="button" class="ag-go" id="btnNext" onclick="proximoPasso()">Continuar <span class="material-icons-round">arrow_forward</span></button>
             <button type="submit" class="ag-go" id="btnSubmit" style="display:none;">
                 {% if modo == 'express' %}
-                    Retirar e Abrir Porta <span class="material-icons-round">lock_open</span>
+                    {% if g.get('modules', {}).get('iot') %}Retirar e Abrir Porta <span class="material-icons-round">lock_open</span>{% else %}Confirmar Retirada <span class="material-icons-round">check</span>{% endif %}
                 {% else %}
                     Confirmar Reserva <span class="material-icons-round">check</span>
                 {% endif %}

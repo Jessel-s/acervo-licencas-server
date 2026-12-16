@@ -198,11 +198,12 @@
 
         <hr style="margin: 25px 0;">
 
-        <div class="settings-card" style="margin-bottom: 20px; {% if not g.modules.get('iot') %}opacity: 0.6; filter: grayscale(1); pointer-events: none;{% endif %}">
+        {# Carrinho inteligente (IoT): só aparece para quem tem o módulo na licença #}
+        {% if g.modules.get('iot') %}
+        <div class="settings-card" style="margin-bottom: 20px;">
             <h4 style="margin-top: 0; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
                 <span class="material-icons-round" style="color: var(--primary);">router</span>
                 Configuração do Carrinho Inteligente (IoT)
-                {% if not g.modules.get('iot') %}<span class="module-badge locked" style="margin-left: auto;">Módulo Bloqueado</span>{% endif %}
             </h4>
             <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 15px;">
                 Conecte a placa da fechadura ao PDV pelo cabo USB: o sistema encontra a porta sozinho. Só preencha abaixo se precisar forçar uma porta específica (ex.: COM5); deixe vazio para automático.
@@ -215,14 +216,8 @@
                 </button>
             </form>
         </div>
-
-{% if not g.modules.get('iot') %}
-        <p style="margin: -10px 0 20px; font-size: .9rem; color: var(--text-muted);">
-            Módulo de Integração IoT não liberado nesta licença.
-            <a href="https://wa.me/5519998082712?text=Olá, Jessé! Quero liberar o módulo IoT do Acervo TI." target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;">Falar com o suporte</a>
-        </p>
-        {% endif %}
         <hr style="margin: 25px 0;">
+        {% endif %}
 
         {% if email_disponivel %}
         <div class="settings-card" style="margin-bottom: 20px;">

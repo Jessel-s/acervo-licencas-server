@@ -178,7 +178,7 @@
         .loader-text { color: white; margin-top: 20px; font-size: 1.2rem; font-weight: bold; }
     </style>
 </head>
-<body>
+<body data-iot="{{ '1' if g.get('modules', {}).get('iot') else '0' }}">
     <!-- LOADER DE PROCESSAMENTO IOT -->
     <div id="globalLoader" class="global-loader">
         <div class="spinner"></div>
