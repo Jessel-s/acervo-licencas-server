@@ -1,0 +1,136 @@
+"""Criação e atualização segura do banco local (SQLite) ao iniciar o sistema.
+
+Regras:
+- Instalação nova (banco inexistente ou sem tabelas): cria todas as tabelas a partir dos modelos.
+- Banco existente: se for preciso alterar algo (colunas novas, passos de migração), tira ANTES uma
+  cópia de segurança. Se qualquer passo falhar, a cópia é devolvida ao lugar e nada se perde.
+- Só acrescenta (tabelas e colunas novas). Nunca apaga tabela, coluna nem dado.
+- Mudanças que não sejam só acrescentar (trocar tipo, renomear...) entram na lista MIGRACOES, em
+  ordem, cada uma uma única vez (controle pelo `user_version` do próprio SQLite).
+"""
+import logging
+import os
+import shutil
+import sqlite3
+from datetime import datetime
+
+from sqlalchemy import create_engine, inspect, text
+
+# Passos numerados de migração, na ordem. Cada item: (descrição, função que recebe a conexão).
+# Para criar um novo: acrescente no FIM da lista; nunca altere nem reordene os antigos.
+MIGRACOES = []
+
+PREFIXO_BACKUP = 'antes_da_atualizacao_'
+MANTER_BACKUPS_DE_ATUALIZACAO = 10
+
+
+class ErroAtualizacaoBanco(Exception):
+    """A atualização do banco falhou e a cópia de segurança foi devolvida."""
+
+
+def _fazer_backup(caminho, pasta_backup):
+    os.makedirs(pasta_backup, exist_ok=True)
+    destino_caminho = os.path.join(pasta_backup, f"{PREFIXO_BACKUP}{datetime.now().strftime('%Y%m%d_%H%M%S')}.db")
+    origem = sqlite3.connect(caminho)
+    destino = sqlite3.connect(destino_caminho)
+    try:
+        origem.backup(destino)
+    finally:
+        destino.close()
+        origem.close()
+    # Mantém só os mais recentes (não usa o prazo de 14 dias dos backups diários).
+    antigos = sorted(f for f in os.listdir(pasta_backup) if f.startswith(PREFIXO_BACKUP) and f.endswith('.db'))
+    for nome in antigos[:-MANTER_BACKUPS_DE_ATUALIZACAO]:
+        try:
+            os.remove(os.path.join(pasta_backup, nome))
+        except OSError:
+            pass
+    return destino_caminho
+
+
+def _restaurar_backup(caminho, backup):
+    for sufixo in ('-wal', '-shm'):
+        try:
+            os.remove(caminho + sufixo)
+        except OSError:
+            pass
+    shutil.copy2(backup, caminho)
+
+
+def _colunas_que_faltam(engine, metadata):
+    faltando = []
+    inspetor = inspect(engine)
+    existentes = set(inspetor.get_table_names())
+    for tabela in metadata.sorted_tables:
+        if tabela.name not in existentes:
+            continue
+        atuais = {c['name'] for c in inspetor.get_columns(tabela.name)}
+        for coluna in tabela.columns:
+            if coluna.name not in atuais:
+                faltando.append((tabela, coluna))
+    return faltando
+
+
+def _versao(engine):
+    with engine.connect() as con:
+        return con.execute(text('PRAGMA user_version')).scalar() or 0
+
+
+def _gravar_versao(engine, versao):
+    with engine.begin() as con:
+        con.execute(text(f'PRAGMA user_version = {int(versao)}'))
+
+
+def preparar_banco(caminho, metadata, pasta_backup, logger=None, migracoes=None):
+    """Deixa o banco em `caminho` igual ao que esta versão do sistema espera. Devolve um resumo."""
+    log = logger or logging.getLogger(__name__)
+    migracoes = MIGRACOES if migracoes is None else migracoes
+    engine = create_engine(f'sqlite:///{caminho}')
+    resumo = {'acao': 'nada', 'backup': None, 'colunas': [], 'passos': []}
+    try:
+        tabelas = set(inspect(engine).get_table_names()) - {'sqlite_sequence'}
+
+        # Instalação nova: nada a perder, nada a copiar.
+        if not tabelas:
+            metadata.create_all(engine)
+            _gravar_versao(engine, len(migracoes))
+            log.info('Banco novo criado com %d tabelas.', len(metadata.sorted_tables))
+            resumo['acao'] = 'criado'
+            return resumo
+
+        # Tabelas novas não ameaçam dados existentes: criam-se direto.
+        metadata.create_all(engine)
+
+        colunas = _colunas_que_faltam(engine, metadata)
+        versao = _versao(engine)
+        passos = list(enumerate(migracoes))[versao:]
+        if not colunas and not passos:
+            return resumo
+
+        resumo['backup'] = _fazer_backup(caminho, pasta_backup)
+        log.info('Atualização do banco: cópia de segurança em %s', resumo['backup'])
+        try:
+            for tabela, coluna in colunas:
+                tipo = coluna.type.compile(dialect=engine.dialect)
+                with engine.begin() as con:
+                    con.execute(text(f'ALTER TABLE "{tabela.name}" ADD COLUMN "{coluna.name}" {tipo}'))
+                resumo['colunas'].append(f'{tabela.name}.{coluna.name}')
+                log.info('Coluna acrescentada: %s.%s', tabela.name, coluna.name)
+            for indice, (descricao, funcao) in passos:
+                with engine.begin() as con:
+                    funcao(con)
+                _gravar_versao(engine, indice + 1)
+                resumo['passos'].append(descricao)
+                log.info('Migração aplicada: %s', descricao)
+        except Exception as erro:
+            engine.dispose()
+            _restaurar_backup(caminho, resumo['backup'])
+            log.exception('Falha ao atualizar o banco; cópia de segurança devolvida.')
+            raise ErroAtualizacaoBanco(
+                'Não foi possível atualizar o banco de dados para esta versão. Seus dados foram mantidos '
+                f'como estavam (cópia em {resumo["backup"]}). Detalhe: {erro}'
+            ) from erro
+        resumo['acao'] = 'atualizado'
+        return resumo
+    finally:
+        engine.dispose()

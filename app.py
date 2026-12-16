@@ -1732,6 +1732,18 @@ if __name__ == '__main__':
         except Exception:
             app.logger.exception('Falha ao criar backup automático na inicialização.')
 
+        # Cria o banco (instalação nova) ou o atualiza com cópia de segurança antes (versão nova).
+        # Falhou? A cópia é devolvida e o sistema avisa em erro_critico.txt, sem perder dados.
+        if not database_url:
+            from banco_local import preparar_banco
+            db.engine.dispose()
+            resumo_banco = preparar_banco(
+                os.path.join(basedir, 'patrimonio_ti.db'), db.metadata,
+                os.path.join(basedir, 'backups'), logger=app.logger,
+            )
+            app.logger.info('Preparo do banco local: %s', resumo_banco['acao'])
+            db.engine.dispose()
+
         tentar_restauracao_automatica()
         start_background_sync()
         start_email_worker()
