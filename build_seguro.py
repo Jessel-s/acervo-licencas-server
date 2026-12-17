@@ -6,7 +6,13 @@ import sys
 # Garante que o script rode na pasta correta do projeto, independente de onde for chamado
 os.chdir(os.path.abspath(os.path.dirname(__file__)))
 
+# Uso:  python build_seguro.py                    -> build oficial, com PyArmor (precisa de licenca paga do PyArmor)
+#       python build_seguro.py --sem-blindagem    -> build SEM PyArmor (codigo legivel): so para teste interno
+SEM_BLINDAGEM = "--sem-blindagem" in sys.argv
+
 print("=== INICIANDO BLINDAGEM E COMPILACAO DO ACERVO TI ===")
+if SEM_BLINDAGEM:
+    print("*** MODO SEM BLINDAGEM: o codigo fica legivel. Use apenas para teste interno. ***")
 
 # 1. Instalar ferramentas garantindo que estão atualizadas
 print("\n1. Instalando todas as dependencias do projeto via requirements.txt...")
@@ -21,7 +27,12 @@ arquivos_py = (
     "sync_supabase.py restaurar_supabase.py configurar_cliente.py email_cupom.py "
     "banco_local.py exportar_dados.py"
 )
-subprocess.run(f"pyarmor gen -O blindado {arquivos_py}", shell=True)
+if SEM_BLINDAGEM:
+    os.makedirs("blindado", exist_ok=True)
+    for arquivo in arquivos_py.split():
+        shutil.copy2(arquivo, os.path.join("blindado", arquivo))
+else:
+    subprocess.run(f"pyarmor gen -O blindado {arquivos_py}", shell=True)
 
 # 3. Copiar interface e pastas necessárias
 print("\n3. Copiando arquivos de interface para a area segura...")
@@ -32,11 +43,13 @@ for pasta in ['templates', 'static']:
     shutil.copy2('.env.example', 'blindado/.env.example')
 
 # 4. Encontrar a biblioteca criptografada que o PyArmor gera
-try:
-    runtime_folder = [f for f in os.listdir('blindado') if f.startswith('pyarmor_runtime_')][0]
-except IndexError:
-    print("Erro: Pasta do PyArmor runtime nao encontrada. A blindagem falhou.")
-    exit(1)
+runtime_folder = None
+if not SEM_BLINDAGEM:
+    try:
+        runtime_folder = [f for f in os.listdir('blindado') if f.startswith('pyarmor_runtime_')][0]
+    except IndexError:
+        print("Erro: Pasta do PyArmor runtime nao encontrada. A blindagem falhou.")
+        exit(1)
 
 # 5. Compilar tudo em .exe usando PyInstaller
 print("\n4. Gerando o Executavel (.exe) protegido...")
@@ -60,7 +73,6 @@ pyinstaller_args = [
     '--add-data', '../templates/ticket_58mm.html;templates', # Inclui o template usado pela rota de impressão
     '--add-data', '../license_secret.bin;.', # CRÍTICO: Inclui a chave secreta para validação de licença
     '--add-data', '../arialbd.ttf;.',
-    '--add-data', f'{runtime_folder};{runtime_folder}',
     '--add-binary', f'{python_dll_path};_internal',
     '--icon', '../static/favicon.png',
     '--windowed',
@@ -92,6 +104,8 @@ pyinstaller_args = [
     # Arquivo de entrada
     'app.py'
 ]
+if runtime_folder:
+    pyinstaller_args[1:1] = ['--add-data', f'{runtime_folder};{runtime_folder}']
 
 try:
     subprocess.run(pyinstaller_args, check=True)
