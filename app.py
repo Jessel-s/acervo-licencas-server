@@ -1894,10 +1894,10 @@ if __name__ == '__main__':
 
         app.run(debug=False, use_reloader=False, threaded=True, host='0.0.0.0', port=8080, ssl_context=(cert_file, key_file))
     except ImportError as e:
-        with open("erro_critico.txt", "w") as f: f.write(f"ERRO DE BIBLIOTECA: {e}")
+        with open(os.path.join(basedir, "erro_critico.txt"), "w") as f: f.write(f"ERRO DE BIBLIOTECA: {e}")
     except Exception as e:
         import traceback
-        with open("erro_critico.txt", "w") as f: f.write(f"ERRO FATAL:\n{traceback.format_exc()}")
+        with open(os.path.join(basedir, "erro_critico.txt"), "w") as f: f.write(f"ERRO FATAL:\n{traceback.format_exc()}")
         if type(e).__name__ == 'ErroAtualizacaoBanco':
             mostrar_aviso_ao_usuario(
                 'Acervo TI',
