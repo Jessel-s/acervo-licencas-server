@@ -1776,13 +1776,14 @@ if __name__ == '__main__':
         # Falhou? A cópia é devolvida e o sistema avisa em erro_critico.txt, sem perder dados.
         if not database_url:
             from banco_local import preparar_banco
-            db.engine.dispose()
-            resumo_banco = preparar_banco(
-                os.path.join(basedir, 'patrimonio_ti.db'), db.metadata,
-                os.path.join(basedir, 'backups'), logger=app.logger,
-            )
-            app.logger.info('Preparo do banco local: %s', resumo_banco['acao'])
-            db.engine.dispose()
+            with app.app_context():
+                db.engine.dispose()
+                resumo_banco = preparar_banco(
+                    os.path.join(basedir, 'patrimonio_ti.db'), db.metadata,
+                    os.path.join(basedir, 'backups'), logger=app.logger,
+                )
+                app.logger.info('Preparo do banco local: %s', resumo_banco['acao'])
+                db.engine.dispose()
 
         tentar_restauracao_automatica()
         start_background_sync()
