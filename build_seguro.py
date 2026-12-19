@@ -85,9 +85,14 @@ pyinstaller_args = [
     '--add-data', '../templates/ticket_58mm.html;templates', # Inclui o template usado pela rota de impressão
     '--add-data', '../license_secret.bin;.', # CRÍTICO: Inclui a chave secreta para validação de licença
     '--add-data', '../arialbd.ttf;.',
-    '--add-binary', f'{python_dll_path};_internal',
+    '--add-binary', f'{python_dll_path};.',
     '--icon', '../static/favicon.png',
     '--windowed',
+    # Layout "tudo ao lado do .exe": o sistema procura templates, static e fontes ao lado do executavel.
+    # (Sem isto, o PyInstaller 6 poe tudo em _internal e as telas nao sao encontradas.)
+    '--contents-directory', '.',
+    # Pacotes instalados no Python mas que o sistema nao usa (reduzem ~80 MB do instalador).
+    '--exclude-module', 'PyQt6', '--exclude-module', 'MySQLdb',
     '--noconfirm',
     # Lista de imports ocultos para o PyInstaller encontrar dentro do código blindado
     # Coleta de dados de pacotes complexos
