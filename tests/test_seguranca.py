@@ -269,3 +269,27 @@ class ModuloIotTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FormulariosTemCsrfTests(unittest.TestCase):
+    """Todo formulario POST das telas precisa levar o token de seguranca (senao da 'Bad Request')."""
+
+    # Telas antigas que nenhuma rota usa mais (nao sao exibidas).
+    SEM_USO = {'add_cliente.html', 'movimentacao.html'}
+
+    def test_formularios_post_enviam_csrf(self):
+        import glob
+        import os
+        import re
+        pasta = os.path.join(os.path.dirname(app.__file__), 'templates')
+        faltando = []
+        for caminho in glob.glob(os.path.join(pasta, '**', '*.html'), recursive=True):
+            if os.path.basename(caminho) in self.SEM_USO:
+                continue
+            with open(caminho, encoding='utf-8') as arquivo:
+                conteudo = arquivo.read()
+            for forma in re.finditer(r'<form\b[^>]*>(.*?)</form>', conteudo, re.S | re.I):
+                abertura = re.match(r'<form\b[^>]*>', forma.group(0), re.I).group(0)
+                if re.search(r'method\s*=\s*["\']?post', abertura, re.I) and 'csrf' not in forma.group(0).lower():
+                    faltando.append(os.path.relpath(caminho, pasta))
+        self.assertEqual(faltando, [])

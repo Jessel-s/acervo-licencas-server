@@ -387,6 +387,7 @@
                 </button>
 
                 <form id="form-finish" action="{{ url_for('concluir_onboarding') }}" method="POST" style="display: none; margin-left: auto;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-primary" style="background: linear-gradient(135deg, var(--success), #059669);">
                         <span>Acessar Painel Principal</span>
                         <span class="material-icons-round">dashboard</span>
