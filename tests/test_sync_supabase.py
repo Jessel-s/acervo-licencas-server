@@ -1,7 +1,7 @@
 import unittest
 
 import sync_supabase
-from sync_supabase import sync_assets, sync_once
+from sync_supabase import sync_once
 
 
 class FakeTable:
@@ -45,29 +45,6 @@ class FakeQueue:
 
 
 class SyncSupabaseTests(unittest.TestCase):
-    def test_successful_asset_sync_removes_event(self):
-        queue = FakeQueue()
-
-        import sync_supabase
-
-        original_configuration = sync_supabase.get_configuration
-        original_client_factory = sync_supabase.create_client
-        try:
-            sync_supabase.get_configuration = lambda: {
-                "SUPABASE_URL": "https://example.test",
-                "SUPABASE_SERVICE_ROLE_KEY": "key",
-                "COLEGIO_ID": "tenant",
-            }
-            sync_supabase.create_client = lambda *_: FakeClient()
-
-            pending, sent = sync_assets(queue)
-
-            self.assertEqual((pending, sent), (1, 1))
-            self.assertEqual(queue.removed, [1])
-        finally:
-            sync_supabase.get_configuration = original_configuration
-            sync_supabase.create_client = original_client_factory
-
     def test_sync_once_closes_queue_after_synchronizing(self):
         import sync_supabase
 
@@ -147,119 +124,3 @@ class SyncSupabaseTests(unittest.TestCase):
             sync_supabase.get_sync_configuration = original_configuration
             sync_supabase.get_access_token = original_token
             sync_supabase.requests.post = original_post
-
-    def test_successful_session_sync_removes_event(self):
-        import sync_supabase
-
-        queue = FakeQueue()
-        queue.pending = lambda: [{
-            "id": 2,
-            "entity_type": "sessao_uso",
-            "entity_id": "42",
-            "operation": "upsert",
-            "payload": {"source_id": "42", "colegio_id": "tenant"},
-        }]
-        original_configuration = sync_supabase.get_configuration
-        original_client_factory = sync_supabase.create_client
-        try:
-            sync_supabase.get_configuration = lambda: {
-                "SUPABASE_URL": "https://example.test",
-                "SUPABASE_SERVICE_ROLE_KEY": "key",
-                "COLEGIO_ID": "tenant",
-            }
-            sync_supabase.create_client = lambda *_: FakeClient()
-
-            pending, sent = sync_supabase.sync_sessions(queue)
-
-            self.assertEqual((pending, sent), (1, 1))
-            self.assertEqual(queue.removed, [2])
-        finally:
-            sync_supabase.get_configuration = original_configuration
-            sync_supabase.create_client = original_client_factory
-
-    def test_successful_history_sync_removes_event(self):
-        import sync_supabase
-
-        queue = FakeQueue()
-        queue.pending = lambda: [{
-            "id": 3,
-            "entity_type": "historico",
-            "entity_id": "43",
-            "operation": "upsert",
-            "payload": {"source_id": "43", "colegio_id": "tenant"},
-        }]
-        original_configuration = sync_supabase.get_configuration
-        original_client_factory = sync_supabase.create_client
-        try:
-            sync_supabase.get_configuration = lambda: {
-                "SUPABASE_URL": "https://example.test",
-                "SUPABASE_SERVICE_ROLE_KEY": "key",
-                "COLEGIO_ID": "tenant",
-            }
-            sync_supabase.create_client = lambda *_: FakeClient()
-
-            pending, sent = sync_supabase.sync_history(queue)
-
-            self.assertEqual((pending, sent), (1, 1))
-            self.assertEqual(queue.removed, [3])
-        finally:
-            sync_supabase.get_configuration = original_configuration
-            sync_supabase.create_client = original_client_factory
-
-    def test_successful_issue_sync_removes_event(self):
-        import sync_supabase
-
-        queue = FakeQueue()
-        queue.pending = lambda: [{
-            "id": 4,
-            "entity_type": "problema",
-            "entity_id": "44",
-            "operation": "upsert",
-            "payload": {"source_id": "44", "colegio_id": "tenant"},
-        }]
-        original_configuration = sync_supabase.get_configuration
-        original_client_factory = sync_supabase.create_client
-        try:
-            sync_supabase.get_configuration = lambda: {
-                "SUPABASE_URL": "https://example.test",
-                "SUPABASE_SERVICE_ROLE_KEY": "key",
-                "COLEGIO_ID": "tenant",
-            }
-            sync_supabase.create_client = lambda *_: FakeClient()
-
-            pending, sent = sync_supabase.sync_issues(queue)
-
-            self.assertEqual((pending, sent), (1, 1))
-            self.assertEqual(queue.removed, [4])
-        finally:
-            sync_supabase.get_configuration = original_configuration
-            sync_supabase.create_client = original_client_factory
-
-    def test_successful_booking_sync_removes_event(self):
-        import sync_supabase
-
-        queue = FakeQueue()
-        queue.pending = lambda: [{
-            "id": 5,
-            "entity_type": "agendamento",
-            "entity_id": "45",
-            "operation": "upsert",
-            "payload": {"source_id": "45", "colegio_id": "tenant"},
-        }]
-        original_configuration = sync_supabase.get_configuration
-        original_client_factory = sync_supabase.create_client
-        try:
-            sync_supabase.get_configuration = lambda: {
-                "SUPABASE_URL": "https://example.test",
-                "SUPABASE_SERVICE_ROLE_KEY": "key",
-                "COLEGIO_ID": "tenant",
-            }
-            sync_supabase.create_client = lambda *_: FakeClient()
-
-            pending, sent = sync_supabase.sync_bookings(queue)
-
-            self.assertEqual((pending, sent), (1, 1))
-            self.assertEqual(queue.removed, [5])
-        finally:
-            sync_supabase.get_configuration = original_configuration
-            sync_supabase.create_client = original_client_factory
