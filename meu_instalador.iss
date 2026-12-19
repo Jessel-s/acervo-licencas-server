@@ -44,7 +44,7 @@ Source: "blindado\dist\ConfigurarCliente.exe"; DestDir: "{app}"; Flags: ignoreve
 Source: "blindado\.env.example"; DestDir: "{app}"; Flags: ignoreversion
 ; Configuracao publica (URL e chave anon do Supabase). So e criada se NAO existir um .env:
 ; reinstalar ou atualizar nunca sobrescreve a ativacao do cliente. O .env tambem nao e apagado ao desinstalar.
-Source: "blindado\instalacao.env"; DestDir: "{app}"; DestName: ".env"; Flags: onlyifdoesntexist uninstallneveruninstall
+Source: "blindado\instalacao.env"; DestDir: "{app}"; DestName: ".env"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Icons]
 ; Cria os atalhos no Menu Iniciar e na Área de Trabalho
