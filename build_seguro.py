@@ -42,6 +42,18 @@ for pasta in ['templates', 'static']:
 
     shutil.copy2('.env.example', 'blindado/.env.example')
 
+# 3b. Configuracao publica do instalador (URL e chave anon). Para o build se a chave nao for publica.
+print("\n3b. Gerando a configuracao publica do instalador...")
+try:
+    from config_instalador import montar_configuracao, ErroConfiguracaoInstalador
+    conteudo_env = montar_configuracao(".env")
+except ErroConfiguracaoInstalador as erro:
+    print(f"\n[ERRO CRITICO] {erro}")
+    print("Defina SUPABASE_URL e SUPABASE_ANON_KEY (chave anon) no .env da pasta do projeto e rode de novo.")
+    exit(1)
+with open(os.path.join("blindado", "instalacao.env"), "w", encoding="utf-8", newline="\n") as arquivo_env:
+    arquivo_env.write(conteudo_env)
+
 # 4. Encontrar a biblioteca criptografada que o PyArmor gera
 runtime_folder = None
 if not SEM_BLINDAGEM:

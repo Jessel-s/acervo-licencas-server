@@ -1,9 +1,13 @@
+; >>> A cada entrega de uma versao nova, altere SOMENTE a linha abaixo (ex.: 1.0.1, 1.1.0). <<<
+#define VersaoApp "1.0.0"
+
 [Setup]
 ; Configurações Gerais do Instalador
 ; AppId garante que futuras atualizações substituam a versão antiga corretamente
 AppId={{A949E7B3-7330-4DDA-B27D-6ABF66B4991E}
 AppName=Acervo TI
-AppVersion=1.0
+AppVersion={#VersaoApp}
+VersionInfoVersion={#VersaoApp}
 AppPublisher=Seu Nome ou Sua Empresa
 DefaultDirName={autopf}\Acervo TI
 DefaultGroupName=Acervo TI
@@ -14,6 +18,13 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 PrivilegesRequired=admin
 ArchitecturesInstallIn64BitMode=x64compatible
+; Fecha o Acervo TI sozinho durante a atualizacao (senao o Windows trava os arquivos em uso)
+CloseApplications=yes
+RestartApplications=no
+UninstallDisplayIcon={app}\AcervoTI.exe
+
+[Languages]
+Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Dirs]
 ; [IMPORTANTE] Concede permissão total de escrita na pasta de instalação.
@@ -31,6 +42,9 @@ Name: "desktopicon"; Description: "Criar um atalho na Área de Trabalho"; GroupD
 Source: "blindado\dist\AcervoTI\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "blindado\dist\ConfigurarCliente.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "blindado\.env.example"; DestDir: "{app}"; Flags: ignoreversion
+; Configuracao publica (URL e chave anon do Supabase). So e criada se NAO existir um .env:
+; reinstalar ou atualizar nunca sobrescreve a ativacao do cliente. O .env tambem nao e apagado ao desinstalar.
+Source: "blindado\instalacao.env"; DestDir: "{app}"; DestName: ".env"; Flags: onlyifdoesntexist uninstallneveruninstall
 
 [Icons]
 ; Cria os atalhos no Menu Iniciar e na Área de Trabalho
@@ -39,5 +53,12 @@ Name: "{group}\Desinstalar Acervo TI"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Acervo TI"; Filename: "{app}\AcervoTI.exe"; Tasks: desktopicon
 
 [Run]
-; A instalação precisa ser vinculada a um cliente antes de iniciar o sistema.
-Filename: "{app}\ConfigurarCliente.exe"; Description: "Configurar o cliente agora"; Flags: postinstall skipifsilent
+; Libera o sistema no Firewall do Windows somente para a rede local (celular, tablet e totem acessam a porta 8080).
+; A regra antiga e removida antes, para nao duplicar ao reinstalar.
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Acervo TI"""; Flags: runhidden; StatusMsg: "Configurando o Firewall..."
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Acervo TI"" dir=in action=allow program=""{app}\AcervoTI.exe"" enable=yes profile=any remoteip=localsubnet"; Flags: runhidden; StatusMsg: "Configurando o Firewall..."
+; Abre o sistema ao final. A ativacao do cliente e feita dentro do proprio sistema (tela de ativacao).
+Filename: "{app}\AcervoTI.exe"; Description: "Abrir o Acervo TI agora"; Flags: postinstall nowait skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Acervo TI"""; Flags: runhidden; RunOnceId: "RemoverRegraFirewall"
