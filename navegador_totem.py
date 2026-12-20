@@ -8,6 +8,7 @@ Chromes do computador, inclusive o pessoal do usuario.
 
 import base64
 import hashlib
+import json
 import os
 import socket
 import subprocess
@@ -45,6 +46,33 @@ def fechar_chrome_do_totem(user_dir=PASTA_PERFIL_TOTEM, log=None):
     except Exception as erro:
         if log:
             log(f"Nao foi possivel fechar o Chrome antigo do totem; seguindo sem fechar: {erro}")
+
+
+def desativar_gerenciador_de_senhas(user_dir=PASTA_PERFIL_TOTEM, log=None):
+    """Desliga, no perfil EXCLUSIVO do sistema, o salvamento de senhas e o preenchimento automatico
+    do Chrome. Sem isso o Chrome grava a senha de quem entrou e o proximo a usar o totem consegue
+    entrar (ou ver a senha) sem digitar nada. Deve rodar com o Chrome do totem FECHADO. Nao altera
+    o Chrome pessoal do usuario. Se o arquivo estiver ilegivel, nao o sobrescreve."""
+    caminho = os.path.join(user_dir, "Default", "Preferences")
+    try:
+        dados = {}
+        if os.path.exists(caminho):
+            with open(caminho, encoding="utf-8") as arquivo:
+                dados = json.load(arquivo)
+        dados["credentials_enable_service"] = False
+        dados["credentials_enable_autosignin"] = False
+        dados.setdefault("profile", {})["password_manager_enabled"] = False
+        dados.setdefault("autofill", {}).update({"profile_enabled": False, "credit_card_enabled": False})
+        os.makedirs(os.path.dirname(caminho), exist_ok=True)
+        temporario = caminho + ".acervo.tmp"
+        with open(temporario, "w", encoding="utf-8") as arquivo:
+            json.dump(dados, arquivo, ensure_ascii=False, separators=(",", ":"))
+        os.replace(temporario, caminho)
+        return True
+    except Exception as erro:
+        if log:
+            log(f"Nao foi possivel desativar o gerenciador de senhas do Chrome do totem: {erro}")
+        return False
 
 
 def impressao_digital_do_certificado(caminho_pem):
@@ -117,6 +145,7 @@ def abrir_chrome(kiosk, certificado_pem=None, log=None):
         return False
     fechar_chrome_do_totem(PASTA_PERFIL_TOTEM, log)
     time.sleep(1)  # o Chrome antigo precisa terminar antes de o novo usar o mesmo perfil
+    desativar_gerenciador_de_senhas(PASTA_PERFIL_TOTEM, log)
     argumentos, _ = montar_argumentos(kiosk, certificado_pem, local=servidor_local_ativo())
     subprocess.Popen([chrome] + argumentos)
     return True
