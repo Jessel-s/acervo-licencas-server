@@ -1680,16 +1680,9 @@ def desligar_sistema():
     return render_template_string("""
     <html>
     <body style="background:#0f172a;color:white;text-align:center;font-family:sans-serif;padding-top:100px;">
-        <h1 style="color:#ef4444;">Sistema Encerrado!</h1>
-        <p style="color:#94a3b8;font-size:1.2rem;">A memória do servidor foi limpa.</p>
-        <p style="color:#cbd5e1;">O tablet será redirecionado para forçar a limpeza de cache...</p>
-        <script>
-            // Tenta recarregar a tela inicial após 3 segundos.
-            // Como o servidor estará morto, o Chrome vai dar erro de conexão e limpar o cache.
-            setTimeout(function() {
-                window.location.href = '/';
-            }, 3000);
-        </script>
+        <h1 style="color:#ef4444;">Sistema encerrado</h1>
+        <p style="color:#94a3b8;font-size:1.2rem;">O Acervo TI foi fechado neste computador.</p>
+        <p style="color:#cbd5e1;">Você já pode fechar esta janela. Para voltar a usar, abra o Acervo TI pelo atalho.</p>
     </body>
     </html>
     """)

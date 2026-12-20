@@ -998,8 +998,8 @@ window.abrirModalDevolucaoKiosk = function() {
 // --- FUNÇÃO: DESLIGAR O SISTEMA (KILL SWITCH) ---
 window.confirmarDesligamento = function() {
     Swal.fire({
-        title: 'Desligar o Servidor?',
-        html: 'Isso irá encerrar o sistema completamente para <b>limpar a memória e o cache</b>.<br><br>Você precisará reabrir o sistema no computador principal depois.',
+        title: 'Encerrar o sistema?',
+        html: 'O sistema será fechado completamente neste computador.<br><br>Enquanto estiver fechado, o <b>totem, os celulares e os outros aparelhos</b> não conseguem usá-lo. Para voltar, abra o <b>Acervo TI</b> pelo atalho.',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#ef4444',
@@ -1009,12 +1009,19 @@ window.confirmarDesligamento = function() {
         backdrop: `rgba(15, 23, 42, 0.9)`
     }).then((result) => {
         if (result.isConfirmed) {
-            if (typeof window.showLoader === 'function') window.showLoader('Desligando Sistema...');
+            if (typeof window.showLoader === 'function') window.showLoader('Encerrando o sistema...');
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = '/desligar_sistema';
-            const csrfInput = document.querySelector('input[name="csrf_token"]');
-            if (csrfInput) { form.appendChild(csrfInput.cloneNode()); }
+            // O token de seguranca vem da tag meta (as telas nao tem um campo csrf_token escondido).
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) {
+                const csrfInput = document.createElement('input');
+                csrfInput.type = 'hidden';
+                csrfInput.name = 'csrf_token';
+                csrfInput.value = meta.content;
+                form.appendChild(csrfInput);
+            }
             document.body.appendChild(form);
             form.submit();
         }
