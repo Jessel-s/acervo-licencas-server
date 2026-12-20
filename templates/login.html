@@ -42,6 +42,15 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='design-v2.css') }}">
 </head>
 <body>
+    <script>
+        // No totem (Chrome em tela cheia com escala reduzida) a tela de login ficava pequena.
+        // Compensa a escala so nesta janela: no navegador normal nada muda.
+        (function () {
+            var escala = window.devicePixelRatio || 1;
+            var telaCheia = window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches;
+            if (telaCheia && escala < 1) { document.documentElement.style.zoom = (1 / escala).toFixed(3); }
+        })();
+    </script>
     <!-- Script Anti-Flash (Executa antes da renderização visual) -->
     <script>
         (function() {

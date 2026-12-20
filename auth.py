@@ -177,6 +177,22 @@ def _iniciar_sessao_supabase(resultado):
     session['modules'] = getattr(g, 'modules', {})
 
 
+def _destino_apos_login(next_url):
+    """Tela que a pessoa tentou abrir antes de entrar (ex.: /kiosk), se for do proprio sistema.
+    Devolve None para enderecos de outro site, do proprio login ou invalidos (vai ao painel)."""
+    if not next_url or '\\' in next_url:
+        return None
+    analisado = urlparse(next_url)
+    if analisado.netloc and analisado.netloc != request.host:
+        return None
+    caminho = analisado.path or '/'
+    if not caminho.startswith('/') or caminho.startswith('//'):
+        return None
+    if caminho in ('/login', '/logout') or caminho.startswith('/login/'):
+        return None
+    return caminho + (f'?{analisado.query}' if analisado.query else '')
+
+
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -262,6 +278,8 @@ def login():
     if request.method == 'POST':
         username = request.form['username']
         password = request.form['password']
+        # Guardado ANTES de abrir a sessao (abrir a sessao limpa tudo, inclusive este destino).
+        destino = _destino_apos_login(session.get('next_url'))
 
         espera = login_segundos_bloqueado(username)
         if espera:
@@ -277,6 +295,11 @@ def login():
         if resultado_supabase:
             login_limpar_falhas(username)
             _iniciar_sessao_supabase(resultado_supabase)
+            if destino and urlparse(destino).path == '/kiosk' and not g.modules.get('kiosk', False):
+                flash('Módulo Totem não licenciado. Acesso redirecionado para o painel principal.', 'warning')
+                destino = None
+            if destino:
+                return redirect(destino)
             flash('Login realizado com autenticação Supabase.', 'success')
             return redirect(url_for('dashboard'))
 
@@ -306,9 +329,7 @@ def login():
             session['perm_ajuda'] = user.perm_ajuda
             session['perm_almoxarifado'] = user.perm_almoxarifado
 
-            next_url = session.pop('next_url', None)
-            next_path = urlparse(next_url).path if next_url else None
-            if next_path == '/kiosk' and not session.get('modules', {}).get('kiosk', False):
+            if destino and urlparse(destino).path == '/kiosk' and not session.get('modules', {}).get('kiosk', False):
                 flash('Módulo Totem não licenciado. Acesso redirecionado para o painel principal.', 'warning')
                 return redirect(url_for('dashboard'))
             # Cliente (só totem): sempre entra direto no totem, sem tela principal.
@@ -318,8 +339,8 @@ def login():
                     session.clear()
                     return render_template('login.html')
                 return redirect(url_for('kiosk_home'))
-            if next_url and next_url.startswith('/') and not next_url.startswith('//'):
-                return redirect(next_url)
+            if destino:
+                return redirect(destino)
             return redirect(url_for('dashboard'))
         else:
             login_registrar_falha(username)
