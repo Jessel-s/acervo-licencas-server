@@ -1,0 +1,66 @@
+"""Tela de agendamento e inicio do totem: sem teclado do Windows, lista de hora para baixo e icones desenhados (sem emoji)."""
+import os
+import re
+import unittest
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _ler(*partes):
+    with open(os.path.join(RAIZ, *partes), encoding='utf-8') as arquivo:
+        return arquivo.read()
+
+
+EMOJIS = re.compile('[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF]')
+
+
+class AgendamentoTests(unittest.TestCase):
+    def setUp(self):
+        self.html = _ler('templates', 'agendamento.html')
+
+    def test_reserva_nao_tem_link_de_retirada_rapida(self):
+        self.assertNotIn('Retirar agora', self.html)
+
+    def test_campos_de_data_e_hora_nao_chamam_teclado_na_tela(self):
+        self.assertEqual(self.html.count("campo.inputMode = 'none'"), 2)
+        self.assertNotIn("campo.inputMode = 'numeric'", self.html)
+
+    def test_no_totem_o_teclado_do_windows_fica_desligado_nos_campos_de_texto(self):
+        self.assertIn("if (modoPassos) document.querySelectorAll('input[type=\"text\"]:not([data-relogio])')", self.html)
+
+    def test_lista_de_hora_e_calendario_abrem_sempre_para_baixo(self):
+        self.assertNotIn("classList.add('acima')", self.html)
+        self.assertNotIn("classList.add('centro')", self.html)
+        self.assertEqual(self.html.count('abrirParaBaixo(painel);'), 2)
+        self.assertEqual(self.html.count('liberarEspacoDoPainel(); }'), 2)
+
+    def test_sem_emoji_na_tela(self):
+        self.assertIsNone(EMOJIS.search(self.html))
+
+
+class InicioDoTotemTests(unittest.TestCase):
+    def setUp(self):
+        self.html = _ler('templates', 'kiosk.html')
+
+    def test_botoes_usam_icones_desenhados_e_nao_emoji(self):
+        self.assertIsNone(EMOJIS.search(self.html))
+        for icone in ('edit_calendar', 'event_available', 'bolt', 'assignment_return', 'report_problem', 'lock'):
+            with self.subTest(icone=icone):
+                self.assertIn(f'material-icons-round">{icone}<', self.html)
+
+    def test_fonte_dos_icones_vem_do_proprio_sistema(self):
+        self.assertIn("vendor/fonts/material-icons-round.css", self.html)
+        self.assertTrue(os.path.exists(os.path.join(RAIZ, 'static', 'vendor', 'fonts', 'material-icons-round.woff2')))
+
+
+class MensagensSemEmojiTests(unittest.TestCase):
+    def test_mensagens_de_retirada_e_devolucao_sem_emoji(self):
+        for arquivo in ('app.py', 'movements.py'):
+            conteudo = _ler(arquivo)
+            for trecho in re.findall(r"Retirada Liberada[^\n]{0,20}|Devolução Recebida[^\n]{0,20}", conteudo):
+                with self.subTest(arquivo=arquivo, trecho=trecho):
+                    self.assertIsNone(EMOJIS.search(trecho))
+
+
+if __name__ == '__main__':
+    unittest.main()

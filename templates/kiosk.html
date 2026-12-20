@@ -15,6 +15,7 @@
     <script src="{{ url_for('static', filename='script.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='kiosk-popups.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='totem-v3.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts/material-icons-round.css') }}">
     <style>
         @font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 400; font-display: swap; src: url("{{ url_for('static', filename='fonts/atkinson-hyperlegible-latin-400.woff2') }}") format('woff2'); }
         @font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 700; font-display: swap; src: url("{{ url_for('static', filename='fonts/atkinson-hyperlegible-latin-700.woff2') }}") format('woff2'); }
@@ -93,7 +94,23 @@
         .kiosk-btn.btn-devolver { border-bottom: 6px solid #10b981; }
         .kiosk-btn.btn-defeito { border-bottom: 6px solid #ef4444; }
         .kiosk-btn.btn-agendar { border-bottom: 6px solid #10b981; grid-column: span 2; }
-        .kiosk-icon { font-size: clamp(1.8rem, 4.6vmin, 5rem); line-height: 1.1; margin-bottom: 0; }
+        /* Icone desenhado (fonte propria, sem emoji): quadro colorido com o simbolo em branco.
+           No Windows do totem o emoji aparecia sobre fundo preto. */
+        .kiosk-icon {
+            --icone-cor: #3b82f6;
+            display: inline-flex; align-items: center; justify-content: center; flex: none;
+            width: clamp(52px, 10vmin, 104px); height: clamp(52px, 10vmin, 104px);
+            border-radius: 26%;
+            background: linear-gradient(145deg, color-mix(in srgb, var(--icone-cor) 78%, #fff), var(--icone-cor));
+            box-shadow: 0 6px 16px color-mix(in srgb, var(--icone-cor) 45%, transparent), inset 0 1px 0 rgba(255,255,255,.35);
+            color: #fff; margin-bottom: 0;
+        }
+        .kiosk-icon .material-icons-round { font-size: clamp(1.8rem, 6vmin, 3.6rem); line-height: 1; }
+        .btn-agendar .kiosk-icon { --icone-cor: #10b981; }
+        .btn-resgatar .kiosk-icon { --icone-cor: #0ea5a4; }
+        .btn-retirar .kiosk-icon { --icone-cor: #3b82f6; }
+        .btn-devolver .kiosk-icon { --icone-cor: #8b5cf6; }
+        .btn-defeito .kiosk-icon { --icone-cor: #ef4444; }
 
         /* --- Totem VERTICAL (Retrato): 1 coluna, ícone ao lado do texto --- */
         @media (orientation: portrait) {
@@ -139,6 +156,8 @@
         .lock-box p { font-size: clamp(1.15rem, 2.8vmin, 1.5rem); }
         .kiosk-lock-overlay.active .lock-box { transform: translateY(0); }
         .lock-icon-container { margin-bottom: 20px; }
+        .lock-icon-container .kiosk-icon { --icone-cor: #3b82f6; width: clamp(72px, 14vmin, 112px); height: clamp(72px, 14vmin, 112px); }
+        .lock-icon-container .material-icons-round { font-size: clamp(2.6rem, 8vmin, 4.2rem); }
         .lock-input {
             width: 100%; padding: clamp(14px, 3vmin, 22px); margin-bottom: 20px; border-radius: 12px;
             border: 2px solid #334155; background: #0f172a; color: white;
@@ -188,7 +207,7 @@
     <!-- OVERLAY DE BLOQUEIO -->
     <div id="kiosk-lock-overlay" class="kiosk-lock-overlay">
         <div class="lock-box">
-            <div class="lock-icon-container"><span style="font-size: 5rem;">🔒</span></div>
+            <div class="lock-icon-container"><span class="kiosk-icon"><span class="material-icons-round">lock</span></span></div>
             <h2 style="color: white; margin-bottom: 10px; font-size: 2rem;">Totem Bloqueado</h2>
             <p style="color: #94a3b8; margin-bottom: 30px; font-size: 1.3rem;">Insira suas credenciais para acessar</p>
             
@@ -205,11 +224,11 @@
     <p class="kiosk-subtitle">Toque em uma das opções abaixo para iniciar</p>
 
     <div class="kiosk-grid">
-        <a href="{{ url_for('agendamento', kiosk=1) }}" class="kiosk-btn btn-agendar"><span class="kiosk-icon">📝</span>Novo Agendamento</a>
-        <a href="{{ url_for('movements.resgatar', kiosk=1) }}" class="kiosk-btn btn-resgatar"><span class="kiosk-icon">📅</span>Resgatar Reserva</a>
-        <a href="{{ url_for('agendamento', kiosk=1, modo='express') }}" class="kiosk-btn btn-retirar"><span class="kiosk-icon">📤</span>Saída Rápida</a>
-        <a href="{{ url_for('movements.registrar_devolucao', kiosk=1) }}" class="kiosk-btn btn-devolver"><span class="kiosk-icon">📥</span>Devolução Rápida</a>
-        <a href="{{ url_for('maintenance.nova_manutencao', kiosk=1) }}" class="kiosk-btn btn-defeito"><span class="kiosk-icon">⚠️</span>Reportar Defeito</a>
+        <a href="{{ url_for('agendamento', kiosk=1) }}" class="kiosk-btn btn-agendar"><span class="kiosk-icon"><span class="material-icons-round">edit_calendar</span></span>Novo Agendamento</a>
+        <a href="{{ url_for('movements.resgatar', kiosk=1) }}" class="kiosk-btn btn-resgatar"><span class="kiosk-icon"><span class="material-icons-round">event_available</span></span>Resgatar Reserva</a>
+        <a href="{{ url_for('agendamento', kiosk=1, modo='express') }}" class="kiosk-btn btn-retirar"><span class="kiosk-icon"><span class="material-icons-round">bolt</span></span>Saída Rápida</a>
+        <a href="{{ url_for('movements.registrar_devolucao', kiosk=1) }}" class="kiosk-btn btn-devolver"><span class="kiosk-icon"><span class="material-icons-round">assignment_return</span></span>Devolução Rápida</a>
+        <a href="{{ url_for('maintenance.nova_manutencao', kiosk=1) }}" class="kiosk-btn btn-defeito"><span class="kiosk-icon"><span class="material-icons-round">report_problem</span></span>Reportar Defeito</a>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -343,7 +362,7 @@
                         } else if (message.includes('Retirada Liberada com Sucesso!')) { // Mensagem de sucesso da Saída Rápida
                             Swal.fire({
                                 icon: 'success',
-                                title: 'Retirada Liberada! 🔓',
+                                title: 'Retirada Liberada!',
                                 html: message,
                                 confirmButtonText: 'OK',
                                 confirmButtonColor: '#3b82f6',

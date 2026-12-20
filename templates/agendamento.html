@@ -41,8 +41,9 @@
     .ag-clock-btn .material-icons-round { font-size: 30px; }
     .ag-clock-pop { position: absolute; z-index: 50; left: 0; top: calc(100% + 8px); width: max(100%, 330px); background: #fff; border: 2px solid var(--ag-line); border-radius: 16px; box-shadow: 0 18px 40px rgba(23,37,45,.22); padding: 14px; }
     .ag-clock-pop { width: max(100%, 260px); padding: 10px; }
-    .ag-clock-pop.acima { top: auto; bottom: calc(100% + 8px); }
-    .ag-clock-pop.centro, .ag-date .ag-clock-pop.centro { width: min(380px, 92vw); position: fixed; top: 50%; left: 50%; bottom: auto; transform: translate(-50%, -50%); z-index: 200; box-shadow: 0 0 0 100vmax rgba(23,37,45,.35), 0 18px 40px rgba(23,37,45,.3); }
+    /* A lista abre sempre para baixo; a tela ganha espaço no fim e rola para mostrá-la inteira (sem ficar atrás da barra de baixo). */
+    .ag-clock-pop { scroll-margin-bottom: 120px; }
+    .ag.ag-pop-aberto { padding-bottom: 520px; }
     .ag-clock-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .ag-clock-col { max-height: clamp(150px, calc(100vh - 560px), 300px); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; scrollbar-width: thin; }
     .ag-clock-tit { position: sticky; top: 0; background: #fff; z-index: 1; font-weight: 700; color: var(--ag-mute); font-size: .85rem; text-transform: uppercase; letter-spacing: .07em; padding: 2px 0 6px; text-align: center; }
@@ -64,6 +65,7 @@
     .ag-row2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
     .ag-warn { background: #fdecee; border: 2px solid var(--ag-red); color: #8f1d25; border-radius: 12px; padding: 12px 16px; font-size: 1.05rem; font-weight: 600; margin-top: 14px; display: none; }
     .ag-warn.show { display: block; }
+    .ag-warn.show::before { content: 'warning'; font-family: 'Material Icons Round'; -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga'; font-size: 1.3em; vertical-align: -.2em; margin-right: 8px; }
     .ag-rules { font-size: .9rem; color: var(--ag-mute); margin-top: 12px; }
     .ag-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 12px 18px; border: 2px dashed var(--ag-line); border-radius: 14px; color: var(--ag-ink); font-weight: 700; text-decoration: none; background: #fff; }
     .ag-pill { display: inline-block; background: var(--ag-teal-soft); color: var(--ag-teal); border-radius: 999px; padding: 8px 16px; font-weight: 700; margin-bottom: 10px; }
@@ -189,9 +191,6 @@
                     </div>
                     <div class="ag-rules"><b>Regras:</b> não é possível agendar data ou horário que já passou, e a devolução deve ser depois da retirada.</div>
                     <div class="ag-warn" id="avisoQuando" role="alert"></div>
-                    {% if request.args.get('kiosk') %}
-                    <a class="ag-link" href="{{ url_for('agendamento', modo='express', kiosk=request.args.get('kiosk')) }}"><span class="material-icons-round">bolt</span> Retirar agora (Saída Rápida)</a>
-                    {% endif %}
                 {% else %}
                     <input type="hidden" name="data_uso" id="inputDataUso">
                     <input type="hidden" name="horario_retirada" id="inputInicio">
@@ -512,7 +511,7 @@
     function mostrarAviso(id, msg) {
         const el = document.getElementById(id);
         if (!el) return;
-        el.textContent = msg ? '⚠️ ' + msg : '';
+        el.textContent = msg || '';
         el.classList.toggle('show', !!msg);
     }
 
@@ -737,6 +736,9 @@
             else if (e.pointerType === 'mouse' && !/[?&]touch=1/.test(location.search)) usaToque = false;
         }, true);
 
+        // No totem o teclado do sistema ("none") fica desligado: só aparece o teclado desta tela, que não cobre o conteúdo.
+        if (modoPassos) document.querySelectorAll('input[type="text"]:not([data-relogio])').forEach(i => { i.inputMode = 'none'; });
+
         const ehTexto = el => el && el.tagName === 'INPUT' && /^(text|search|)$/.test(el.getAttribute('type') || '') && !el.readOnly && !el.dataset.relogio;
         function abrir(el) {
             kbd.classList.add('aberto');
@@ -766,6 +768,15 @@
         });
     })();
 
+    // Abre a lista de hora/calendário sempre para baixo: dá espaço no fim da tela e rola até mostrá-la inteira.
+    function abrirParaBaixo(painel) {
+        document.getElementById('formAgendamento').classList.add('ag-pop-aberto');
+        setTimeout(() => painel.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30);
+    }
+    function liberarEspacoDoPainel() {
+        if (!document.querySelector('.ag-clock.aberto')) document.getElementById('formAgendamento').classList.remove('ag-pop-aberto');
+    }
+
     // Relógio 24h: um campo só ("13:30") com ícone de relógio. Ao tocar abre um relógio de toque
     // (hora 00-23, depois minutos); no teclado físico dá para digitar (ex.: 1330). O <input type="time">
     // original vira "hidden" e continua com "HH:MM", então a lógica de disponibilidade/validação não muda.
@@ -777,7 +788,7 @@
         const campo = document.createElement('input');
         campo.type = 'text'; campo.className = 'ag-input'; campo.id = input.id + 'T';
         campo.placeholder = '--:--'; campo.maxLength = 5; campo.autocomplete = 'off';
-        campo.inputMode = 'numeric'; campo.dataset.relogio = '1';
+        campo.inputMode = 'none'; campo.dataset.relogio = '1';   // 'none': sem teclado na tela (nem o do Windows)
         campo.setAttribute('aria-label', rotulo ? rotulo.textContent.trim() : 'Hora (24h)');
         const icone = document.createElement('button'); icone.type = 'button'; icone.className = 'ag-clock-btn';
         icone.setAttribute('aria-label', 'Abrir relógio'); icone.innerHTML = '<span class="material-icons-round">schedule</span>';
@@ -823,18 +834,11 @@
             painel.querySelectorAll('button.sel').forEach(b => { const c = b.parentElement; c.scrollTop = b.offsetTop - c.clientHeight / 2 + b.offsetHeight / 2; });
         }
         function abrirPainel() {
-            desenhar(); painel.classList.remove('acima', 'centro'); painel.hidden = false; caixa.classList.add('aberto');
-            // Sem espaço embaixo (barra do rodapé): abre para cima
-            const r = painel.getBoundingClientRect();
-            const barra = document.querySelector('.ag-bar');
-            const limite = barra ? barra.getBoundingClientRect().top : window.innerHeight;
-            if (r.bottom > limite) {
-                painel.classList.add('acima');
-                if (painel.getBoundingClientRect().top < 70) { painel.classList.remove('acima'); painel.classList.add('centro'); }
-            }
+            desenhar(); painel.hidden = false; caixa.classList.add('aberto');
+            abrirParaBaixo(painel);
             painel.querySelectorAll('button.sel').forEach(b => { const c = b.parentElement; c.scrollTop = b.offsetTop - c.clientHeight / 2 + b.offsetHeight / 2; });
         }
-        function fecharPainel() { painel.hidden = true; caixa.classList.remove('aberto'); }
+        function fecharPainel() { painel.hidden = true; caixa.classList.remove('aberto'); liberarEspacoDoPainel(); }
         icone.addEventListener('click', () => painel.hidden ? abrirPainel() : fecharPainel());
         campo.addEventListener('click', () => { if (painel.hidden) abrirPainel(); });
         painel.addEventListener('click', e => {
@@ -867,7 +871,7 @@
         const campo = document.createElement('input');
         campo.type = 'text'; campo.className = 'ag-input'; campo.id = input.id + 'T';
         campo.placeholder = 'DD/MM/AAAA'; campo.maxLength = 10; campo.autocomplete = 'off';
-        campo.inputMode = 'numeric'; campo.dataset.relogio = '1';
+        campo.inputMode = 'none'; campo.dataset.relogio = '1';   // 'none': sem teclado na tela (nem o do Windows)
         campo.setAttribute('aria-label', rotulo ? rotulo.textContent.trim() : 'Data');
         const icone = document.createElement('button'); icone.type = 'button'; icone.className = 'ag-clock-btn';
         icone.setAttribute('aria-label', 'Abrir calendário'); icone.innerHTML = '<span class="material-icons-round">calendar_month</span>';
@@ -927,15 +931,10 @@
             const base = nativo.get.call(input) || input.min || '';
             const ref = /^\d{4}-\d{2}-\d{2}$/.test(base) ? new Date(+base.slice(0, 4), +base.slice(5, 7) - 1, 1) : new Date();
             mesVis = { a: ref.getFullYear(), m: ref.getMonth() };
-            desenhar(); painel.classList.remove('acima', 'centro'); painel.hidden = false; caixa.classList.add('aberto');
-            const barra = document.querySelector('.ag-bar');
-            const limite = barra ? barra.getBoundingClientRect().top : window.innerHeight;
-            if (painel.getBoundingClientRect().bottom > limite) {
-                painel.classList.add('acima');
-                if (painel.getBoundingClientRect().top < 70) { painel.classList.remove('acima'); painel.classList.add('centro'); }
-            }
+            desenhar(); painel.hidden = false; caixa.classList.add('aberto');
+            abrirParaBaixo(painel);
         }
-        function fecharPainel() { painel.hidden = true; caixa.classList.remove('aberto'); }
+        function fecharPainel() { painel.hidden = true; caixa.classList.remove('aberto'); liberarEspacoDoPainel(); }
         icone.addEventListener('click', () => painel.hidden ? abrirPainel() : fecharPainel());
         campo.addEventListener('click', () => { if (painel.hidden) abrirPainel(); });
         painel.addEventListener('click', e => {
