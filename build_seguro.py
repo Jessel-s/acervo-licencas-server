@@ -86,7 +86,7 @@ pyinstaller_args = [
     '--add-data', '../license_secret.bin;.', # CRÍTICO: Inclui a chave secreta para validação de licença
     '--add-data', '../arialbd.ttf;.',
     '--add-binary', f'{python_dll_path};.',
-    '--icon', '../static/favicon.png',
+    '--icon', '../static/icone_acervo.ico',
     '--windowed',
     # Layout "tudo ao lado do .exe": o sistema procura templates, static e fontes ao lado do executavel.
     # (Sem isto, o PyInstaller 6 poe tudo em _internal e as telas nao sao encontradas.)
