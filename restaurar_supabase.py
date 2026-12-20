@@ -34,7 +34,7 @@ TABLE_COLUMNS = {
     "sessoes_uso": "source_id, turma, professor, programa, data_inicio, quantidade_notebooks, observacoes, previsao_devolucao, usuario_movimentacao",
     "historico": "source_id, id_etiqueta, acao, usuario_movimentacao, responsavel, data, obs",
     "problemas": "source_id, ativo_id, tipo_problema, descricao, data_registro, responsavel, status, prioridade, categoria, parecer_tecnico, local_incidente, data_resolucao",
-    "agendamentos": "source_id, solicitante, data_uso, periodo, quantidade, finalidade, itens_reservados, horario_retirada, horario_devolucao, status, data_criacao, registrado_por, codigo_reserva",
+    "agendamentos": "source_id, solicitante, data_uso, periodo, quantidade, finalidade, itens_reservados, horario_retirada, horario_devolucao, data_devolucao, status, data_criacao, registrado_por, codigo_reserva",
     "almox_produtos": "source_id, sku, nome, categoria, quantidade_atual, estoque_minimo, custo_unitario",
     "almox_movimentacoes": "source_id, produto_source_id, tipo, quantidade, usuario, destino_id, data_movimentacao, observacao",
 }
@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS historico (
 );
 CREATE TABLE IF NOT EXISTS agendamentos (
     id INTEGER PRIMARY KEY AUTOINCREMENT, solicitante TEXT, data_uso TEXT, periodo TEXT, quantidade INTEGER,
-    finalidade TEXT, itens_reservados TEXT, horario_retirada TEXT, horario_devolucao TEXT,
+    finalidade TEXT, itens_reservados TEXT, horario_retirada TEXT, horario_devolucao TEXT, data_devolucao TEXT,
     status TEXT NOT NULL DEFAULT 'Agendado', data_criacao TEXT NOT NULL, registrado_por TEXT, codigo_reserva TEXT
 );
 CREATE TABLE IF NOT EXISTS almox_produtos (
@@ -199,8 +199,10 @@ def restore_to_sqlite(rows, database_path=SQLITE_PATH):
             "INSERT INTO problemas (id, notebook_id, tipo_problema, descricao, data_registro, responsavel, status, prioridade, categoria, parecer_tecnico, local_incidente, data_resolucao) VALUES (CAST(:source_id AS INTEGER), :ativo_id, :tipo_problema, :descricao, :data_registro, :responsavel, :status, :prioridade, :categoria, :parecer_tecnico, :local_incidente, :data_resolucao)",
             rows["problemas"],
         )
+        for linha in rows["agendamentos"]:   # nuvem antiga sem a coluna nova: reserva vale no mesmo dia
+            linha.setdefault("data_devolucao", None)
         connection.executemany(
-            "INSERT INTO agendamentos (id, solicitante, data_uso, periodo, quantidade, finalidade, itens_reservados, horario_retirada, horario_devolucao, status, data_criacao, registrado_por, codigo_reserva) VALUES (CAST(:source_id AS INTEGER), :solicitante, :data_uso, :periodo, :quantidade, :finalidade, :itens_reservados, :horario_retirada, :horario_devolucao, :status, :data_criacao, :registrado_por, :codigo_reserva)",
+            "INSERT INTO agendamentos (id, solicitante, data_uso, periodo, quantidade, finalidade, itens_reservados, horario_retirada, horario_devolucao, data_devolucao, status, data_criacao, registrado_por, codigo_reserva) VALUES (CAST(:source_id AS INTEGER), :solicitante, :data_uso, :periodo, :quantidade, :finalidade, :itens_reservados, :horario_retirada, :horario_devolucao, :data_devolucao, :status, :data_criacao, :registrado_por, :codigo_reserva)",
             rows["agendamentos"],
         )
         connection.executemany(

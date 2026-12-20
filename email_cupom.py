@@ -92,6 +92,18 @@ def gerar_qr_base64(texto: str) -> str:
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
+def _devolucao_para_o_cupom(agendamento: Any) -> str:
+    """Hora da devolução; se for em outro dia, vem com a data (ex.: '22/12/2026 10:00')."""
+    hora = agendamento.horario_devolucao or "--:--"
+    dia = (getattr(agendamento, "data_devolucao", None) or "").strip()
+    if dia and dia != agendamento.data_uso:
+        try:
+            return f"{datetime.strptime(dia, '%Y-%m-%d').strftime('%d/%m/%Y')} {hora}"
+        except ValueError:
+            return hora
+    return hora
+
+
 def montar_payload(
     agendamento: Any,
     itens: List[str],
@@ -114,7 +126,7 @@ def montar_payload(
         "destino": (agendamento.finalidade or "")[:120],
         "data": data_fmt,
         "retirada": agendamento.horario_retirada or "--:--",
-        "devolucao": agendamento.horario_devolucao or "--:--",
+        "devolucao": _devolucao_para_o_cupom(agendamento),
         "quantidade": len(itens),
         "ids": itens[:MAX_IDS_NO_EMAIL],
         "outros": max(0, len(itens) - MAX_IDS_NO_EMAIL),

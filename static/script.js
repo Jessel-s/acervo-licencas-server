@@ -911,7 +911,7 @@ window.abrirResgateAgendamento = function(e, codigoDireto = null, preloadedData 
                 <div style="text-align: left; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; margin-top: 10px; font-size: 0.95rem; color: #cbd5e1;">
                     <b style="color:#94a3b8;">Responsável:</b> <span style="color:#fff;">${data.solicitante}</span><br>
                     <b style="color:#94a3b8;">Destino:</b> <span style="color:#fff;">${data.finalidade}</span><br>
-                    <b style="color:#94a3b8;">Devolução:</b> <span style="color:#fff;">${data.data_uso} às ${data.horario_devolucao}</span><br>
+                    <b style="color:#94a3b8;">Devolução:</b> <span style="color:#fff;">${data.data_devolucao || data.data_uso} às ${data.horario_devolucao}</span><br>
                     <hr style="border-color: rgba(255,255,255,0.1); margin: 10px 0;">
                     <b style="color: #10b981; font-size: 1.1rem;">Equipamentos Agendados:</b><br>
                     <span style="font-size: 1.1rem; font-weight: 800; color: #fff; word-break: break-word;">${itensFormatados}</span>

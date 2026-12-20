@@ -35,7 +35,10 @@ from settings import settings_bp # Importa o novo Blueprint de Configurações
 from storeroom import storeroom_bp # Importa o Blueprint de Almoxarifado
 from models import db, Ativo, Historico, SessaoUso, Agendamento, AlmoxProduto, Problema, ConfiguracaoSistema, Usuario # Importação já existe
 from utils import trigger_iot_relay
-from availability import is_available_after_return, parse_datetime_value, schedule_start
+from availability import (
+    data_fim_do_agendamento, formatar_data_br, is_available_after_return, parse_datetime_value,
+    montar_momento, periodo_do_agendamento, periodos_se_sobrepoem, schedule_start,
+)
 from backup import create_database_backup
 from sync_supabase import get_sync_health, start_periodic_sync
 from sync_queue import SyncQueue, enqueue_asset, enqueue_booking, enqueue_session
@@ -812,6 +815,7 @@ def api_verificar_ativo(asset_id):
 @login_required
 def api_disponibilidade():
     data_uso = request.args.get('data') # YYYY-MM-DD
+    data_fim_req = request.args.get('data_fim') or data_uso # dia da devolução (reserva de vários dias)
     # Recebe horários solicitados (defaults para garantir funcionamento)
     req_inicio = request.args.get('hora_inicio', '07:00')
     req_fim = request.args.get('hora_fim', '12:30')
@@ -828,8 +832,10 @@ def api_disponibilidade():
             Ativo.id, Ativo.numero_carrinho, Ativo.modelo, Ativo.tipo, Ativo.status
         ).filter(Ativo.status != 'Inativo').order_by(Ativo.numero_carrinho, Ativo.id).all()
 
-        # Busca todos agendamentos do dia
-        agendamentos = Agendamento.query.filter_by(data_uso=data_uso, status='Agendado').all()
+        # Reservas que começam até o dia da devolução pedida; abaixo só ficam as que ainda não terminaram.
+        agendamentos = Agendamento.query.filter(
+            Agendamento.status == 'Agendado', Agendamento.data_uso <= data_fim_req
+        ).all()
 
         # Inteligência: Busca a previsão de devolução dos equipamentos que estão fisicamente fora (Em uso)
         # A saída e seus itens são gravados em linhas separadas. Como os
@@ -864,27 +870,17 @@ def api_disponibilidade():
 
         blocked_ids = []
 
-        def t2m(t_str):
-            try:
-                h, m = map(int, t_str.split(':'))
-                return h * 60 + m
-            except:
-                return 0
-
-        req_in_m = t2m(req_inicio)
-        req_fi_m = t2m(req_fim)
+        pedido_ini = montar_momento(data_uso, req_inicio)
+        pedido_fim = montar_momento(data_fim_req, req_fim)
 
         for ag in agendamentos:
             if ag.itens_reservados:
-                ag_inicio = ag.horario_retirada or '07:00'
-                ag_fim = ag.horario_devolucao or '18:00' # Se não tiver devolução, assume dia todo
-
-                ag_in_m = t2m(ag_inicio)
-                ag_fi_m = t2m(ag_fim)
-
-                # Inteligência de Tolerância: Permite uma sobreposição de até 10 minutos entre agendamentos
-                # Isso garante que se um termina 12:00, o outro pode começar 11:50 e o equipamento aparecerá livre.
-                if req_in_m < (ag_fi_m - 10) and req_fi_m > (ag_in_m + 10):
+                periodo = periodo_do_agendamento(ag)  # (retirada, devolução) com data e hora
+                if not periodo or not pedido_ini or not pedido_fim:
+                    continue
+                # Tolerância: pode haver sobreposição de até 10 minutos entre reservas
+                # (se uma termina às 12:00, a outra pode começar às 11:50 e o equipamento aparece livre).
+                if periodos_se_sobrepoem(pedido_ini, pedido_fim, periodo[0], periodo[1]):
                     blocked_ids.extend([x.strip() for x in str(ag.itens_reservados).split(',') if x.strip()])
 
         resultado = []
@@ -928,16 +924,18 @@ def api_verificar_agendamento_item(item_id):
 
     if item_id.isdigit():
         item_id = item_id.zfill(5)
-    hoje_str = datetime.now().strftime('%Y-%m-%d')
-    hora_atual_str = datetime.now().strftime('%H:%M')
-
-    conflito = Agendamento.query.filter(
-        Agendamento.data_uso == hoje_str,
+    agora = datetime.now()
+    candidatos = Agendamento.query.filter(
+        Agendamento.data_uso <= agora.strftime('%Y-%m-%d'),
         Agendamento.status == 'Agendado',
-        Agendamento.horario_retirada <= hora_atual_str,
-        Agendamento.horario_devolucao > hora_atual_str,
         Agendamento.itens_reservados.like(f'%,{item_id},%')
-    ).first()
+    ).all()
+    conflito = None
+    for candidato in candidatos:  # reserva em andamento agora (pode durar vários dias)
+        periodo = periodo_do_agendamento(candidato, '00:00', '23:59')
+        if periodo and periodo[0] <= agora < periodo[1]:
+            conflito = candidato
+            break
 
     if conflito:
         return {"reservado": True, "responsavel": conflito.solicitante, "id_limpo": item_id}
@@ -957,6 +955,7 @@ def api_reserva(codigo):
             "solicitante": agendamento.solicitante,
             "finalidade": agendamento.finalidade,
             "data_uso": agendamento.data_uso,
+            "data_devolucao": data_fim_do_agendamento(agendamento),
             "horario_devolucao": agendamento.horario_devolucao,
             "itens": [x.strip() for x in str(agendamento.itens_reservados).split(',') if x.strip() and x.strip() != 'None'] if agendamento.itens_reservados else [],
             "id": agendamento.id
@@ -973,6 +972,7 @@ def api_reserva_by_id(id):
             "solicitante": agendamento.solicitante,
             "finalidade": agendamento.finalidade,
             "data_uso": agendamento.data_uso,
+            "data_devolucao": data_fim_do_agendamento(agendamento),
             "horario_devolucao": agendamento.horario_devolucao,
             "itens": [x.strip() for x in str(agendamento.itens_reservados).split(',') if x.strip() and x.strip() != 'None'] if agendamento.itens_reservados else [],
             "id": agendamento.id,
@@ -1051,6 +1051,8 @@ def agendamento():
             # --- FLUXO DE RESERVA TRADICIONAL ---
             data_uso_str = request.form.get('data_uso')
             horario_retirada = request.form.get('horario_retirada')
+            # Dia da devolução: se não vier (formulário antigo), vale o mesmo dia da retirada.
+            data_devolucao_str = (request.form.get('data_devolucao') or data_uso_str or '').strip()
 
             if data_uso_str and horario_retirada:
                 try:
@@ -1061,6 +1063,13 @@ def agendamento():
                         return redirect(url_for('agendamento', modo=modo_post, kiosk=is_kiosk))
                 except Exception:
                     pass
+
+            hora_dev_str = request.form.get('horario_devolucao')
+            retirada_dt = montar_momento(data_uso_str, horario_retirada)
+            devolucao_dt = montar_momento(data_devolucao_str, hora_dev_str)
+            if retirada_dt and devolucao_dt and devolucao_dt <= retirada_dt:
+                flash('<b>Devolução inválida!</b><br>A data e a hora de devolução precisam ser depois da retirada.', 'error')
+                return redirect(url_for('agendamento', modo=modo_post, kiosk=is_kiosk))
 
             # Código sequencial e único: AG + (maior número já usado + 1), 6 dígitos.
             # Códigos antigos (AG1234) continuam válidos e nunca são repetidos.
@@ -1076,6 +1085,7 @@ def agendamento():
                 periodo='Matutino', quantidade=len(itens_validos), finalidade=finalidade,
                 itens_reservados=itens_limpos_str, horario_retirada=request.form.get('horario_retirada'),
                 horario_devolucao=request.form.get('horario_devolucao'),
+                data_devolucao=data_devolucao_str or None,
                 codigo_reserva=codigo_reserva
             )
             db.session.add(novo_agendamento)
@@ -1147,7 +1157,8 @@ def imprimir_ticket(codigo):
     hora_ret = ag.horario_retirada if ag.horario_retirada else '--:--'
 
     # Usa um arquivo de template dedicado para facilitar a manutenção
-    return render_template('ticket_58mm.html', ag=ag, itens=itens_list, codigo=codigo.upper(), data_criacao=data_criacao, data_uso=data_uso_fmt, hora_uso=hora_ret)
+    return render_template('ticket_58mm.html', ag=ag, itens=itens_list, codigo=codigo.upper(), data_criacao=data_criacao, data_uso=data_uso_fmt, hora_uso=hora_ret,
+                           data_devolucao=formatar_data_br(data_fim_do_agendamento(ag)))
 
 
 @app.route('/api/enviar_cupom_email/<string:codigo>', methods=['POST'])

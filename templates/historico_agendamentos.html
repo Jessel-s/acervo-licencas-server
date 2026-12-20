@@ -28,7 +28,7 @@
             {% for ag in agendamentos %}
             <tr>
                 <td data-sort="{{ ag['data_uso'] }}">{{ ag['data_fmt'] }}</td>
-                <td style="font-weight: bold;">{{ ag['horario_retirada'] or '--:--' }} às {{ ag['horario_devolucao'] or '--:--' }}</td>
+                <td style="font-weight: bold;">{{ ag['horario_retirada'] or '--:--' }} às {% if ag['data_devolucao'] and ag['data_devolucao'] != ag['data_uso'] %}{{ ag['data_devolucao'][8:10] }}/{{ ag['data_devolucao'][5:7] }} {% endif %}{{ ag['horario_devolucao'] or '--:--' }}</td>
                 <td style="color: var(--primary); font-weight: 900;">{{ ag['codigo_reserva'] }}</td>
                 <td>{{ ag['solicitante'] }}</td>
                 <td>{{ ag['finalidade'] }}</td>

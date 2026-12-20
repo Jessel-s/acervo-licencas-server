@@ -135,3 +135,31 @@ class ModelosReaisTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ColunaDataDevolucaoTests(unittest.TestCase):
+    """Banco de uma versao antiga (sem data_devolucao) e atualizado sozinho, sem perder reservas."""
+
+    def test_banco_antigo_ganha_a_coluna_e_mantem_as_reservas(self):
+        import sqlite3
+        import tempfile
+        from banco_local import preparar_banco
+        from models import db
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = os.path.join(pasta, 'antigo.db')
+            preparar_banco(caminho, db.metadata, os.path.join(pasta, 'bk'))
+            con = sqlite3.connect(caminho)
+            con.execute('ALTER TABLE agendamentos DROP COLUMN data_devolucao')
+            con.execute("INSERT INTO agendamentos (solicitante, data_uso, horario_retirada, horario_devolucao, status, data_criacao) "
+                        "VALUES ('ANA', '2026-12-21', '08:00', '10:00', 'Agendado', 'x')")
+            con.commit(); con.close()
+
+            resumo = preparar_banco(caminho, db.metadata, os.path.join(pasta, 'bk'))
+
+            self.assertIn('agendamentos.data_devolucao', resumo['colunas'])
+            con = sqlite3.connect(caminho)
+            try:
+                linha = con.execute('SELECT solicitante, data_devolucao FROM agendamentos').fetchall()
+            finally:
+                con.close()
+            self.assertEqual(linha, [('ANA', None)])

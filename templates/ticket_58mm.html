@@ -45,7 +45,7 @@
         <div class="divider"></div>
         <div class="info-row"><span class="bold">Solicitante:</span><br>{{ ag.solicitante }}</div>
         <div class="info-row"><span class="bold">Destino/Setor:</span><br>{{ ag.finalidade }}</div>
-        <div class="info-row"><span class="bold">Retirada:</span> {{ data_uso }} {{ hora_uso }}<br><span class="bold">Devolução:</span> {{ ag.horario_devolucao or '--:--' }}</div>
+        <div class="info-row"><span class="bold">Retirada:</span> {{ data_uso }} {{ hora_uso }}<br><span class="bold">Devolução:</span> {% if data_devolucao and data_devolucao != data_uso %}{{ data_devolucao }} {% endif %}{{ ag.horario_devolucao or '--:--' }}</div>
         <div class="divider"></div>
         <div class="info-row"><span class="bold">Equipamentos:</span><br>
             {% if itens %}

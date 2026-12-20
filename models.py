@@ -89,6 +89,8 @@ class Agendamento(db.Model):
     itens_reservados: Mapped[str] = mapped_column(Text, nullable=True)
     horario_retirada: Mapped[str] = mapped_column(String, nullable=True)
     horario_devolucao: Mapped[str] = mapped_column(String, nullable=True)
+    # Dia em que o equipamento volta. Vazio (reservas antigas) = mesmo dia da retirada.
+    data_devolucao: Mapped[str] = mapped_column(String, nullable=True)
     status: Mapped[str] = mapped_column(String, default='Agendado')
     data_criacao: Mapped[str] = mapped_column(Text, default=lambda: datetime.now().isoformat())
     registrado_por: Mapped[str] = mapped_column(String, nullable=True)

@@ -4,6 +4,7 @@ from sqlalchemy import func, and_
 
 from models import db, SessaoUso, Historico, Agendamento, Ativo
 from auth import login_required, permission_required
+from availability import data_fim_do_agendamento
 from utils import trigger_iot_relay
 from sync_queue import enqueue_asset, enqueue_booking, enqueue_history, enqueue_session
 
@@ -302,7 +303,7 @@ def efetivar_agendamento(agendamento_id):
 
     try:
         previsao_devolucao = (
-            datetime.strptime(f"{agendamento.data_uso} {agendamento.horario_devolucao}", '%Y-%m-%d %H:%M')
+            datetime.strptime(f"{data_fim_do_agendamento(agendamento)} {agendamento.horario_devolucao}", '%Y-%m-%d %H:%M')
             if agendamento.data_uso and agendamento.horario_devolucao else None
         )
     except ValueError:

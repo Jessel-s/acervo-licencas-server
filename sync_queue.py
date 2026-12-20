@@ -301,6 +301,7 @@ def enqueue_booking(booking, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
         "itens_reservados": booking.itens_reservados,
         "horario_retirada": booking.horario_retirada,
         "horario_devolucao": booking.horario_devolucao,
+        "data_devolucao": getattr(booking, "data_devolucao", None),
         "status": booking.status,
         "data_criacao": booking.data_criacao,
         "registrado_por": booking.registrado_por,

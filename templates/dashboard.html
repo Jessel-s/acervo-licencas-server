@@ -218,7 +218,7 @@
                             {{ ag.solicitante }}
                             {% if ag.codigo_reserva %}<br><span class="code-tag">{{ ag.codigo_reserva }}</span>{% endif %}
                         </td>
-                        <td class="cell-muted">{{ ag.horario_retirada }} - {{ ag.horario_devolucao }}</td>
+                        <td class="cell-muted">{{ ag.horario_retirada }} - {% if ag.data_devolucao and ag.data_devolucao != ag.data_uso %}{{ ag.data_devolucao[8:10] }}/{{ ag.data_devolucao[5:7] }} {% endif %}{{ ag.horario_devolucao }}</td>
                         <td style="text-align: center;">
                             <div class="row-actions">
                                 {% if session.perm_config or ag.solicitante == session.username %}

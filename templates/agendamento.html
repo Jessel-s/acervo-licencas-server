@@ -63,6 +63,9 @@
     .ag-cal-hoje { margin-top: 10px; width: 100%; height: 44px; border: 2px solid var(--ag-line); background: #fff; border-radius: 12px; font-weight: 700; color: var(--ag-teal); font-size: 1rem; cursor: pointer; font-family: inherit; }
     .ag-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
     .ag-row2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .ag-row4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .ag-row4 .ag-input { font-size: 1.25rem; padding-left: 14px; }
+    @media (max-width: 1000px) { .ag-row4 { grid-template-columns: repeat(2, 1fr); } }
     .ag-warn { background: #fdecee; border: 2px solid var(--ag-red); color: #8f1d25; border-radius: 12px; padding: 12px 16px; font-size: 1.05rem; font-weight: 600; margin-top: 14px; display: none; }
     .ag-warn.show { display: block; }
     .ag-warn.show::before { content: 'warning'; font-family: 'Material Icons Round'; -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga'; font-size: 1.3em; vertical-align: -.2em; margin-right: 8px; }
@@ -142,7 +145,7 @@
     #kbdTouch .k.ok { background: #087f8c; color: #fff; min-width: 110px; }
 
     @media (max-width: 760px) {
-        .ag-row3, .ag-row2 { grid-template-columns: 1fr; }
+        .ag-row3, .ag-row2, .ag-row4 { grid-template-columns: 1fr; }
         .ag-desk .ag-body { grid-template-columns: 1fr; }
         .ag-desk .ag-step[data-step="3"] { grid-column: 1; grid-row: auto; position: static; }
         .ag-bar-info p { display: none; }
@@ -174,8 +177,8 @@
             <section class="ag-step" data-step="0">
                 {% if modo != 'express' %}
                     <div class="ag-h">1. Quando você vai usar?</div>
-                    <div class="ag-sub">Informe a data e os horários para ver os equipamentos disponíveis.</div>
-                    <div class="ag-row3">
+                    <div class="ag-sub">Informe a retirada e a devolução para ver os equipamentos disponíveis.</div>
+                    <div class="ag-row4">
                         <div>
                             <label class="ag-lbl" for="inputDataUso">Data de retirada</label>
                             <input type="date" name="data_uso" id="inputDataUso" class="ag-input" required oninput="aoMudarQuando()" onchange="aoMudarQuando()">
@@ -185,11 +188,15 @@
                             <input type="time" name="horario_retirada" id="inputInicio" class="ag-input" required oninput="aoMudarQuando()" onchange="aoMudarQuando()">
                         </div>
                         <div>
+                            <label class="ag-lbl" for="inputDataDev">Data de devolução</label>
+                            <input type="date" name="data_devolucao" id="inputDataDev" class="ag-input" required oninput="aoMudarQuando()" onchange="aoMudarQuando()">
+                        </div>
+                        <div>
                             <label class="ag-lbl" for="inputFim">Hora de devolução</label>
                             <input type="time" name="horario_devolucao" id="inputFim" class="ag-input" required oninput="aoMudarQuando()" onchange="aoMudarQuando()">
                         </div>
                     </div>
-                    <div class="ag-rules"><b>Regras:</b> não é possível agendar data ou horário que já passou, e a devolução deve ser depois da retirada.</div>
+                    <div class="ag-rules"><b>Regras:</b> não é possível agendar data ou horário que já passou, e a data e a hora de devolução devem ser depois da retirada.</div>
                     <div class="ag-warn" id="avisoQuando" role="alert"></div>
                 {% else %}
                     <input type="hidden" name="data_uso" id="inputDataUso">
@@ -317,6 +324,10 @@
         let hInicio = horaInicioOverride || document.getElementById('inputInicio').value;
         let hFim = horaFimOverride || document.getElementById('inputFim').value;
 
+        // Dia da devolução (a reserva pode durar vários dias). Na saída rápida vale só o dia de hoje.
+        const campoDev = document.getElementById('inputDataDev');
+        const dataFim = (modo === 'express' || !campoDev || !campoDev.value) ? dateString : campoDev.value;
+
         if (!dateString || !hInicio || !hFim) {
             // Se estiver no modo express, preenche com o dia atual e horários padrão
             if (modo === 'express') {
@@ -340,7 +351,7 @@
         atualizarContador();
 
         try {
-            const url = `{{ url_for('api_disponibilidade') }}?data=${dateString}&hora_inicio=${hInicio}&hora_fim=${hFim}`;
+            const url = `{{ url_for('api_disponibilidade') }}?data=${dateString}&data_fim=${dataFim}&hora_inicio=${hInicio}&hora_fim=${hFim}`;
             const response = await fetch(url, { signal: availabilityRequestController.signal });
 
             if (!response.ok) throw new Error('Erro na rede');
@@ -491,12 +502,15 @@
             const dataUso = document.getElementById('inputDataUso').value;
             const hi = document.getElementById('inputInicio').value;
             const hf = document.getElementById('inputFim').value;
+            const dataDev = document.getElementById('inputDataDev').value;
             if (!dataUso) return 'Informe a data de retirada.';
             if (!hi) return 'Informe o horário de retirada.';
+            if (!dataDev) return 'Informe a data de devolução.';
             if (!hf) return 'Informe o horário de devolução.';
             const ret = new Date(`${dataUso}T${hi}`);
+            const dev = new Date(`${dataDev}T${hf}`);
             if (ret < now) return `Data ou horário inválido: a retirada em ${fmt(ret)} às ${hi} já passou (agora são ${pad(now.getHours())}:${pad(now.getMinutes())}). Não é possível agendar no passado.`;
-            if (hf <= hi) return `A devolução (${hf}) precisa ser depois da retirada (${hi}).`;
+            if (dev <= ret) return `A devolução (${fmt(dev)} às ${hf}) precisa ser depois da retirada (${fmt(ret)} às ${hi}).`;
             return '';
         }
         const dd = document.getElementById('inputDataDev').value;
@@ -522,7 +536,19 @@
         mostrarAviso('avisoQuando', vazio ? '' : msg);
     }
 
+    // A data de devolução acompanha a de retirada (nunca antes dela), até a pessoa escolher outro dia.
+    let ultimaDataRetirada = '';
+    function acompanharDataDevolucao() {
+        const du = document.getElementById('inputDataUso').value;
+        const campoDev = document.getElementById('inputDataDev');
+        if (modo === 'express' || !campoDev || !du) return;
+        campoDev.min = du;
+        if (!campoDev.value || campoDev.value < du || campoDev.value === ultimaDataRetirada) campoDev.value = du;
+        ultimaDataRetirada = du;
+    }
+
     function aoMudarQuando() {
+        acompanharDataDevolucao();
         avisoQuandoAoVivo();
         atualizarDisponibilidade();
         atualizarResumo();
@@ -535,6 +561,7 @@
             const dataUso = document.getElementById('inputDataUso').value;
             const horaInicio = document.getElementById('inputInicio').value;
             const horaFim = document.getElementById('inputFim').value;
+            const dataDevol = document.getElementById('inputDataDev').value;
 
             if (dataUso && horaInicio) {
                 const dataAgendamento = new Date(`${dataUso}T${horaInicio}`);
@@ -551,14 +578,11 @@
                 }
             }
 
-            if (dataUso && horaInicio && horaFim) {
-                const startMins = parseInt(horaInicio.split(':')[0]) * 60 + parseInt(horaInicio.split(':')[1]);
-                const endMins = parseInt(horaFim.split(':')[0]) * 60 + parseInt(horaFim.split(':')[1]);
-
-                if (endMins <= startMins) {
+            if (dataUso && horaInicio && dataDevol && horaFim) {
+                if (new Date(`${dataDevol}T${horaFim}`) <= new Date(`${dataUso}T${horaInicio}`)) {
                     Swal.fire({
                         title: 'Horário Inválido',
-                        html: 'O horário de devolução deve ser <b>maior</b> que o horário de retirada.',
+                        html: 'A data e a hora de devolução devem ser <b>depois</b> da retirada.',
                         icon: 'error',
                         confirmButtonText: 'ENTENDI',
                         confirmButtonColor: '#ef4444',
@@ -637,7 +661,10 @@
             quando = (dd && hf) ? `Devolução até ${dataBr(dd)} às ${hf}` : '—';
         } else {
             const du = document.getElementById('inputDataUso').value, hi = document.getElementById('inputInicio').value;
-            quando = (du && hi && hf) ? `${dataBr(du)}, ${hi} às ${hf}` : '—';
+            const dd = document.getElementById('inputDataDev').value;
+            quando = (du && hi && dd && hf)
+                ? (dd === du ? `${dataBr(du)}, ${hi} às ${hf}` : `${dataBr(du)} ${hi} até ${dataBr(dd)} ${hf}`)
+                : '—';
         }
         box.innerHTML = `
             <div><span>${modo === 'express' ? 'Devolução' : 'Quando'}</span><b>${esc(quando)}</b></div>
@@ -980,6 +1007,7 @@
             // Sem horários sugeridos: o cliente informa data e horários para ver a disponibilidade
             dataInput.value = dateString;
             dataInput.min = dateString;
+            acompanharDataDevolucao();
         }
 
         if (modoPassos) {
