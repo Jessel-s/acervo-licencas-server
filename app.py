@@ -473,6 +473,16 @@ def atualizar_permissoes_da_sessao():
                   'perm_chamados', 'perm_ajuda', 'perm_almoxarifado'):
         session[chave] = bool(getattr(user, chave))
 
+@app.before_request
+def avisar_resultado_da_restauracao():
+    """Mostra, uma vez, o resultado da restauração da nuvem que começou logo depois do login."""
+    if request.method != 'GET' or not session.get('user_id') or request.path.startswith(('/static', '/api')):
+        return
+    from restauracao_nuvem import pegar_aviso
+    aviso = pegar_aviso()
+    if aviso:
+        flash(aviso['mensagem'], aviso['categoria'])
+
 # --- PERFIL CLIENTE (só totem) ---
 # Quem tem perm_kiosk e NÃO é administrador (perm_config) só acessa as telas do totem.
 # Qualquer outra tela (dashboard, inventário, configurações...) volta para o /kiosk.

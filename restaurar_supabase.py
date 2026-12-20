@@ -179,7 +179,7 @@ def restore_to_sqlite(rows, database_path=SQLITE_PATH):
             rows["ativos"],
         )
         connection.executemany(
-            "INSERT INTO configuracoes_sistema (chave, valor) VALUES (:chave, :valor)",
+            "INSERT OR REPLACE INTO configuracoes_sistema (chave, valor) VALUES (:chave, :valor)",
             rows["configuracoes_sistema"],
         )
         if "usuarios" in rows:

@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, g, jsonify
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, g, jsonify, current_app
 import os
 import threading
 import time
@@ -295,6 +295,9 @@ def login():
         if resultado_supabase:
             login_limpar_falhas(username)
             _iniciar_sessao_supabase(resultado_supabase)
+            # Computador novo ou reinstalacao: banco local vazio -> traz os dados da nuvem (em segundo plano).
+            from restauracao_nuvem import iniciar_em_segundo_plano
+            iniciar_em_segundo_plano(current_app.logger)
             if destino and urlparse(destino).path == '/kiosk' and not g.modules.get('kiosk', False):
                 flash('Módulo Totem não licenciado. Acesso redirecionado para o painel principal.', 'warning')
                 destino = None

@@ -322,6 +322,16 @@ def cleanup_history():
     flash(f'{result.rowcount} registros de histórico com mais de {dias} dias foram removidos deste computador.', 'success')
     return redirect(url_for('settings.configuracoes'))
 
+@settings_bp.route('/configuracoes/restaurar_nuvem', methods=['POST'])
+@permission_required('perm_config')
+def restaurar_nuvem():
+    """Traz da nuvem os dados deste cliente. So funciona com o banco local vazio (faz copia antes)."""
+    from restauracao_nuvem import restaurar_agora
+    resultado = restaurar_agora(current_app.logger)
+    categoria = {'restaurado': 'success', 'erro': 'error'}.get(resultado['status'], 'warning')
+    flash(resultado['mensagem'], categoria)
+    return redirect(url_for('settings.configuracoes'))
+
 @settings_bp.route('/configuracoes/backup')
 @permission_required('perm_config')
 def backup_db():

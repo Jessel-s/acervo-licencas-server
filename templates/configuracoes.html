@@ -271,6 +271,12 @@
             <a href="{{ url_for('settings.backup_db') }}" class="btn btn-secondary">
                 <span class="material-icons-round">cloud_download</span> Backup do Banco de Dados
             </a>
+            <form action="{{ url_for('settings.restaurar_nuvem') }}" method="POST" onsubmit="return confirm('Trazer da nuvem os dados deste cliente? Só funciona se este computador estiver sem dados (computador novo ou reinstalação). Nada é apagado na nuvem e é feita uma cópia de segurança antes.');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-secondary">
+                    <span class="material-icons-round">cloud_sync</span> Restaurar dados da nuvem
+                </button>
+            </form>
             <form action="{{ url_for('settings.cleanup_history') }}" method="POST" style="display: flex; gap: 8px; align-items: center;" onsubmit="return confirm('Isso removerá deste computador os registros de histórico com mais de ' + this.dias.value + ' dias (a cópia na nuvem é mantida). Continuar?');">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <select name="dias" aria-label="Apagar histórico com mais de" style="padding: 9px 10px; border: 1px solid var(--border-color); border-radius: 8px; background: #fff;">
