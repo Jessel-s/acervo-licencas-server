@@ -3,8 +3,21 @@
 import json
 import os
 import sqlite3
+import sys
 from pathlib import Path
 from typing import Any, Dict, List
+
+
+def _pasta_do_sistema() -> str:
+    """Mesma pasta que o app.py usa como `basedir`: ao lado do .exe (instalado) ou do codigo."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(sys.executable)
+    return os.path.abspath(os.path.dirname(__file__))
+
+
+# Caminho COMPLETO da fila. Um caminho relativo dependeria da pasta de onde o sistema foi aberto
+# (atalho sem "Iniciar em", inicializacao do Windows) e o evento deixaria de entrar no backup.
+CAMINHO_PADRAO_FILA = os.path.join(_pasta_do_sistema(), "sync_queue.db")
 
 
 # Depois de tantas falhas "do proprio evento" (nunca por falta de internet), o evento vai
@@ -18,7 +31,7 @@ CONFIGURACOES_LOCAIS = frozenset({"porta_serial_iot"})
 
 
 class SyncQueue:
-    def __init__(self, db_path: str = "sync_queue.db") -> None:
+    def __init__(self, db_path: str = CAMINHO_PADRAO_FILA) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.connection = sqlite3.connect(self.db_path)
@@ -165,7 +178,7 @@ class SyncQueue:
         self.connection.close()
 
 
-def enqueue_asset(asset, operation: str = "upsert", queue_path: str = "sync_queue.db") -> None:
+def enqueue_asset(asset, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     queue = SyncQueue(queue_path)
     try:
         payload = None
@@ -188,7 +201,7 @@ def enqueue_asset(asset, operation: str = "upsert", queue_path: str = "sync_queu
         queue.close()
 
 
-def enqueue_asset_removed(asset, queue_path: str = "sync_queue.db") -> None:
+def enqueue_asset_removed(asset, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     """Registra a remocao local SEM apagar na nuvem.
 
     Envia um upsert marcando o ativo como 'Removido' e liberando o
@@ -215,7 +228,7 @@ def enqueue_asset_removed(asset, queue_path: str = "sync_queue.db") -> None:
         queue.close()
 
 
-def enqueue_session(session, queue_path: str = "sync_queue.db") -> None:
+def enqueue_session(session, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = {
         "colegio_id": os.getenv("COLEGIO_ID"),
         "source_id": str(session.id),
@@ -235,7 +248,7 @@ def enqueue_session(session, queue_path: str = "sync_queue.db") -> None:
         queue.close()
 
 
-def enqueue_history(record, queue_path: str = "sync_queue.db") -> None:
+def enqueue_history(record, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = {
         "colegio_id": os.getenv("COLEGIO_ID"),
         "source_id": str(record.id),
@@ -253,7 +266,7 @@ def enqueue_history(record, queue_path: str = "sync_queue.db") -> None:
         queue.close()
 
 
-def enqueue_issue(issue, queue_path: str = "sync_queue.db") -> None:
+def enqueue_issue(issue, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = {
         "colegio_id": os.getenv("COLEGIO_ID"),
         "source_id": str(issue.id),
@@ -276,7 +289,7 @@ def enqueue_issue(issue, queue_path: str = "sync_queue.db") -> None:
         queue.close()
 
 
-def enqueue_booking(booking, queue_path: str = "sync_queue.db") -> None:
+def enqueue_booking(booking, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = {
         "colegio_id": os.getenv("COLEGIO_ID"),
         "source_id": str(booking.id),
@@ -300,7 +313,7 @@ def enqueue_booking(booking, queue_path: str = "sync_queue.db") -> None:
         queue.close()
 
 
-def enqueue_storeroom_product(product, operation: str = "upsert", queue_path: str = "sync_queue.db") -> None:
+def enqueue_storeroom_product(product, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = None
     if operation == "upsert":
         payload = {
@@ -320,7 +333,7 @@ def enqueue_storeroom_product(product, operation: str = "upsert", queue_path: st
         queue.close()
 
 
-def enqueue_storeroom_movement(movement, operation: str = "upsert", queue_path: str = "sync_queue.db") -> None:
+def enqueue_storeroom_movement(movement, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = None
     if operation == "upsert":
         payload = {
@@ -341,7 +354,7 @@ def enqueue_storeroom_movement(movement, operation: str = "upsert", queue_path: 
         queue.close()
 
 
-def enqueue_user(user, operation: str = "upsert", queue_path: str = "sync_queue.db") -> None:
+def enqueue_user(user, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = None
     if operation == "upsert":
         last_login_val = None
@@ -371,7 +384,7 @@ def enqueue_user(user, operation: str = "upsert", queue_path: str = "sync_queue.
         queue.close()
 
 
-def enqueue_config(chave: str, valor, queue_path: str = "sync_queue.db") -> None:
+def enqueue_config(chave: str, valor, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     """Enfileira uma configuracao (upsert por colegio_id + chave). Nunca apaga na nuvem."""
     if chave in CONFIGURACOES_LOCAIS:
         return

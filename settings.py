@@ -159,40 +159,20 @@ def fixar_totem():
     except Exception:
         current_app.logger.exception('Falha ao enfileirar a configuracao totem_fixado para o backup.')
 
-    import subprocess
     import threading
     import time as _time
+    from navegador_totem import abrir_chrome
 
-    def _abrir_chrome(kiosk):
-        url = 'https://127.0.0.1:8080/kiosk' if kiosk else 'https://127.0.0.1:8080/'
-        for caminho in (r'C:\Program Files\Google\Chrome\Application\chrome.exe',
-                        r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe'):
-            if os.path.exists(caminho):
-                args = [caminho]
-                if kiosk:
-                    args += [
-                        '--kiosk', '--kiosk-printing', '--noerrdialogs',
-                        '--disable-pinch', '--overscroll-history-navigation=0',
-                        '--user-data-dir=C:\\ChromeTotem',
-                        '--force-device-scale-factor=0.75',
-                    ]
-                else:
-                    # Modo normal: impressão direta na impressora padrão (igual ao start do app)
-                    args += ['--kiosk-printing', '--user-data-dir=C:\\ChromeTotem']
-                args.append(url)
-                subprocess.Popen(args)
-                return True
-        return False
+    logger = current_app.logger  # current_app nao existe dentro da thread
 
     def _reabrir():
-        # Espera a resposta chegar à tela antes de fechar o Chrome que fez o pedido.
+        # Espera a resposta chegar a tela antes de fechar o Chrome que fez o pedido. Fecha SO o Chrome
+        # do totem (nunca o pessoal) e reabre com a confianca no certificado local, igual a inicializacao.
         _time.sleep(1.5)
         try:
-            subprocess.run(['taskkill', '/F', '/FI', 'IMAGENAME eq chrome.exe'], capture_output=True)
-            _time.sleep(1)
-            _abrir_chrome(fixar)
+            abrir_chrome(fixar, os.path.join(basedir, 'cert_secure.pem'), log=logger.warning)
         except Exception:
-            current_app.logger.exception('Falha ao relançar o Chrome após alterar o modo Totem.')
+            logger.exception('Falha ao relancar o Chrome apos alterar o modo Totem.')
 
     threading.Thread(target=_reabrir, daemon=True).start()
 

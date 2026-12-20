@@ -254,3 +254,36 @@ class SyncQueueTests(unittest.TestCase):
                     os.environ.pop("COLEGIO_ID", None)
                 else:
                     os.environ["COLEGIO_ID"] = previous
+
+
+class CaminhoPadraoDaFilaTests(unittest.TestCase):
+    """A fila nao pode depender da pasta de onde o sistema foi aberto."""
+
+    def test_caminho_padrao_e_completo_e_fica_na_pasta_do_sistema(self):
+        import sync_queue
+        self.assertTrue(os.path.isabs(sync_queue.CAMINHO_PADRAO_FILA))
+        self.assertEqual(os.path.basename(sync_queue.CAMINHO_PADRAO_FILA), "sync_queue.db")
+        self.assertEqual(os.path.dirname(sync_queue.CAMINHO_PADRAO_FILA),
+                         os.path.abspath(os.path.dirname(sync_queue.__file__)))
+
+    def test_funcoes_enqueue_usam_o_caminho_completo_mesmo_com_outra_pasta_atual(self):
+        import inspect
+        import sync_queue
+        for nome, funcao in inspect.getmembers(sync_queue, inspect.isfunction):
+            if nome.startswith("enqueue_"):
+                with self.subTest(funcao=nome):
+                    self.assertEqual(inspect.signature(funcao).parameters["queue_path"].default,
+                                     sync_queue.CAMINHO_PADRAO_FILA)
+
+    def test_grava_na_pasta_do_sistema_e_nao_na_pasta_atual(self):
+        import sync_queue
+        with tempfile.TemporaryDirectory() as outra_pasta, tempfile.TemporaryDirectory() as pasta_do_sistema:
+            destino = os.path.join(pasta_do_sistema, "sync_queue.db")
+            antes = os.getcwd()
+            os.chdir(outra_pasta)
+            try:
+                sync_queue.enqueue_config("totem_fixado", "1", queue_path=destino)
+            finally:
+                os.chdir(antes)
+            self.assertTrue(os.path.exists(destino))
+            self.assertFalse(os.path.exists(os.path.join(outra_pasta, "sync_queue.db")))

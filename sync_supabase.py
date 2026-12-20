@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 
 from supabase_login import get_supabase_client
 from supabase_session import SupabaseSessionStore
-from sync_queue import SyncQueue
+from sync_queue import CAMINHO_PADRAO_FILA, SyncQueue
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -190,7 +190,7 @@ def sync_with_edge_function(queue):
     return len(events), sent
 
 
-def sync_once(queue_path="sync_queue.db"):
+def sync_once(queue_path=CAMINHO_PADRAO_FILA):
     queue = SyncQueue(queue_path)
     try:
         return sync_with_edge_function(queue)

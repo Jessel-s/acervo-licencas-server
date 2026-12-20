@@ -23,6 +23,7 @@ import threading
 import urllib.request # Importação já existe
 from cryptography.fernet import Fernet, InvalidToken
 
+from navegador_totem import abrir_chrome, fechar_chrome_do_totem, impressao_digital_do_certificado  # noqa: F401 (reexportados)
 from auth import auth_bp, login_required, api_login_required, permission_required, kiosk_unlock, kiosk_exit
 from inventory import inventory_bp
 from movements import movements_bp # Importa o novo Blueprint de Movimentações
@@ -1693,41 +1694,6 @@ def desligar_sistema():
     </html>
     """)
 
-def fechar_chrome_do_totem(user_dir):
-    """Encerra apenas os processos do Chrome que foram abertos com a pasta de perfil do totem.
-    Não usa taskkill por nome (isso derrubaria o Chrome pessoal do usuário)."""
-    import subprocess
-    pasta = os.path.basename(user_dir.rstrip('\\/')) or user_dir
-    comando = (
-        "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | "
-        f"Where-Object {{ $_.CommandLine -like '*{pasta}*' }} | "
-        "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
-    )
-    try:
-        subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', comando],
-                       capture_output=True, timeout=20,
-                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-    except Exception:
-        app.logger.exception('Não foi possível fechar o Chrome antigo do totem; seguindo sem fechar.')
-
-
-def impressao_digital_do_certificado(caminho_pem):
-    """Hash (SPKI, base64) do certificado local, no formato que o Chrome aceita em
-    --ignore-certificate-errors-spki-list. None se não for possível calcular."""
-    try:
-        import base64
-        import hashlib
-        from cryptography import x509
-        from cryptography.hazmat.primitives import serialization
-        with open(caminho_pem, 'rb') as arquivo:
-            certificado = x509.load_pem_x509_certificate(arquivo.read())
-        der = certificado.public_key().public_bytes(
-            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
-        return base64.b64encode(hashlib.sha256(der).digest()).decode()
-    except Exception:
-        return None
-
-
 def mostrar_aviso_ao_usuario(titulo, texto):
     """Janela de aviso simples do Windows, para quando o sistema não consegue nem abrir a tela."""
     try:
@@ -1840,50 +1806,15 @@ if __name__ == '__main__':
                 url = f"https://127.0.0.1:8080/"
                 app.logger.info('Totem nao fixado: abrindo dashboard normal.')
 
-            # Se for Windows:
+            # Windows: fecha SO o Chrome do totem (o Chrome pessoal nunca e fechado) e o reabre
+            # confiando apenas no certificado local. O mesmo codigo e usado pelo botao "Fixar Totem".
+            aberto = False
             if platform.system() == "Windows":
-                chrome_path = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-                chrome_path_x86 = r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"
-                user_dir = r"C:\ChromeTotem"
-
-                # Fecha qualquer Chrome antigo do totem. Se ele ficar rodando,
-                # o novo comando só abre uma aba numa janela NORMAL (com barra
-                # de endereço), em vez de abrir em modo kiosk.
-                # Fecha SÓ o Chrome do totem (o que usa a pasta C:\ChromeTotem). O Chrome pessoal
-                # do usuário, com as abas dele, nunca é fechado.
-                fechar_chrome_do_totem(user_dir)
-                time.sleep(1)
-
-                # O Chrome do sistema (perfil exclusivo C:\ChromeTotem) passa a confiar SOMENTE neste
-                # certificado local, então não aparece o aviso de "conexão não segura". Não altera
-                # o Windows nem o Chrome pessoal do usuário.
-                impressao_certificado = impressao_digital_do_certificado(cert_file)
-                arg_certificado = [f"--ignore-certificate-errors-spki-list={impressao_certificado}"] if impressao_certificado else []
-
-                if totem_fixado:
-                    # Modo Totem: tela cheia travada (sem barra de endereço nem menu)
-                    args = [
-                        "--kiosk",                      # tela cheia sem barra do navegador
-                        "--kiosk-printing",             # impressão invisível (sem dialogo)
-                        "--noerrdialogs",               # silencia erros do Chrome
-                        "--disable-pinch",              # evita zoom acidental por toque
-                        "--overscroll-history-navigation=0",  # sem voltar/avancar por gesto
-                        f"--user-data-dir={user_dir}",
-                        *arg_certificado,
-                        url,
-                    ]
-                    escala = (os.environ.get('KIOSK_SCALE') or '0.75').strip()
-                    if escala:
-                        args.insert(1, f"--force-device-scale-factor={escala}")
-                else:
-                    # Modo normal: navegação livre, mas com impressão direta na impressora padrão
-                    args = ["--kiosk-printing", f"--user-data-dir={user_dir}", *arg_certificado, url]
-
-                if os.path.exists(chrome_path): subprocess.Popen([chrome_path] + args)
-                elif os.path.exists(chrome_path_x86): subprocess.Popen([chrome_path_x86] + args)
-                else:
-                    import webbrowser; webbrowser.open(url)
-            else:
+                try:
+                    aberto = abrir_chrome(totem_fixado, cert_file, log=app.logger.warning)
+                except Exception:
+                    app.logger.exception('Falha ao abrir o Chrome do totem; usando o navegador padrao.')
+            if not aberto:
                 import webbrowser; webbrowser.open(url)
 
         threading.Thread(target=open_browser, daemon=True).start()
