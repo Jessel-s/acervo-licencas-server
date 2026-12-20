@@ -136,6 +136,47 @@ def _permissions_for_role(role):
         })
     return permissions
 
+def _entrar_com_supabase(username, password):
+    """Confere e-mail e senha no Supabase Auth (o mesmo caminho do login e das telas do totem).
+
+    Devolve o resultado validado, ou None quando o Supabase nao esta disponivel ou recusou a conta
+    (quem chama tenta entao o usuario local). Levanta DeviceTenantMismatchError se a conta
+    pertence a outro cliente que nao o deste computador."""
+    if sign_in_with_supabase is None or not username or not password:
+        return None
+    try:
+        resultado = sign_in_with_supabase(username, password)
+        perfil = resultado['profile']
+        if not perfil:
+            raise ValueError('Usuário autenticado sem perfil de acesso.')
+        _validate_device_tenant(perfil)
+        if not resultado['access_token'] or not resultado['refresh_token']:
+            raise ValueError('Sessão de autenticação indisponível.')
+        return resultado
+    except DeviceTenantMismatchError:
+        raise
+    except Exception as erro:
+        # CORREÇÃO: registra o motivo real da falha no log em vez de engolir o erro.
+        from flask import current_app
+        current_app.logger.warning('Falha no login via Supabase para %s: %s', username, erro)
+        return None
+
+
+def _iniciar_sessao_supabase(resultado):
+    """Abre a sessao do sistema para uma conta do Supabase ja validada por _entrar_com_supabase."""
+    perfil = resultado['profile']
+    SupabaseSessionStore().save(resultado['access_token'], resultado['refresh_token'])
+    session.clear()
+    session.permanent = True
+    session['user_id'] = resultado['user_id']
+    session['username'] = resultado['email']
+    session['supabase_auth'] = True
+    session['colegio_id'] = perfil['colegio_id']
+    session['papel'] = perfil['papel']
+    session.update(_permissions_for_role(perfil['papel']))
+    session['modules'] = getattr(g, 'modules', {})
+
+
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -228,44 +269,16 @@ def login():
             return render_template('login.html')
 
         # Primeiro tenta autenticar no Supabase quando configurado.
-        if sign_in_with_supabase is not None:
-            try:
-                supabase_result = sign_in_with_supabase(username, password)
-                profile = supabase_result['profile']
-                if not profile:
-                    raise ValueError('Usuário autenticado sem perfil de acesso.')
-                _validate_device_tenant(profile)
-                if not supabase_result['access_token'] or not supabase_result['refresh_token']:
-                    raise ValueError('Sessão de autenticação indisponível.')
-                SupabaseSessionStore().save(
-                    supabase_result['access_token'],
-                    supabase_result['refresh_token'],
-                )
-
-                login_limpar_falhas(username)
-                session.clear()
-                session.permanent = True
-                session['user_id'] = supabase_result['user_id']
-                session['username'] = supabase_result['email']
-                session['supabase_auth'] = True
-                session['colegio_id'] = profile['colegio_id']
-                session['papel'] = profile['papel']
-                session.update(_permissions_for_role(profile['papel']))
-                session['modules'] = getattr(g, 'modules', {})
-                flash('Login realizado com autenticação Supabase.', 'success')
-                return redirect(url_for('dashboard'))
-            except DeviceTenantMismatchError as error:
-                flash(str(error), 'error')
-                return render_template('login.html')
-            except Exception as supabase_error:
-                # Se falhar no Supabase, cai para o login local do sistema.
-                # CORREÇÃO: Registra o motivo real da falha no log em vez de engolir o erro.
-                from flask import current_app
-                current_app.logger.warning(
-                    'Falha no login via Supabase para %s: %s',
-                    username,
-                    supabase_error,
-                )
+        try:
+            resultado_supabase = _entrar_com_supabase(username, password)
+        except DeviceTenantMismatchError as error:
+            flash(str(error), 'error')
+            return render_template('login.html')
+        if resultado_supabase:
+            login_limpar_falhas(username)
+            _iniciar_sessao_supabase(resultado_supabase)
+            flash('Login realizado com autenticação Supabase.', 'success')
+            return redirect(url_for('dashboard'))
 
         user = Usuario.query.filter_by(username=username).first()
 
@@ -324,6 +337,15 @@ def kiosk_unlock():
     espera = login_segundos_bloqueado(username)
     if espera:
         return jsonify({"success": False, "msg": _mensagem_bloqueio(espera)})
+    # Contas criadas pela Central existem so no Supabase: confere la primeiro, depois o usuario local.
+    try:
+        resultado_supabase = _entrar_com_supabase(username, password)
+    except DeviceTenantMismatchError as error:
+        return jsonify({"success": False, "msg": str(error)})
+    if resultado_supabase:
+        login_limpar_falhas(username)
+        _iniciar_sessao_supabase(resultado_supabase)
+        return jsonify({"success": True})
     user = Usuario.query.filter_by(username=username).first()
     if user and check_password_hash(user.password, password or ''):
         login_limpar_falhas(username)
@@ -358,6 +380,17 @@ def kiosk_exit():
     espera = login_segundos_bloqueado(username)
     if espera:
         return jsonify({"success": False, "msg": _mensagem_bloqueio(espera)})
+    # Contas criadas pela Central existem so no Supabase: confere la primeiro, depois o usuario local.
+    try:
+        resultado_supabase = _entrar_com_supabase(username, password)
+    except DeviceTenantMismatchError as error:
+        return jsonify({"success": False, "msg": str(error)})
+    if resultado_supabase:
+        login_limpar_falhas(username)
+        if _permissions_for_role(resultado_supabase['profile']['papel'])['perm_config']:
+            _iniciar_sessao_supabase(resultado_supabase)
+            return jsonify({"success": True})
+        return jsonify({"success": False, "msg": "Apenas Administradores podem desligar o Totem."})
     user = Usuario.query.filter_by(username=username).first()
     if user and check_password_hash(user.password, password or ''):
         login_limpar_falhas(username)
