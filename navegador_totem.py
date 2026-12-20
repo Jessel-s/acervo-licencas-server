@@ -9,11 +9,17 @@ Chromes do computador, inclusive o pessoal do usuario.
 import base64
 import hashlib
 import os
+import socket
 import subprocess
 import time
 
 PASTA_PERFIL_TOTEM = r"C:\ChromeTotem"
+# Rede (celular, tablet, outros computadores): HTTPS com certificado proprio, porta 8080.
 URL_BASE = "https://127.0.0.1:8080"
+# Neste computador: HTTP so em 127.0.0.1 (nao aparece na rede). O Chrome trata esse endereco como
+# seguro (camera e leitor de QR funcionam) e nao precisa confiar em certificado nenhum.
+PORTA_LOCAL = 8081
+URL_LOCAL = f"http://127.0.0.1:{PORTA_LOCAL}"
 CAMINHOS_CHROME = (
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
@@ -56,11 +62,27 @@ def impressao_digital_do_certificado(caminho_pem):
         return None
 
 
-def montar_argumentos(kiosk, certificado_pem=None, escala=None, user_dir=PASTA_PERFIL_TOTEM):
-    """Argumentos do Chrome. O perfil do totem sempre confia SOMENTE no certificado local do
-    sistema (sem aviso de "conexao nao segura"); o Chrome pessoal e o Windows nao sao alterados."""
-    url = f"{URL_BASE}/kiosk" if kiosk else f"{URL_BASE}/"
-    impressao = impressao_digital_do_certificado(certificado_pem) if certificado_pem else None
+def servidor_local_ativo(porta=PORTA_LOCAL, espera=0.5):
+    """True se a porta local (HTTP, so deste computador) esta aceitando conexoes."""
+    try:
+        with socket.create_connection(("127.0.0.1", porta), timeout=espera):
+            return True
+    except OSError:
+        return False
+
+
+def endereco_do_sistema(kiosk, local):
+    """Endereco da tela: o local (sem certificado) quando o servidor local esta ativo; senao o HTTPS."""
+    base = URL_LOCAL if local else URL_BASE
+    return f"{base}/kiosk" if kiosk else f"{base}/"
+
+
+def montar_argumentos(kiosk, certificado_pem=None, escala=None, user_dir=PASTA_PERFIL_TOTEM, local=False):
+    """Argumentos do Chrome. Com o servidor local (`local`), nao precisa de certificado. Sem ele
+    (porta ocupada por outro programa), o perfil do totem confia SOMENTE no certificado do sistema
+    (sem aviso de "conexao nao segura"); o Chrome pessoal e o Windows nao sao alterados."""
+    url = endereco_do_sistema(kiosk, local)
+    impressao = impressao_digital_do_certificado(certificado_pem) if certificado_pem and not local else None
     arg_certificado = [f"--ignore-certificate-errors-spki-list={impressao}"] if impressao else []
     if kiosk:
         argumentos = [
@@ -95,6 +117,6 @@ def abrir_chrome(kiosk, certificado_pem=None, log=None):
         return False
     fechar_chrome_do_totem(PASTA_PERFIL_TOTEM, log)
     time.sleep(1)  # o Chrome antigo precisa terminar antes de o novo usar o mesmo perfil
-    argumentos, _ = montar_argumentos(kiosk, certificado_pem)
+    argumentos, _ = montar_argumentos(kiosk, certificado_pem, local=servidor_local_ativo())
     subprocess.Popen([chrome] + argumentos)
     return True

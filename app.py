@@ -23,7 +23,10 @@ import threading
 import urllib.request # Importação já existe
 from cryptography.fernet import Fernet, InvalidToken
 
-from navegador_totem import abrir_chrome, fechar_chrome_do_totem, impressao_digital_do_certificado  # noqa: F401 (reexportados)
+from navegador_totem import (  # noqa: F401 (alguns reexportados)
+    PORTA_LOCAL, abrir_chrome, endereco_do_sistema, fechar_chrome_do_totem,
+    impressao_digital_do_certificado, servidor_local_ativo,
+)
 from auth import auth_bp, login_required, api_login_required, permission_required, kiosk_unlock, kiosk_exit
 from inventory import inventory_bp
 from movements import movements_bp # Importa o novo Blueprint de Movimentações
@@ -1716,11 +1719,10 @@ def abrir_navegador_do_sistema(cert_file):
     Usada na inicialização e quando o atalho é aberto com o sistema já rodando."""
     import platform
     totem_fixado = totem_esta_fixado()
+    url = endereco_do_sistema(totem_fixado, servidor_local_ativo())
     if totem_fixado:
-        url = "https://127.0.0.1:8080/kiosk"
         app.logger.info('TOTEM FIXADO: abrindo Chrome em modo Kiosk.')
     else:
-        url = "https://127.0.0.1:8080/"
         app.logger.info('Totem nao fixado: abrindo dashboard normal.')
 
     # Windows: fecha SO o Chrome do totem (o Chrome pessoal nunca e fechado) e o reabre
@@ -1734,6 +1736,23 @@ def abrir_navegador_do_sistema(cert_file):
     if not aberto:
         import webbrowser
         webbrowser.open(url)
+
+
+def iniciar_servidor_local():
+    """Abre a porta HTTP que so este computador alcanca (127.0.0.1), usada pelo Chrome do sistema.
+    Mesmo sistema e mesmo banco da porta HTTPS da rede. Devolve o servidor, ou None se a porta
+    estiver ocupada por outro programa (nesse caso o Chrome usa o HTTPS, como antes)."""
+    import threading
+    from werkzeug.serving import make_server
+    try:
+        servidor = make_server('127.0.0.1', PORTA_LOCAL, app, threaded=True)
+    except (OSError, SystemExit) as erro:
+        # Porta ocupada: o Werkzeug chama sys.exit(1) (SystemExit), que encerraria o sistema inteiro.
+        app.logger.warning('Porta local %s indisponivel (%s); usando somente o HTTPS.', PORTA_LOCAL, erro)
+        return None
+    threading.Thread(target=servidor.serve_forever, daemon=True, name='servidor-local').start()
+    app.logger.info('Servidor local ativo em http://127.0.0.1:%s (somente neste computador).', PORTA_LOCAL)
+    return servidor
 
 
 if __name__ == '__main__':
@@ -1817,6 +1836,9 @@ if __name__ == '__main__':
         import time
         import subprocess
         import platform
+
+        # A porta local precisa estar de pe ANTES de o Chrome abrir.
+        iniciar_servidor_local()
 
         def open_browser():
             time.sleep(2)

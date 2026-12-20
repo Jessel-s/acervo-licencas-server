@@ -97,6 +97,7 @@ class ArgumentosDoChromeTests(unittest.TestCase):
     def test_abrir_chrome_fecha_so_o_chrome_do_totem(self):
         import navegador_totem
         with mock.patch.object(navegador_totem, 'localizar_chrome', return_value='chrome.exe'), \
+             mock.patch.object(navegador_totem, 'servidor_local_ativo', return_value=True), \
              mock.patch.object(navegador_totem, 'fechar_chrome_do_totem') as fechar, \
              mock.patch.object(navegador_totem.time, 'sleep'), \
              mock.patch('subprocess.Popen') as abrir, \
