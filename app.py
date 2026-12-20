@@ -1699,6 +1699,43 @@ def mostrar_aviso_ao_usuario(titulo, texto):
         pass
 
 
+def totem_esta_fixado():
+    """True quando o administrador fixou o modo Totem (Configurações → Fixar Modo Totem)."""
+    try:
+        from models import ConfiguracaoSistema
+        with app.app_context():
+            cfg = db.session.get(ConfiguracaoSistema, 'totem_fixado')
+            return bool(cfg and (cfg.valor == '1' or cfg.valor in ('1', 'True', 'true')))
+    except Exception:
+        app.logger.exception('Falha ao ler configuracao totem_fixado; abrindo modo normal.')
+        return False
+
+
+def abrir_navegador_do_sistema(cert_file):
+    """Abre a tela do sistema no Chrome: o Totem (tela cheia travada) se estiver fixado, senão o painel.
+    Usada na inicialização e quando o atalho é aberto com o sistema já rodando."""
+    import platform
+    totem_fixado = totem_esta_fixado()
+    if totem_fixado:
+        url = "https://127.0.0.1:8080/kiosk"
+        app.logger.info('TOTEM FIXADO: abrindo Chrome em modo Kiosk.')
+    else:
+        url = "https://127.0.0.1:8080/"
+        app.logger.info('Totem nao fixado: abrindo dashboard normal.')
+
+    # Windows: fecha SO o Chrome do totem (o Chrome pessoal nunca e fechado) e o reabre
+    # confiando apenas no certificado local. O mesmo codigo e usado pelo botao "Fixar Totem".
+    aberto = False
+    if platform.system() == "Windows":
+        try:
+            aberto = abrir_chrome(totem_fixado, cert_file, log=app.logger.warning)
+        except Exception:
+            app.logger.exception('Falha ao abrir o Chrome do totem; usando o navegador padrao.')
+    if not aberto:
+        import webbrowser
+        webbrowser.open(url)
+
+
 if __name__ == '__main__':
     try:
         if os.name == 'nt':
@@ -1707,7 +1744,10 @@ if __name__ == '__main__':
                 None, False, 'Global\\AcervoTI-Servidor-8080'
             )
             if ctypes.windll.kernel32.GetLastError() == 183:
+                # Ja esta rodando (o servidor continua ativo mesmo se o Chrome foi fechado):
+                # em vez de sair em silencio, traz a tela de volta e encerra so esta segunda abertura.
                 print('O Sistema Acervo TI já está em execução neste computador.')
+                abrir_navegador_do_sistema(os.path.join(basedir, 'cert_secure.pem'))
                 sys.exit(0)
 
         # --- HTTPS SETUP (MODERNIZADO E CORRIGIDO) ---
@@ -1780,35 +1820,7 @@ if __name__ == '__main__':
 
         def open_browser():
             time.sleep(2)
-
-            # Decide se abre a tela do Totem (Kiosk travado) ou o dashboard normal.
-            # O modo Totem só fica ativo quando o admin clicou em "Fixar Totem" nas Configurações.
-            totem_fixado = False
-            try:
-                from models import ConfiguracaoSistema
-                with app.app_context():
-                    cfg = db.session.get(ConfiguracaoSistema, 'totem_fixado')
-                    totem_fixado = bool(cfg and (cfg.valor == '1' or cfg.valor in ('1', 'True', 'true')))
-            except Exception:
-                app.logger.exception('Falha ao ler configuracao totem_fixado; abrindo modo normal.')
-
-            if totem_fixado:
-                url = f"https://127.0.0.1:8080/kiosk"
-                app.logger.info('TOTEM FIXADO: abrindo Chrome em modo Kiosk.')
-            else:
-                url = f"https://127.0.0.1:8080/"
-                app.logger.info('Totem nao fixado: abrindo dashboard normal.')
-
-            # Windows: fecha SO o Chrome do totem (o Chrome pessoal nunca e fechado) e o reabre
-            # confiando apenas no certificado local. O mesmo codigo e usado pelo botao "Fixar Totem".
-            aberto = False
-            if platform.system() == "Windows":
-                try:
-                    aberto = abrir_chrome(totem_fixado, cert_file, log=app.logger.warning)
-                except Exception:
-                    app.logger.exception('Falha ao abrir o Chrome do totem; usando o navegador padrao.')
-            if not aberto:
-                import webbrowser; webbrowser.open(url)
+            abrir_navegador_do_sistema(cert_file)
 
         threading.Thread(target=open_browser, daemon=True).start()
 
