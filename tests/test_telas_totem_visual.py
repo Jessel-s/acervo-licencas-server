@@ -64,3 +64,13 @@ class MensagensSemEmojiTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CadastroPatrimonioTests(unittest.TestCase):
+    def test_campo_patrimonio_diz_e_aceita_so_numeros(self):
+        html = _ler('templates', 'cadastro.html')
+        campo = html[html.index('name="id"'):html.index('</small>', html.index('name="id"'))]
+        self.assertIn('só números', campo.lower())
+        self.assertIn('inputmode="numeric"', campo)
+        self.assertIn('pattern="[0-9]+"', campo)
+        self.assertNotIn('NB001', campo)
