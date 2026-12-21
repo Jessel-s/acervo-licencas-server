@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 
 def parse_datetime_value(value):
@@ -11,6 +11,29 @@ def parse_datetime_value(value):
         return datetime.fromisoformat(str(value))
     except (TypeError, ValueError):
         return None
+
+
+def formatar_data_hora(valor, com_segundos=False):
+    """'21/12/2026 20:15' a partir de data guardada como texto ISO ou como datetime. '' se vazia ou invalida."""
+    momento = parse_datetime_value(valor)
+    if not momento:
+        return ''
+    return momento.strftime('%d/%m/%Y %H:%M:%S' if com_segundos else '%d/%m/%Y %H:%M')
+
+
+def filtrar_por_dias(query, coluna, data_inicio, data_fim):
+    """Filtra uma coluna de data guardada como TEXTO ('2026-12-21T10:00' ou '2026-12-21 10:00') pelos dias
+    informados (AAAA-MM-DD), do primeiro ao ultimo dia inclusive. Datas invalidas sao ignoradas.
+    Compara so o dia: assim vale para os dois formatos, inclusive no ultimo dia."""
+    try:
+        if data_inicio:
+            query = query.filter(coluna >= datetime.strptime(data_inicio, '%Y-%m-%d').strftime('%Y-%m-%d'))
+        if data_fim:
+            dia_seguinte = datetime.strptime(data_fim, '%Y-%m-%d') + timedelta(days=1)
+            query = query.filter(coluna < dia_seguinte.strftime('%Y-%m-%d'))
+    except ValueError:
+        pass
+    return query
 
 
 def schedule_start(data_uso, hora_inicio):

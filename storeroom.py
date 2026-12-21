@@ -1,5 +1,6 @@
 from flask import Blueprint, current_app, render_template, request, jsonify, redirect, url_for, session, flash, g, send_file
 from datetime import datetime
+from availability import filtrar_por_dias, formatar_data_hora
 from functools import wraps
 from sqlalchemy import func
 import qrcode
@@ -66,8 +67,7 @@ def dashboard():
                                    'destino_id': m.destino_id, 'observacao': m.observacao,
                                     'nome': m.nome, 'sku': m.sku,
                                    # Tenta formatar a data, ignorando se for inválida (ex: '7') ou se não for datetime
-                                   'data_formatada': datetime.fromisoformat(m.data_movimentacao_raw).strftime('%d/%m/%Y %H:%M')
-                                   if m.data_movimentacao_raw and '20' in m.data_movimentacao_raw else ''
+                                   'data_formatada': formatar_data_hora(m.data_movimentacao_raw)
                                }
                                for m in movimentacoes
                            ],
@@ -443,19 +443,7 @@ def historico():
         AlmoxProduto, AlmoxMovimentacao.produto_id == AlmoxProduto.id # Esta linha está correta
     )
     
-    # CORREÇÃO: Converte as strings de data para objetos datetime para comparação
-    if data_inicio:
-        try:
-            dt_inicio_obj = datetime.strptime(f"{data_inicio} 00:00:00", '%Y-%m-%d %H:%M:%S')
-            query = query.filter(AlmoxMovimentacao.data_movimentacao >= dt_inicio_obj)
-        except ValueError:
-            pass # Ignora data inválida
-    if data_fim:
-        try:
-            dt_fim_obj = datetime.strptime(f"{data_fim} 23:59:59", '%Y-%m-%d %H:%M:%S')
-            query = query.filter(AlmoxMovimentacao.data_movimentacao <= dt_fim_obj)
-        except ValueError:
-            pass # Ignora data inválida
+    query = filtrar_por_dias(query, AlmoxMovimentacao.data_movimentacao, data_inicio, data_fim)
 
 
     if tipo:
@@ -480,7 +468,7 @@ def historico():
             'observacao': mov.observacao,
             'nome_produto': nome,
             'sku_produto': sku,
-            'data_formatada': mov.data_movimentacao.strftime('%d/%m/%Y %H:%M') if isinstance(mov.data_movimentacao, datetime) else ''
+            'data_formatada': formatar_data_hora(mov.data_movimentacao)
         }
         movimentacoes_processadas.append(mov_dict) # CORREÇÃO: Adiciona o dicionário processado
 

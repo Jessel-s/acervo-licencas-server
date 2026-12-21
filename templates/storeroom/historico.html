@@ -28,9 +28,9 @@
             <tbody>
                 {% for mov in movimentacoes %}
                 <tr>
-                    <td style="white-space: nowrap; font-size: 0.9rem; color: var(--text-muted);">{{ mov.data_movimentacao }}</td>
-                    <td><strong style="color: var(--text-main);">{{ mov.nome }}</strong></td>
-                    <td style="font-family: monospace; color: var(--info);">{{ mov.sku }}</td>
+                    <td style="white-space: nowrap; font-size: 0.9rem; color: var(--text-muted);">{{ mov.data_formatada }}</td>
+                    <td><strong style="color: var(--text-main);">{{ mov.nome_produto }}</strong></td>
+                    <td style="font-family: monospace; color: var(--info);">{{ mov.sku_produto }}</td>
                     <td style="text-align: center;">
                         {% if mov.tipo == 'ENTRADA' %}
                         <span class="status-badge status-disponivel">ENTRADA</span>

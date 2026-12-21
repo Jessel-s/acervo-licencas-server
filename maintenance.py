@@ -6,6 +6,7 @@ import logging
 from models import db, Problema, Ativo, Historico
 from auth import login_required, permission_required
 from auditoria import novo_registro
+from availability import filtrar_por_dias, formatar_data_hora, parse_datetime_value
 from sync_queue import enqueue_asset, enqueue_history, enqueue_issue
 
 maintenance_bp = Blueprint('maintenance', __name__)
@@ -255,10 +256,7 @@ def historico_chamados():
         Ativo.numero_carrinho
     ).outerjoin(Ativo, Problema.notebook_id == Ativo.id)
     
-    if data_inicio:
-        query = query.filter(Problema.data_registro >= datetime.strptime(f"{data_inicio} 00:00:00", '%Y-%m-%d %H:%M:%S'))
-    if data_fim:
-        query = query.filter(Problema.data_registro <= datetime.strptime(f"{data_fim} 23:59:59", '%Y-%m-%d %H:%M:%S'))
+    query = filtrar_por_dias(query, Problema.data_registro, data_inicio, data_fim)
         
     chamados_brutos = query.order_by(Problema.data_registro.desc()).all()
     
@@ -266,14 +264,14 @@ def historico_chamados():
     for row in chamados_brutos:
         problema = row.Problema
         problema.numero_carrinho = row.numero_carrinho # CORREÇÃO: Atribui o numero_carrinho ao objeto problema
-        problema.data_formatada = problema.data_registro.strftime('%d/%m/%Y %H:%M') if problema.data_registro else ''
+        problema.data_formatada = formatar_data_hora(problema.data_registro)
         
         tempo_str = "-"
         
-        if problema.data_resolucao and problema.data_registro:
+        aberto_em, resolvido_em = parse_datetime_value(problema.data_registro), parse_datetime_value(problema.data_resolucao)
+        if aberto_em and resolvido_em:
             try:
-                # Agora são objetos datetime, o cálculo é direto
-                diff = problema.data_resolucao - problema.data_registro
+                diff = resolvido_em - aberto_em
                 
                 horas = int(diff.total_seconds() // 3600)
                 minutos = int((diff.total_seconds() % 3600) // 60)

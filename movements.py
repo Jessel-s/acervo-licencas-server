@@ -4,7 +4,7 @@ from sqlalchemy import func, and_
 
 from models import db, SessaoUso, Historico, Agendamento, Ativo
 from auth import login_required, permission_required
-from availability import data_fim_do_agendamento
+from availability import data_fim_do_agendamento, filtrar_por_dias
 from utils import trigger_iot_relay
 from sync_queue import enqueue_asset, enqueue_booking, enqueue_history, enqueue_session
 
@@ -83,10 +83,7 @@ def sessoes():
         subquery_itens.label('lista_itens')
     )
     
-    if data_inicio:
-        query = query.filter(SessaoUso.data_inicio >= datetime.strptime(f"{data_inicio} 00:00:00", '%Y-%m-%d %H:%M:%S'))
-    if data_fim:
-        query = query.filter(SessaoUso.data_inicio <= datetime.strptime(f"{data_fim} 23:59:59", '%Y-%m-%d %H:%M:%S'))
+    query = filtrar_por_dias(query, SessaoUso.data_inicio, data_inicio, data_fim)
         
     if busca:
         busca_like = f"%{busca}%"
@@ -491,12 +488,7 @@ def historico_devolucoes():
         Ativo.tipo
     ).outerjoin(Ativo, Historico.id_etiqueta == Ativo.id).filter(Historico.acao == 'Devolução')
     
-    if data_inicio:
-        dt_inicio_obj = datetime.strptime(f"{data_inicio} 00:00:00", '%Y-%m-%d %H:%M:%S')
-        query = query.filter(Historico.data >= dt_inicio_obj)
-    if data_fim:
-        dt_fim_obj = datetime.strptime(f"{data_fim} 23:59:59", '%Y-%m-%d %H:%M:%S')
-        query = query.filter(Historico.data <= dt_fim_obj)
+    query = filtrar_por_dias(query, Historico.data, data_inicio, data_fim)
         
     if busca:
         busca_like = f"%{busca}%"
