@@ -416,7 +416,6 @@
                     <div class="dropdown-menu" id="userMenu">
                         {% if session.perm_config %}
                         <a href="{{ url_for('settings.configuracoes') }}"><span class="material-icons-round">settings</span> Configurações</a>
-                        <a href="{{ url_for('atalhos_acesso') }}" target="_blank"><span class="material-icons-round">qr_code_2</span> QRs de Acesso</a>
                         <a href="{{ url_for('settings.exportar') }}" style="color: #10b981; font-weight: 600;"><span class="material-icons-round">cloud_download</span> Backup Geral (Excel)</a>
                         <a href="#" onclick="confirmarDesligamento(); return false;" style="color: var(--danger);"><span class="material-icons-round">power_settings_new</span> Encerrar sistema</a>
                         {% endif %}

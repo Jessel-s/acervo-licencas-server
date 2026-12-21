@@ -432,13 +432,6 @@
                     </ul>
                 {% endcall %}
 
-                {% call topic('acesso-celular', 'totem', 'smartphone', 'Acesso pelo celular (QRs de Acesso)', 'Folha com o QR Code do portal de autoatendimento.', perm='perm_config', link='atalhos_acesso', link_label='Abrir folha de QRs', keys='celular qr atalho acesso rede wifi portal folha a4 imprimir') %}
-                    <ol>
-                        <li>Clique no seu usuário (canto do menu) e em <b>QRs de Acesso</b>: abre uma folha A4 com um QR Code grande.</li>
-                        <li>Imprima e fixe no local. Quem apontar a câmera do celular entra no portal de autoatendimento.</li>
-                    </ol>
-                    <div class="aj-aviso"><span class="material-icons-round">wifi</span><div>O celular precisa estar na <b>mesma rede</b> do computador onde o sistema está instalado.</div></div>
-                {% endcall %}
 
                 <div class="aj-grupo" data-grupo="admin"><span class="material-icons-round">settings</span>Configurações</div>
 
@@ -572,7 +565,6 @@
                             {{ linha('Almoxarifado', 'Histórico de Movimentações', 'storeroom.historico', 'Entradas e saídas de estoque.', 'perm_almoxarifado', 'Almoxarifado') }}
                             {{ linha('Totem', 'Autoatendimento', 'kiosk_home', 'Tela simplificada para uso por toque.', 'perm_kiosk', 'Modo Totem') }}
                             {{ linha('Configurações', 'Configurações', 'settings.configuracoes', 'Usuários, licença, logotipo, e-mail do cupom, backup e limpeza.', 'perm_config', 'Administrador') }}
-                            {{ linha('Menu do usuário', 'QRs de Acesso', 'atalhos_acesso', 'Folha A4 com QR Code do portal de autoatendimento.', 'perm_config', 'Administrador') }}
                             {{ linha('Menu do usuário', 'Fixar / Soltar Modo Totem', None, 'Trava o computador na tela de autoatendimento.', 'perm_config', 'Administrador') }}
                         </tbody>
                     </table>
