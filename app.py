@@ -1355,7 +1355,7 @@ def iot_confirmar_saida():
     from movements import extrair_ids_limpos
     ids_list = extrair_ids_limpos(lista_ids_str)
     # data_inicio é definido por padrão no modelo
-    previsao_devolucao = datetime.strptime(f"{agendamento.data_uso} {agendamento.horario_devolucao}", '%Y-%m-%d %H:%M') if agendamento.data_uso and agendamento.horario_devolucao else None
+    previsao_devolucao = datetime.strptime(f"{data_fim_do_agendamento(agendamento)} {agendamento.horario_devolucao}", '%Y-%m-%d %H:%M') if agendamento.data_uso and agendamento.horario_devolucao else None
 
     nova_sessao = SessaoUso(
         turma=turma, professor=professor, programa='IoT Carrinho', quantidade_notebooks=len(ids_list),
