@@ -105,11 +105,13 @@ def endereco_do_sistema(kiosk, local):
     return f"{base}/kiosk" if kiosk else f"{base}/"
 
 
-def montar_argumentos(kiosk, certificado_pem=None, escala=None, user_dir=PASTA_PERFIL_TOTEM, local=False):
+def montar_argumentos(kiosk, certificado_pem=None, escala=None, user_dir=PASTA_PERFIL_TOTEM, local=False, bilhete=None):
     """Argumentos do Chrome. Com o servidor local (`local`), nao precisa de certificado. Sem ele
     (porta ocupada por outro programa), o perfil do totem confia SOMENTE no certificado do sistema
     (sem aviso de "conexao nao segura"); o Chrome pessoal e o Windows nao sao alterados."""
     url = endereco_do_sistema(kiosk, local)
+    if bilhete:  # entrada sem senha: o sistema abre a sessao do administrador e segue para a tela
+        url = f"{URL_LOCAL if local else URL_BASE}/entrar_totem/{bilhete}?destino={'kiosk' if kiosk else 'painel'}"
     impressao = impressao_digital_do_certificado(certificado_pem) if certificado_pem and not local else None
     arg_certificado = [f"--ignore-certificate-errors-spki-list={impressao}"] if impressao else []
     if kiosk:
@@ -137,7 +139,7 @@ def localizar_chrome():
     return None
 
 
-def abrir_chrome(kiosk, certificado_pem=None, log=None):
+def abrir_chrome(kiosk, certificado_pem=None, log=None, bilhete=None):
     """Fecha so o Chrome do totem e o reabre (tela travada se `kiosk`, normal se nao).
     Devolve True se abriu o Chrome; False se ele nao esta instalado."""
     chrome = localizar_chrome()
@@ -146,6 +148,6 @@ def abrir_chrome(kiosk, certificado_pem=None, log=None):
     fechar_chrome_do_totem(PASTA_PERFIL_TOTEM, log)
     time.sleep(1)  # o Chrome antigo precisa terminar antes de o novo usar o mesmo perfil
     desativar_gerenciador_de_senhas(PASTA_PERFIL_TOTEM, log)
-    argumentos, _ = montar_argumentos(kiosk, certificado_pem, local=servidor_local_ativo())
+    argumentos, _ = montar_argumentos(kiosk, certificado_pem, local=servidor_local_ativo(), bilhete=bilhete)
     subprocess.Popen([chrome] + argumentos)
     return True

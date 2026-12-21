@@ -136,13 +136,6 @@
     .ag-desk .ag-sum { padding: 0; font-size: 1rem; }
 
     /* Teclado na tela (abre sozinho ao tocar num campo de texto) */
-    #kbdTouch { position: fixed; left: 0; right: 0; bottom: 0; background: #cfd9dc; padding: 10px; display: none; flex-direction: column; gap: 7px; align-items: center; z-index: 9999; box-shadow: 0 -6px 20px rgba(0,0,0,.25); }
-    #kbdTouch.aberto { display: flex; }
-    #kbdTouch .kr { display: flex; gap: 7px; }
-    #kbdTouch .k { min-width: 54px; height: 58px; border-radius: 12px; background: #fff; border: 1px solid var(--ag-line, #cbd7da); font-size: 1.3rem; font-weight: 700; cursor: pointer; color: #17252d; padding: 0 8px; }
-    #kbdTouch .k:active { background: #087f8c; color: #fff; }
-    #kbdTouch .k.w { min-width: 200px; }
-    #kbdTouch .k.ok { background: #087f8c; color: #fff; min-width: 110px; }
 
     @media (max-width: 760px) {
         .ag-row3, .ag-row2, .ag-row4 { grid-template-columns: 1fr; }
@@ -276,7 +269,8 @@
     </div>
 </form>
 
-<div id="kbdTouch" aria-hidden="true"></div>
+<link rel="stylesheet" href="{{ url_for('static', filename='teclado-totem.css') }}">
+<script src="{{ url_for('static', filename='teclado-totem.js') }}"></script>
 
 <script>
     // ===== LÓGICA DE SELEÇÃO E DISPONIBILIDADE (mesma de antes) =====
@@ -749,51 +743,10 @@
         }
     });
 
-    // ===== TECLADO NA TELA (abre sozinho ao tocar num campo de texto) =====
-    (function() {
-        const kbd = document.getElementById('kbdTouch');
-        const linhas = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
-        kbd.innerHTML = linhas.map(l => '<div class="kr">' + l.split('').map(c => `<button type="button" class="k" data-c="${c}">${c}</button>`).join('') + '</div>').join('')
-            + '<div class="kr"><button type="button" class="k" data-c="-">-</button><button type="button" class="k" data-c=".">.</button><button type="button" class="k w" data-c=" ">espaço</button><button type="button" class="k" data-c="&lt;">⌫</button><button type="button" class="k ok" data-c="ok">OK</button></div>';
-
-        // Toque na tela = usa o teclado virtual; mouse = não usa. (?touch=1 força, para testes)
-        let usaToque = /[?&]touch=1/.test(location.search) || (modoPassos && navigator.maxTouchPoints > 0);
-        document.addEventListener('pointerdown', function(e) {
-            if (e.pointerType === 'touch' || e.pointerType === 'pen') usaToque = true;
-            else if (e.pointerType === 'mouse' && !/[?&]touch=1/.test(location.search)) usaToque = false;
-        }, true);
-
-        // No totem o teclado do sistema ("none") fica desligado: só aparece o teclado desta tela, que não cobre o conteúdo.
-        if (modoPassos) document.querySelectorAll('input[type="text"]:not([data-relogio])').forEach(i => { i.inputMode = 'none'; });
-
-        const ehTexto = el => el && el.tagName === 'INPUT' && /^(text|search|)$/.test(el.getAttribute('type') || '') && !el.readOnly && !el.dataset.relogio;
-        function abrir(el) {
-            kbd.classList.add('aberto');
-            document.body.style.paddingBottom = '340px';
-            setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
-        }
-        function fechar() { kbd.classList.remove('aberto'); document.body.style.paddingBottom = ''; }
-
-        document.addEventListener('focusin', e => { if (usaToque && ehTexto(e.target)) abrir(e.target); });
-        document.addEventListener('focusout', () => setTimeout(() => { if (!ehTexto(document.activeElement)) fechar(); }, 250));
-        kbd.addEventListener('mousedown', e => e.preventDefault());
-        kbd.addEventListener('pointerdown', e => e.preventDefault());
-        kbd.addEventListener('click', function(e) {
-            const b = e.target.closest('button');
-            if (!b) return;
-            const el = document.activeElement, c = b.dataset.c;
-            if (c === 'ok') { if (el) el.blur(); fechar(); return; }
-            if (!ehTexto(el)) return;
-            const a = el.selectionStart, z = el.selectionEnd;
-            if (c === '<') {
-                if (a === z && a > 0) el.setRangeText('', a - 1, z, 'end'); else el.setRangeText('', a, z, 'end');
-            } else {
-                const max = el.maxLength > 0 ? el.maxLength : 999;
-                if (el.value.length - (z - a) < max) el.setRangeText(c, a, z, 'end');
-            }
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-        });
-    })();
+    // ===== TECLADO NA TELA: componente unico do totem (static/teclado-totem.js) =====
+    // No totem o teclado do Windows ("none") fica desligado: só aparece o teclado preto, que não cobre o conteúdo.
+    if (modoPassos) document.querySelectorAll('input[type="text"]:not([data-relogio])').forEach(i => { i.inputMode = 'none'; });
+    TecladoTotem.iniciar({ ativo: () => modoPassos, maiusculas: true });
 
     // Abre a lista de hora/calendário sempre para baixo: dá espaço no fim da tela e rola até mostrá-la inteira.
     function abrirParaBaixo(painel) {

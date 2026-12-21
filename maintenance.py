@@ -5,6 +5,7 @@ import logging
 
 from models import db, Problema, Ativo, Historico
 from auth import login_required, permission_required
+from auditoria import novo_registro
 from sync_queue import enqueue_asset, enqueue_history, enqueue_issue
 
 maintenance_bp = Blueprint('maintenance', __name__)
@@ -143,8 +144,13 @@ def nova_manutencao():
             responsavel=responsavel, status='Aberto'
         )
         db.session.add(novo_problema)
+        registro_aberto = None
+        if notebook_id:
+            registro_aberto = novo_registro('Manutenção Aberta', notebook_id, f'{tipo_problema} - {descricao}'.strip(' -'), operador=responsavel)
         db.session.commit() # CORREÇÃO: Salva o novo chamado no banco de dados.
         _queue_issue_sync(novo_problema)
+        if registro_aberto:
+            _queue_history_sync(registro_aberto)
         if notebook_id:
             asset = db.session.get(Ativo, notebook_id)
             if asset:
@@ -183,11 +189,13 @@ def reportar_problema(notebook_id):
             responsavel=responsavel, status='Aberto'
         )
         db.session.add(novo_problema)
+        registro_aberto = novo_registro('Manutenção Aberta', notebook_id, f'{tipo_problema} - {descricao}'.strip(' -'), operador=responsavel)
 
         # Atualiza o status diretamente no banco
         Ativo.query.filter_by(id=notebook_id).update({'status': 'Em manutenção'})
         db.session.commit()
         _queue_issue_sync(novo_problema)
+        _queue_history_sync(registro_aberto)
         asset = db.session.get(Ativo, notebook_id)
         if asset:
             _queue_asset_sync(asset)

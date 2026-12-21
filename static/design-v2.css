@@ -733,19 +733,13 @@ body[data-kiosk="1"] small,
 body[data-kiosk="1"] .hint,
 body[data-kiosk="1"] .text-muted { font-size: .9rem; }
 
-/* Fonte propria do totem: Atkinson Hyperlegible (Braille Institute, licenca OFL).
-   Desenhada para baixa visao: I, l, 1, O e 0 sao bem distintos.
-   Fica embutida em static/fonts, entao funciona sem internet. */
-@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 400; font-style: normal; font-display: swap;
-  src: url('fonts/atkinson-hyperlegible-latin-400.woff2') format('woff2'); }
-@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 700; font-style: normal; font-display: swap;
-  src: url('fonts/atkinson-hyperlegible-latin-700.woff2') format('woff2'); }
-
+/* Fonte do totem: Inter (licenca OFL), embutida em static/vendor/fonts (funciona sem internet).
+   Zero simples (sem barra ou ponto) e numeros de largura fixa, bons para datas e horas. */
 /* Nao usar "*": os icones (Material Icons) tem fonte propria e quebrariam. */
 body[data-kiosk="1"],
 body[data-kiosk="1"] input, body[data-kiosk="1"] button,
 body[data-kiosk="1"] select, body[data-kiosk="1"] textarea,
-body[data-kiosk="1"] .swal2-popup { font-family: 'Atkinson Hyperlegible', 'IBM Plex Sans', Arial, sans-serif; }
+body[data-kiosk="1"] .swal2-popup { font-family: 'Inter', 'IBM Plex Sans', Arial, sans-serif; }
 body[data-kiosk="1"] label, body[data-kiosk="1"] h1, body[data-kiosk="1"] h2,
 body[data-kiosk="1"] h3, body[data-kiosk="1"] h4 { font-family: inherit; }
 

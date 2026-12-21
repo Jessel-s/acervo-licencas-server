@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, send_file, current_app
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 import base64
 import qrcode
@@ -12,6 +12,7 @@ from sqlalchemy import exc, func, or_
 
 from models import db, Notebook, Historico, Problema
 from auth import login_required, permission_required
+from auditoria import montar_linhas, novo_registro
 from sync_queue import enqueue_asset, enqueue_asset_removed, enqueue_history
 
 inventory_bp = Blueprint('inventory', __name__)
@@ -287,10 +288,14 @@ def remover(notebook_id):
             localizacao=notebook.localizacao, observacoes=notebook.observacoes,
             data_cadastro=notebook.data_cadastro,
         )
+        registro_exclusao = novo_registro(
+            'Exclusão', notebook_id,
+            f"{snapshot.tipo or 'Equipamento'} {snapshot.modelo or ''} (série {snapshot.numero_serie or 'N/A'}) excluído do cadastro.".replace('  ', ' '))
         db.session.delete(notebook)
         db.session.commit()
         _queue_asset_removed_sync(snapshot)
-        flash(f'Ativo {notebook_id} e todo o seu histórico foram removidos permanentemente!', 'success')
+        _queue_history_sync(registro_exclusao)
+        flash(f'Ativo {notebook_id} excluído do cadastro. O histórico dele foi mantido na auditoria.', 'success')
     else:
         flash('Erro: O ativo não foi encontrado.', 'error')
     return redirect(url_for('inventory.inventario'))
@@ -533,24 +538,28 @@ def historico_geral():
     acao_filtro = request.args.get('acao', '')
     busca = request.args.get('busca', '').strip()
     
-    query = Historico.query.filter(Historico.acao != 'Manutenção Concluída')
-    
+    # Auditoria: mostra TUDO o que foi feito com os equipamentos (inclusive manutenção).
+    query = Historico.query
+
+    # A data e gravada como texto ('2026-12-21 10:30:00' ou '2026-12-21T10:30:00'); comparar so o dia
+    # funciona nos dois formatos.
     if data_inicio:
         try:
-            dt_inicio_obj = datetime.strptime(f"{data_inicio} 00:00:00", '%Y-%m-%d %H:%M:%S')
-            query = query.filter(Historico.data >= dt_inicio_obj)
+            datetime.strptime(data_inicio, '%Y-%m-%d')
+            query = query.filter(Historico.data >= data_inicio)
         except ValueError: pass # Ignora data inválida
     if data_fim:
         try:
-            dt_fim_obj = datetime.strptime(f"{data_fim} 23:59:59", '%Y-%m-%d %H:%M:%S')
-            query = query.filter(Historico.data <= dt_fim_obj.isoformat())
+            dia_seguinte = (datetime.strptime(data_fim, '%Y-%m-%d') + timedelta(days=1)).strftime('%Y-%m-%d')
+            query = query.filter(Historico.data < dia_seguinte)
         except ValueError: pass # Ignora data inválida
     if acao_filtro: query = query.filter(Historico.acao == acao_filtro)
     if busca:
         busca_like = f'%{busca}%'
-        query = query.filter(or_(Historico.id_etiqueta.like(busca_like), Historico.usuario_movimentacao.like(busca_like), Historico.obs.like(busca_like)))
-        
-    history_records = query.order_by(Historico.data.desc()).all()
-    acoes_db = [row.acao for row in db.session.query(Historico.acao).filter(Historico.acao != 'Manutenção Concluída').distinct().order_by(Historico.acao)]
+        query = query.filter(or_(Historico.id_etiqueta.like(busca_like), Historico.usuario_movimentacao.like(busca_like),
+                                 Historico.responsavel.like(busca_like), Historico.obs.like(busca_like)))
+
+    history_records = montar_linhas(query.order_by(Historico.data.desc()).all())
+    acoes_db = [row.acao for row in db.session.query(Historico.acao).distinct().order_by(Historico.acao)]
     
     return render_template('historico_geral.html', history=history_records, data_inicio=data_inicio, data_fim=data_fim, filtro_acao=acao_filtro, filtro_busca=busca, acoes=acoes_db)

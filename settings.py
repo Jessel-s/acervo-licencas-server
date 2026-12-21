@@ -164,13 +164,15 @@ def fixar_totem():
     from navegador_totem import abrir_chrome
 
     logger = current_app.logger  # current_app nao existe dentro da thread
+    from entrada_totem import emitir
+    bilhete = emitir(session)  # o Chrome do totem entra com a sessao do administrador, sem pedir senha
 
     def _reabrir():
         # Espera a resposta chegar a tela antes de fechar o Chrome que fez o pedido. Fecha SO o Chrome
         # do totem (nunca o pessoal) e reabre com a confianca no certificado local, igual a inicializacao.
         _time.sleep(1.5)
         try:
-            abrir_chrome(fixar, os.path.join(basedir, 'cert_secure.pem'), log=logger.warning)
+            abrir_chrome(fixar, os.path.join(basedir, 'cert_secure.pem'), log=logger.warning, bilhete=bilhete)
         except Exception:
             logger.exception('Falha ao relancar o Chrome apos alterar o modo Totem.')
 

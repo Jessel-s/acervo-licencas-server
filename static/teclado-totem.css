@@ -1,0 +1,10 @@
+/* Teclado preto na tela do Totem (ver teclado-totem.js). */
+#kbdTouch { position: fixed; left: 0; right: 0; bottom: 0; background: #111a2e; border-top: 1px solid #334155; padding: 14px; display: none; flex-direction: column; gap: 9px; align-items: center; z-index: 2147483000; box-shadow: 0 -10px 30px rgba(0,0,0,.55); box-sizing: border-box; }
+#kbdTouch.aberto { display: flex; }
+#kbdTouch .kr { display: flex; gap: 9px; max-width: 100%; }
+#kbdTouch .k { min-width: clamp(54px, 7vmin, 72px); height: clamp(58px, 8vmin, 76px); border-radius: 14px; background: #1e293b; color: #fff; border: 1px solid #334155; border-bottom: 3px solid #475569; font-family: inherit; font-size: clamp(1.3rem, 3vmin, 1.8rem); font-weight: 600; cursor: pointer; padding: 0 8px; }
+#kbdTouch .k:active { background: var(--acc, #10b981); }
+#kbdTouch .k.w { min-width: clamp(200px, 30vmin, 380px); }
+#kbdTouch .k.fn { background: #162033; color: #cbd5e1; min-width: clamp(70px, 9vmin, 100px); }
+#kbdTouch .k.fn.ligado { background: var(--acc, #10b981); color: #fff; }
+#kbdTouch .k.ok { background: var(--acc, #10b981); color: #fff; min-width: clamp(90px, 12vmin, 130px); }

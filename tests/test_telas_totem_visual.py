@@ -74,3 +74,29 @@ class CadastroPatrimonioTests(unittest.TestCase):
         self.assertIn('inputmode="numeric"', campo)
         self.assertIn('pattern="[0-9]+"', campo)
         self.assertNotIn('NB001', campo)
+
+
+class TecladoPretoCompartilhadoTests(unittest.TestCase):
+    def test_agendamento_e_bloqueio_do_totem_usam_o_mesmo_teclado(self):
+        agendamento = _ler('templates', 'agendamento.html')
+        kiosk = _ler('templates', 'kiosk.html')
+        self.assertIn('TecladoTotem.iniciar', agendamento)
+        self.assertIn('TecladoTotem.iniciar', kiosk)
+        self.assertIn('teclado-totem.js', kiosk)
+        self.assertIn('teclado-totem.css', kiosk)
+
+    def test_teclado_tem_minusculas_arroba_e_simbolos_para_o_login(self):
+        js = _ler('static', 'teclado-totem.js')
+        for trecho in ("'qwertyuiop'", "botao('@')", "'?123'", "'shift'"):
+            self.assertIn(trecho, js)
+
+    def test_teclado_fica_acima_da_tela_de_bloqueio(self):
+        css = _ler('static', 'teclado-totem.css')
+        self.assertIn('z-index: 2147483000', css)  # a tela de bloqueio usa 999999
+
+
+class FonteDoTotemTests(unittest.TestCase):
+    def test_totem_usa_inter_e_nao_a_fonte_de_zero_cortado(self):
+        for caminho in (('static', 'totem-v3.css'), ('static', 'design-v2.css'), ('static', 'kiosk-popups.css'), ('templates', 'kiosk.html')):
+            self.assertNotIn('Atkinson', _ler(*caminho), caminho)
+        self.assertIn("'Inter'", _ler('static', 'design-v2.css'))

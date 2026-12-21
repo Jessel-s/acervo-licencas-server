@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block page_title %}Histórico Geral{% endblock %}
+{% block page_title %}Auditoria de Ativos{% endblock %}
 
 {% block content %}
 {% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
@@ -15,11 +15,13 @@
     <table class="table" id="tabelaHistorico" style="width:100%; min-width: 800px;">
         <thead>
             <tr>
-                <th>Data</th>
+                <th>Data e hora</th>
                 <th>Equipamento (ID)</th>
-                <th>Ação</th>
+                <th>Movimentação</th>
                 <th>Operador (Sistema)</th>
                 <th>Responsável (Destino)</th>
+                <th>Devolução prevista</th>
+                <th>Devolvido em</th>
                 <th>Observações</th>
             </tr>
         </thead>
@@ -27,13 +29,15 @@
             {% for registro in history %}
             <tr>
                 <!-- Ordenação correta da data -->
-                <td data-sort="{{ registro['data'] }}">{{ registro['data_formatada'] }}</td>
-                <td style="font-weight: bold;">{{ registro['id_etiqueta'] }}</td>
+                <td data-sort="{{ registro['data_ordem'] }}">{{ registro['data_formatada'] }}</td>
+                <td style="font-weight: bold;">{{ registro['equipamento'] }}</td>
                 <td>
                     {% if registro['acao'] == 'Saída/Empréstimo' %}
                         <span class="status-badge status-em-uso">Saída</span>
                     {% elif registro['acao'] == 'Devolução' %}
                         <span class="status-badge status-disponivel">Devolução</span>
+                    {% elif registro['acao'] == 'Exclusão' %}
+                        <span class="status-badge" style="background: rgba(239,68,68,.12); color: #dc2626;">Exclusão</span>
                     {% elif 'Manutenção' in registro['acao'] %}
                         <span class="status-badge status-manutencao">{{ registro['acao'] }}</span>
                     {% else %}
@@ -41,7 +45,13 @@
                     {% endif %}
                 </td>
                 <td><span class="status-badge" style="background: rgba(14, 165, 233, 0.1); color: #0ea5e9;">{{ registro['usuario'] }}</span></td>
-                <td>{{ registro['responsavel'] if registro['responsavel'] and registro['responsavel'] != '-' else '<span style="color: var(--text-muted);">-</span>'|safe }}</td>
+                <td>{% if registro['responsavel'] %}{{ registro['responsavel'] }}{% else %}<span style="color: var(--text-muted);">-</span>{% endif %}</td>
+                <td>{% if registro['previsao'] %}{{ registro['previsao'] }}{% else %}<span style="color: var(--text-muted);">-</span>{% endif %}</td>
+                <td>
+                    {% if registro['devolvido_em'] %}{{ registro['devolvido_em'] }}
+                    {% elif registro['pendente'] %}<span class="status-badge status-em-uso">Ainda em uso</span>
+                    {% else %}<span style="color: var(--text-muted);">-</span>{% endif %}
+                </td>
                 <td style="font-size: 0.9em; color: var(--text-muted);">{{ registro['obs'] }}</td>
             </tr>
             {% endfor %}
@@ -69,7 +79,7 @@
                         { extend: 'pdfHtml5', text: '<span class="material-icons-round" style="color: #ef4444;">picture_as_pdf</span> Documento PDF (.pdf)', orientation: 'landscape', pageSize: 'A4', customize: function(doc) {
                             doc.defaultStyle.fontSize = 8; doc.styles.tableHeader.fontSize = 9; doc.pageMargins = [20, 30, 20, 30];
                             doc.defaultStyle.alignment = 'left'; doc.styles.tableHeader.alignment = 'left';
-                            doc.content[1].table.widths = ['auto', 'auto', 'auto', 'auto', 'auto', '*'];
+                            doc.content[1].table.widths = ['auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '*'];
                         }}
                     ]
                 }

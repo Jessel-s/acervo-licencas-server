@@ -15,10 +15,10 @@
     <script src="{{ url_for('static', filename='script.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='kiosk-popups.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='totem-v3.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts/inter.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='teclado-totem.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts/material-icons-round.css') }}">
     <style>
-        @font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 400; font-display: swap; src: url("{{ url_for('static', filename='fonts/atkinson-hyperlegible-latin-400.woff2') }}") format('woff2'); }
-        @font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 700; font-display: swap; src: url("{{ url_for('static', filename='fonts/atkinson-hyperlegible-latin-700.woff2') }}") format('woff2'); }
 
         .kiosk-reservation-confirmation { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
         .kiosk-reservation-code { margin: 2px 0; color: #4fd1de; font-size: clamp(1.4rem, 4.2vh, 1.9rem); font-weight: 800; letter-spacing: .06em; overflow-wrap: anywhere; }
@@ -42,7 +42,7 @@
             justify-content: center;
             align-items: center;
             background-color: #0f172a; /* Fundo escuro elegante */
-            font-family: 'Atkinson Hyperlegible', Arial, sans-serif;
+            font-family: 'Inter', Arial, sans-serif; font-variant-numeric: tabular-nums;
             overflow-y: auto; /* Permite rolagem no celular para sumir a barra nativa */
             -webkit-user-select: none; /* Bloqueia selecao de texto no touch */
             user-select: none;
@@ -143,6 +143,8 @@
             z-index: 999999; opacity: 0; visibility: hidden; transition: opacity 0.3s ease;
         }
         .kiosk-lock-overlay.active { opacity: 1; visibility: visible; }
+        /* Com o teclado preto aberto, a caixa sobe para nao ficar atras dele */
+        .kiosk-lock-overlay.com-teclado { align-items: flex-start; padding-top: 2vh; overflow-y: auto; }
         .lock-box {
             background: #1e293b; padding: clamp(24px, 6vmin, 60px) clamp(20px, 5vmin, 50px);
             border-radius: 24px;
@@ -237,9 +239,13 @@
         {% endif %}
     {% endwith %}
 
+    <script src="{{ url_for('static', filename='teclado-totem.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const overlay = document.getElementById('kiosk-lock-overlay');
+            // Teclado preto na tela (sem o teclado do Windows) tambem no login do bloqueio
+            TecladoTotem.iniciar({ ativo: () => true });
+            document.addEventListener('teclado-totem', e => overlay.classList.toggle('com-teclado', e.detail.aberto));
             const btnUnlock = document.getElementById('btn-unlock');
             const errorMsg = document.getElementById('lock-error');
             const userInp = document.getElementById('lock-username');

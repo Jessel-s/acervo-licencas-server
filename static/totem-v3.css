@@ -1,7 +1,7 @@
 /* =====================================================================
    TOTEM v3 - tela escura, cartoes grandes e toque facil.
    Mesmo visual da tela inicial do totem (templates/kiosk.html): fundo azul-marinho,
-   cartoes #1e293b com borda colorida embaixo e a fonte Atkinson Hyperlegible.
+   cartoes #1e293b com borda colorida embaixo e a fonte Inter.
    So vale em body[data-kiosk="1"]; o sistema normal (desktop) nao e afetado.
    Cada tela define a sua cor de destaque com --acc / --acc-rgb:
      agendamento, resgatar e devolver = verde (cor da marca) | saida rapida = azul | defeito = vermelho
@@ -281,11 +281,7 @@ body[data-kiosk="1"] .tm-card .form-row { display: grid; grid-template-columns: 
 @media (max-width: 760px) { body[data-kiosk="1"] .tm-card .form-row { grid-template-columns: 1fr; } }
 body[data-kiosk="1"] .tm-card .form-group { margin-bottom: 4px; }
 
-/* ---------- Teclado na tela ---------- */
-body[data-kiosk="1"] #kbdTouch { background: #111a2e; border-top: 1px solid var(--t-line); box-shadow: 0 -10px 30px rgba(0,0,0,.55); padding: 14px; gap: 9px; }
-body[data-kiosk="1"] #kbdTouch .k { background: var(--t-card); color: #fff; border: 1px solid var(--t-line); border-bottom: 3px solid #475569; min-width: clamp(54px, 7vmin, 72px); height: clamp(58px, 8vmin, 76px); font-size: clamp(1.3rem, 3vmin, 1.8rem); }
-body[data-kiosk="1"] #kbdTouch .k:active { background: var(--acc); }
-body[data-kiosk="1"] #kbdTouch .k.ok { background: var(--acc); color: #fff; }
+/* Teclado na tela: ver static/teclado-totem.css */
 
 /* ---------- Pop-ups de confirmacao (final do agendamento, retirada liberada etc.) ---------- */
 html body.kiosk-mode .swal2-container { align-items: center !important; justify-content: center !important; background: rgba(5,9,18,.78) !important; backdrop-filter: blur(8px); }
@@ -380,3 +376,44 @@ body[data-kiosk="1"] .tm-vermelho .tm-card .tm-btn { min-height: clamp(60px, 8vm
 
 /* Sem faixa extra no topo (a base do sistema soma 10 px e fazia a pagina rolar a toa) */
 body[data-kiosk="1"] .main-content { padding-top: 0 !important; }
+
+/* ===================================================================== */
+/* Ajustes de acabamento do totem (fonte, calendario, grade de equipamentos) */
+/* ===================================================================== */
+
+/* Numeros com largura fixa e zero simples: datas e horas alinhadas e sem "zero cortado" */
+body[data-kiosk="1"] { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "zero" 0; letter-spacing: 0; }
+
+/* Calendario: janela centralizada de verdade (fixa na tela), fundo escurecido que cobre a tela inteira */
+body[data-kiosk="1"] .ag-clock-pop:not(.ag-cal) { box-shadow: 0 18px 44px rgba(0,0,0,.55); }
+body[data-kiosk="1"] .ag-clock-pop.ag-cal {
+  position: fixed; left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%);
+  width: min(760px, 94vw); max-height: 94vh; overflow-y: auto; box-sizing: border-box; z-index: 2000;
+  padding: clamp(14px, 2.2vmin, 24px); box-shadow: 0 0 0 100vmax rgba(5,9,18,.78), 0 24px 60px rgba(0,0,0,.6);
+}
+body[data-kiosk="1"] .ag-cal-cab, body[data-kiosk="1"] .dt-cal-cab { gap: 10px; margin-bottom: clamp(8px, 1.6vmin, 14px); font-size: clamp(1.25rem, 2.9vmin, 1.7rem); font-weight: 700; }
+body[data-kiosk="1"] .ag-cal-cab > :not(button), body[data-kiosk="1"] .dt-cal-cab > :not(button) { flex: 1 1 auto; min-width: 0; text-align: center; white-space: nowrap; }
+body[data-kiosk="1"] .ag-cal-cab button, body[data-kiosk="1"] .dt-cal-cab button { flex: none; width: clamp(52px, 7vmin, 72px); height: clamp(52px, 7vmin, 72px); font-size: 1.7rem; padding: 0; }
+body[data-kiosk="1"] .ag-cal-grade, body[data-kiosk="1"] .dt-cal-grade { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(6px, 1.2vmin, 12px); }
+body[data-kiosk="1"] .ag-cal-grade button, body[data-kiosk="1"] .dt-cal-grade button { min-width: 0; padding: 0; height: clamp(54px, 7.4vmin, 76px); font-size: clamp(1.15rem, 2.5vmin, 1.55rem); font-weight: 600; line-height: 1; }
+body[data-kiosk="1"] .ag-cal-sem, body[data-kiosk="1"] .dt-cal-sem { font-size: clamp(.85rem, 1.8vmin, 1.05rem); padding: 4px 0 8px; text-align: center; }
+body[data-kiosk="1"] .ag-cal-hoje, body[data-kiosk="1"] .dt-cal-hoje { height: clamp(52px, 7vmin, 70px); }
+
+/* Equipamentos: o cartao cresce com o conteudo (nada cortado nem sobreposto), mesmo com muitos itens */
+body[data-kiosk="1"] .ag-grid { grid-auto-rows: max-content; }
+body[data-kiosk="1"] .device-card {
+  height: auto; overflow: visible; justify-content: flex-start; gap: clamp(4px, .8vmin, 8px);
+  padding: clamp(14px, 2.2vmin, 22px) 10px clamp(12px, 1.8vmin, 18px); box-sizing: border-box;
+}
+body[data-kiosk="1"] .device-card > * { flex: none; max-width: 100%; box-sizing: border-box; }
+body[data-kiosk="1"] .device-icon { line-height: 1; height: 1em; width: 1em; display: block; }
+body[data-kiosk="1"] .device-id { line-height: 1.1; font-weight: 800; white-space: nowrap; }
+body[data-kiosk="1"] .device-model {
+  line-height: 1.25; text-align: center; letter-spacing: .02em; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+body[data-kiosk="1"] .indisp-tag { line-height: 1.2; padding: 3px 12px; font-size: clamp(.8rem, 1.6vmin, 1rem); }
+
+/* Conferencia da reserva: texto limpo e legivel */
+body[data-kiosk="1"] .ag-sum b { font-weight: 600; letter-spacing: 0; font-size: clamp(1.4rem, 3.2vmin, 2.2rem); }
+body[data-kiosk="1"] .ag-sum div span { letter-spacing: .1em; }

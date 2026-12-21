@@ -441,7 +441,7 @@ def check_license_access():
     # Mantém as rotas de recuperação disponíveis quando a licença expirou.
     allowed_endpoints = {
         'ativacao', 'ativacao_online', 'licenca_verificar', 'licenca_exportar', 'onboarding', 'concluir_onboarding', 'static', 'favicon',
-        'auth.login', 'auth.logout', 'auth.esqueci_senha'
+        'auth.login', 'auth.logout', 'auth.esqueci_senha', 'entrar_totem'
     }
     if request.endpoint in allowed_endpoints or request.path == '/ativacao':
         return
@@ -779,6 +779,22 @@ def kiosk_home():
         flash('Módulo Totem não licenciado. Contate o suporte para ativar.', 'error')
         return redirect(url_for('dashboard'))
     return render_template('kiosk.html')
+
+@app.route('/entrar_totem/<bilhete>')
+def entrar_totem(bilhete):
+    """Entrada sem senha do Chrome do totem logo depois de Fixar/Soltar o Modo Totem (ver entrada_totem.py).
+    So vale com bilhete de uso unico, vindo da propria maquina."""
+    from entrada_totem import consumir
+    destino = 'kiosk_home' if request.args.get('destino') == 'kiosk' else 'dashboard'
+    if request.remote_addr not in ('127.0.0.1', '::1'):
+        return redirect(url_for('auth.login'))
+    dados = consumir(bilhete)
+    if not dados:
+        return redirect(url_for(destino))  # bilhete vencido: cai no login normal
+    session.clear()
+    session.update(dados)
+    session.permanent = True
+    return redirect(url_for(destino))
 
 @app.route('/favicon.ico')
 def favicon():
