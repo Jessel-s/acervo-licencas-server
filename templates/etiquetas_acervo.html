@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Etiquetas dos Equipamentos{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 1.5rem;">
+    <h2 class="card-header" style="margin: 0 0 8px; border: none; padding: 0;"><span class="material-icons-round" style="color: var(--primary); vertical-align: bottom;">qr_code_2</span> Imprimir etiquetas ({{ ids|length }} equipamento(s))</h2>
+    <p style="margin: 0; color: var(--text-muted); font-size: .9rem;">
+        Escolha o modelo de etiqueta da sua impressora e o tipo de código. O layout se adapta ao modelo. O QR abre a ficha do equipamento; o código de barras leva o número do equipamento (leitor USB).
+        Na janela de impressão, use escala 100% e margens "Nenhuma".
+    </p>
+</div>
+<form action="{{ url_for('inventory.gerar_qr') }}" method="POST" target="_blank">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for i in ids %}<input type="hidden" name="selected_ids" value="{{ i }}">{% endfor %}
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <div class="form-group" style="max-width: 160px;">
+            <label>Cópias de cada</label>
+            <input type="number" name="copias" value="1" min="1" max="50" style="width: 100%; box-sizing: border-box;">
+        </div>
+        {% set memoria = 'etiquetas_acervo' %}{% include '_etiqueta_modelos.html' %}
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="submit" class="btn btn-primary"><span class="material-icons-round">print</span> Gerar etiquetas</button>
+            <a href="{{ url_for('inventory.inventario') }}" class="btn btn-outline">Voltar ao Inventário</a>
+        </div>
+    </div>
+</form>
+{% endblock %}

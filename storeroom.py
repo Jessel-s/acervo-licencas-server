@@ -696,5 +696,5 @@ def etiquetas_imprimir():
     if trocados:
         avisos.append('Neste modelo, %d etiqueta(s) não comportam o código escolhido com legibilidade e saíram com o código que cabe (ex.: %s). '
                       'Para usar barras ou os dois, escolha um modelo maior.' % (len(trocados), ', '.join(trocados[:3])))
-    return render_template('storeroom/etiquetas_impressao.html', imagens=imagens, modelo=modelo, origem='Almoxarifado', cor='#f43f5e', avisos=avisos,
+    return render_template('etiquetas_impressao.html', imagens=imagens, modelo=modelo, origem='Almoxarifado', cor='#f43f5e', avisos=avisos,
                            paginas=etiquetas_motor.paginas(modelo, imagens), geo=etiquetas_motor.geometria_folha(modelo) if modelo.e_folha else None)

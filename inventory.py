@@ -1,9 +1,7 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, send_file, current_app
 from datetime import datetime, timedelta
 from types import SimpleNamespace
-import base64
-import qrcode
-from PIL import Image, ImageDraw, ImageFont
+import etiquetas
 import io
 import os
 import sys
@@ -47,101 +45,6 @@ def _queue_history_sync(record):
         enqueue_history(record, queue_path=_sync_queue_path())
     except Exception:
         current_app.logger.exception('Falha ao registrar sincronizacao pendente do historico %s.', getattr(record, 'id', '?'))
-
-def _create_qr_label_image(notebook_id, size='d110'):
-    notebook = db.session.get(Notebook, notebook_id) # MODERNIZADO
-    titulo_etiqueta = notebook.tipo.upper() if notebook and notebook.tipo else notebook_id
-
-    # Presets para diferentes tamanhos de etiqueta
-    presets = {
-        'd110':   {'qr_box': 4, 'font_id': 50, 'font_titulo': 16, 'padding': 4, 'orientation': 'vertical'},
-        '50x30':  {'qr_box': 5, 'font_id': 28, 'font_titulo': 20, 'padding': 10, 'orientation': 'vertical'},
-        '30x20':  {'qr_box': 3, 'font_id': 22, 'font_titulo': 14, 'padding': 5, 'orientation': 'vertical'}
-    }
-    config = presets.get(size, presets['d110'])
-
-    qr_box_size = config['qr_box']
-    font_size_id = config['font_id']
-    font_size_titulo = config['font_titulo']
-    padding = config['padding']
-    orientation = config['orientation']
-
-    # --- MUDANÇA CRÍTICA: USA O IP NUMÉRICO DA REDE ---
-    # Celulares não resolvem nomes Windows nativamente via Wi-Fi. O IP resolve isso.
-    from utils import obter_ip_local
-    from flask import request
-    
-    meu_ip = obter_ip_local()
-        
-    qr_data = f"https://{meu_ip}:8080/ativo/{notebook_id}"
-    
-    # UPGRADE EMPRESARIAL: Tolerância a Danos (Error Correction Q = 25% de restauração)
-    # Garante que mesmo que a etiqueta risque, rasgue ou suje, o leitor USB ainda consiga ler.
-    qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_Q, box_size=qr_box_size, border=1)
-    qr.add_data(qr_data)
-    qr.make(fit=True)
-    qr_img = qr.make_image(fill_color="black", back_color="white").convert('RGB')
-    qr_width, qr_height = qr_img.size
-
-    try:
-        font_id = ImageFont.truetype(os.path.join(basedir, "arialbd.ttf"), font_size_id)
-        font_titulo = ImageFont.truetype(os.path.join(basedir, "arialbd.ttf"), font_size_titulo)
-    except IOError:
-        font_id = ImageFont.load_default()
-        font_titulo = ImageFont.load_default()
-
-    bbox_titulo = font_titulo.getbbox(titulo_etiqueta)
-    w_titulo, h_titulo = bbox_titulo[2] - bbox_titulo[0], bbox_titulo[3] - bbox_titulo[1]
-    
-    bbox_id = font_id.getbbox(notebook_id)
-    w_id, h_id = bbox_id[2] - bbox_id[0], bbox_id[3] - bbox_id[1]
-
-    if orientation == 'vertical':
-        titulo_img = Image.new('RGB', (w_titulo + 2, h_titulo + 2), 'white')
-        titulo_draw = ImageDraw.Draw(titulo_img)
-        titulo_draw.text(((w_titulo + 2) / 2, (h_titulo + 2) / 2), titulo_etiqueta, font=font_titulo, fill="black", anchor="mm")
-        rotated_titulo_img = titulo_img.rotate(90, expand=True)
-        rw_titulo, rh_titulo = rotated_titulo_img.size
-
-        id_img = Image.new('RGB', (w_id + 10, h_id + 10), 'white')
-        id_draw = ImageDraw.Draw(id_img)
-        id_draw.text(((w_id + 10) / 2, (h_id + 10) / 2), notebook_id, font=font_id, fill="black", anchor="mm")
-        rotated_id_img = id_img.rotate(90, expand=True)
-        rw_id, rh_id = rotated_id_img.size
-
-        canvas_height = max(rh_titulo, qr_height, rh_id) + (padding * 2)
-        canvas_width = rw_titulo + qr_width + rw_id + (padding * 4)
-
-        final_img = Image.new('RGB', (canvas_width, canvas_height), 'white')
-
-        x_titulo = padding
-        y_titulo = (canvas_height - rh_titulo) // 2
-        final_img.paste(rotated_titulo_img, (x_titulo, y_titulo))
-
-        x_qr = rw_titulo + (padding * 2)
-        y_qr = (canvas_height - qr_height) // 2
-        final_img.paste(qr_img, (x_qr, y_qr))
-
-        x_id = x_qr + qr_width + padding
-        y_id = (canvas_height - rh_id) // 2
-        final_img.paste(rotated_id_img, (x_id, y_id))
-    else: # Horizontal
-        canvas_width = qr_width + max(w_titulo, w_id) + (padding * 3)
-        canvas_height = max(qr_height, h_titulo + h_id + padding) + (padding * 2)
-        final_img = Image.new('RGB', (canvas_width, canvas_height), 'white')
-        draw = ImageDraw.Draw(final_img)
-
-        # QR Code à esquerda
-        y_qr = (canvas_height - qr_height) // 2
-        final_img.paste(qr_img, (padding, y_qr))
-
-        # Textos à direita (Empilhados)
-        x_text = qr_width + (padding * 2)
-        y_text_start = (canvas_height - (h_titulo + h_id + padding)) // 2
-        draw.text((x_text, y_text_start), titulo_etiqueta, font=font_titulo, fill="black")
-        draw.text((x_text, y_text_start + h_titulo + padding), notebook_id, font=font_id, fill="black")
-    
-    return final_img
 
 @inventory_bp.route('/inventario')
 @login_required
@@ -301,39 +204,56 @@ def remover(notebook_id):
         flash('Erro: O ativo não foi encontrado.', 'error')
     return redirect(url_for('inventory.inventario'))
 
+def _conteudo_do_ativo(notebook_id):
+    """Dados da etiqueta de um equipamento: o QR abre a ficha pelo IP da rede (celular nao resolve nome do Windows);
+    as barras levam o numero do equipamento, que o leitor USB ja entende."""
+    from utils import obter_ip_local
+    notebook = db.session.get(Notebook, notebook_id)
+    return etiquetas.conteudo_ativo(notebook_id, notebook.tipo if notebook else None, f"https://{obter_ip_local()}:8080/ativo/{notebook_id}")
+
+
+@inventory_bp.route('/etiquetas', methods=['POST'])
+@permission_required('perm_cadastro')
+def etiquetas_escolher():
+    """Escolha do modelo de etiqueta e do tipo de codigo para os equipamentos marcados."""
+    ids = request.form.getlist('selected_ids')
+    if not ids:
+        flash('Selecione pelo menos um item para gerar etiquetas.', 'warning')
+        return redirect(url_for('inventory.inventario'))
+    return render_template('etiquetas_acervo.html', ids=ids, modelos=etiquetas.MODELOS, tipos_codigo=etiquetas.TIPOS_CODIGO,
+                           modelo_padrao=etiquetas.PADRAO)
+
+
 @inventory_bp.route('/gerar_qr', methods=['POST'])
 @permission_required('perm_cadastro')
 def gerar_qr():
-    selected_ids = request.form.getlist('selected_ids')
-    label_size = request.form.get('label_size', 'd110')
-    page_sizes = {
-        'd110': '40mm 30mm',
-        '50x30': '50mm 30mm',
-        '30x20': '30mm 20mm'
-    }
-    qr_codes_data = []
-    for notebook_id in selected_ids:
-        final_img = _create_qr_label_image(notebook_id, label_size)
-        buffered = io.BytesIO()
-        final_img.save(buffered, format="PNG")
-        img_str = base64.b64encode(buffered.getvalue()).decode('utf-8')
-        qr_codes_data.append({'id': notebook_id, 'image': f"data:image/png;base64,{img_str}"})
-    return render_template(
-        'gerar_qr.html',
-        qr_codes=qr_codes_data,
-        label_size=label_size,
-        page_size=page_sizes.get(label_size, page_sizes['d110'])
-    )
+    ids = request.form.getlist('selected_ids')[:500]
+    modelo = etiquetas.modelo(request.form.get('modelo'))
+    pedido = etiquetas.tipo_codigo(request.form.get('codigo'))
+    copias = max(1, min(request.form.get('copias', 1, type=int) or 1, 50))
+    imagens, trocados = [], []
+    for notebook_id in ids:
+        imagem, usado = etiquetas.renderizar(modelo, _conteudo_do_ativo(notebook_id), pedido)
+        if usado != pedido:
+            trocados.append(notebook_id)
+        imagens.extend([etiquetas.para_data_uri(imagem)] * copias)
+    avisos = []
+    if trocados:
+        avisos.append('Neste modelo, %d etiqueta(s) não comportam o código escolhido com legibilidade e saíram em QR (ex.: %s). '
+                      'Para usar barras ou os dois, escolha um modelo maior.' % (len(trocados), ', '.join(trocados[:3])))
+    return render_template('etiquetas_impressao.html', imagens=imagens, modelo=modelo, origem='Acervo', cor='#4f46e5', avisos=avisos,
+                           paginas=etiquetas.paginas(modelo, imagens), geo=etiquetas.geometria_folha(modelo) if modelo.e_folha else None)
+
 
 @inventory_bp.route('/download_qr/<string:notebook_id>')
 @permission_required('perm_cadastro')
 def download_qr(notebook_id):
-    label_size = request.args.get('label_size', 'd110')
-    final_img = _create_qr_label_image(notebook_id, label_size)
+    modelo = etiquetas.modelo(request.args.get('modelo'))
+    imagem, _ = etiquetas.renderizar(modelo, _conteudo_do_ativo(notebook_id), etiquetas.tipo_codigo(request.args.get('codigo')))
     img_io = io.BytesIO()
-    final_img.save(img_io, 'PNG')
+    imagem.save(img_io, 'PNG', dpi=(203, 203))
     img_io.seek(0)
-    return send_file(img_io, as_attachment=True, download_name=f'qrcode_{notebook_id}.png', mimetype='image/png')
+    return send_file(img_io, as_attachment=True, download_name=f'etiqueta_{notebook_id}.png', mimetype='image/png')
 
 @inventory_bp.route('/importar', methods=('GET', 'POST'))
 @permission_required('perm_cadastro')

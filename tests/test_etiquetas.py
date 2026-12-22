@@ -1,4 +1,7 @@
 """Motor unico de etiquetas: catalogo, tamanho real, escolha do codigo que cabe e paginacao das folhas A4."""
+import os
+import subprocess
+import sys
 import unittest
 
 import etiquetas as E
@@ -50,6 +53,15 @@ class EtiquetasTest(unittest.TestCase):
             mm = E.modelo(chave)
             self.assertLessEqual(g['margem_sup'] + g['linhas'] * mm.altura, 297)
             self.assertLessEqual(2 * g['margem_esq'] + g['colunas'] * mm.largura + (g['colunas'] - 1) * g['intervalo_h'], 210.01)
+
+
+class RotasDoAcervoTests(unittest.TestCase):
+    def test_etiquetas_do_acervo_em_banco_temporario(self):
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        r = subprocess.run([sys.executable, os.path.join(raiz, 'tests', 'cenario_etiquetas_acervo.py')],
+                           capture_output=True, text=True, cwd=raiz, timeout=180)
+        self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-2500:])
+        self.assertIn('OK', r.stdout)
 
 
 if __name__ == '__main__':

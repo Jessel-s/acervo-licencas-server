@@ -26,17 +26,16 @@
                 <span class="material-icons-round">upload_file</span> Importar
             </a>
             <!-- Botão de Gerar Etiqueta -->
-            <button type="button" class="btn btn-warning" onclick="submeterEtiquetas()"> 
+            <button type="button" class="btn btn-warning" onclick="escolherEtiquetas()"> 
                 <span class="material-icons-round">qr_code</span> Gerar Etiquetas
             </button>
         </div>
     </div>
 
     <!-- O formulário de etiquetas agora fica fora da tabela para evitar aninhamento -->
-    <form id="formEtiquetas" action="{{ url_for('inventory.gerar_qr') }}" method="POST" target="printEtiquetasFrame">
+    <form id="formEtiquetas" action="{{ url_for('inventory.etiquetas_escolher') }}" method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     </form>
-    <iframe name="printEtiquetasFrame" title="Impressão de etiquetas" style="display: none;"></iframe>
 
     {% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
     {% call filtros(url_for('inventory.inventario')) %}
@@ -173,83 +172,12 @@
         });
     });
 
-    function submeterEtiquetas() {
-        const form = document.getElementById('formEtiquetas');
-        const checkedItems = document.querySelectorAll('.item-check:checked');
-
-        if (checkedItems.length === 0) {
+    function escolherEtiquetas() {
+        if (document.querySelectorAll('.item-check:checked').length === 0) {
             Swal.fire('Atenção', 'Selecione pelo menos um item para gerar etiquetas.', 'warning');
             return;
         }
-
-        const modalHtml = `
-            <div class="label-selector-container">
-                <div class="label-option" data-size="d110">
-                    <div class="label-preview vertical"></div>
-                    <div class="label-info">
-                        <strong>Padrão Vertical</strong>
-                        <span>Niimbot D110/D11</span>
-                    </div>
-                </div>
-                <div class="label-option" data-size="50x30">
-                    <div class="label-preview horizontal-medium"></div>
-                    <div class="label-info">
-                        <strong>Retangular Média</strong>
-                        <span>50mm x 30mm</span>
-                    </div>
-                </div>
-                <div class="label-option" data-size="30x20">
-                    <div class="label-preview horizontal-small"></div>
-                    <div class="label-info">
-                        <strong>Retangular Pequena</strong>
-                        <span>30mm x 20mm</span>
-                    </div>
-                </div>
-            </div>
-        `;
-
-        Swal.fire({
-            title: 'Selecione o Formato da Etiqueta',
-            html: modalHtml,
-            showCancelButton: true,
-            confirmButtonText: 'Gerar Etiquetas',
-            cancelButtonText: 'Cancelar',
-            width: 'auto',
-            didOpen: () => {
-                const options = Swal.getHtmlContainer().querySelectorAll('.label-option');
-                options.forEach(option => {
-                    option.addEventListener('click', () => {
-                        options.forEach(opt => opt.classList.remove('selected'));
-                        option.classList.add('selected');
-                    });
-                });
-            },
-            preConfirm: () => {
-                const selectedOption = Swal.getHtmlContainer().querySelector('.label-option.selected');
-                if (!selectedOption) {
-                    Swal.showValidationMessage('Por favor, selecione um formato de etiqueta.');
-                    return false;
-                }
-                return selectedOption.getAttribute('data-size');
-            }
-        }).then((result) => {
-            if (result.isConfirmed && result.value) {
-                // Remove o input antigo se existir, para não duplicar
-                const existingInput = form.querySelector('input[name="label_size"]');
-                if (existingInput) {
-                    existingInput.remove();
-                }
-                
-                // Adiciona o novo input com o valor selecionado
-                const sizeInput = document.createElement('input');
-                sizeInput.type = 'hidden';
-                sizeInput.name = 'label_size';
-                sizeInput.value = result.value;
-                form.appendChild(sizeInput);
-                
-                form.submit();
-            }
-        });
+        document.getElementById('formEtiquetas').submit();
     }
 </script>
 {% endblock %}
