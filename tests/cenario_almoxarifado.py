@@ -114,13 +114,15 @@ with aplicacao.app.app_context():
     assert 'REQ 77' in historico and 'FINANCEIRO' in historico and 'Consumo' in historico
 
     # --- etiquetas
-    for tamanho in ('58', '80', 'a4'):
-        r = c.get(f'/almoxarifado/etiquetas/imprimir?tipo=produto&ids={p.id}&tamanho={tamanho}&copias=2')
-        html = r.data.decode()
-        assert r.status_code == 200 and html.count('class="etiqueta"') == 2, (tamanho, r.status_code)
-        assert 'ZZ-TESTE-9' in html and 'data:image/png;base64' in html and '<svg' in html and 'A-03-02-B' in html
-    r = c.get(f'/almoxarifado/etiquetas/imprimir?tipo=endereco&ids={endereco.id}&tamanho=80')
-    assert r.status_code == 200 and 'A-03-02-B' in r.data.decode()
+    for modelo in ('d110', '25x25', '100x50', 'a4-21'):
+        for codigo in ('qr', 'barras', 'ambos'):
+            r = c.get(f'/almoxarifado/etiquetas/imprimir?tipo=produto&ids={p.id}&modelo={modelo}&codigo={codigo}&copias=2')
+            html = r.data.decode()
+            assert r.status_code == 200 and html.count('<img src="data:image/png;base64') == 2, (modelo, codigo, r.status_code)
+    r = c.get(f'/almoxarifado/etiquetas/imprimir?tipo=endereco&ids={endereco.id}&modelo=a4-65&codigo=qr&copias=3')
+    assert r.status_code == 200 and r.data.decode().count('<img src="data:image/png;base64') == 3
+    assert c.get(f'/almoxarifado/etiquetas/imprimir?tipo=produto&ids={p.id}&modelo=inexistente').status_code == 200   # volta ao padrao
+    assert 'name="modelo"' in c.get('/almoxarifado/etiquetas').data.decode()
     assert c.get('/almoxarifado/etiquetas/imprimir?tipo=produto&ids=').status_code == 302
     assert c.get(f'/almoxarifado/produtos/imprimir_qr/{p.id}').status_code == 302
 

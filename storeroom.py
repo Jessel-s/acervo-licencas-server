@@ -3,14 +3,12 @@ from datetime import datetime
 from availability import filtrar_por_dias, formatar_data_hora
 from functools import wraps
 from sqlalchemy import func
-import qrcode
-import base64
 import io
 import os
 import pandas as pd
 from PIL import Image, ImageDraw, ImageFont # Importação mantida, mesmo que não usada neste diff
 from models import db, AlmoxProduto, AlmoxMovimentacao, AlmoxEndereco
-import codigo_barras
+import etiquetas as etiquetas_motor
 from auth import login_required, permission_required
 from sync_queue import enqueue_storeroom_address, enqueue_storeroom_movement, enqueue_storeroom_product
 
@@ -22,7 +20,6 @@ MOTIVOS = {
     'SAIDA': ['Consumo', 'Perda ou avaria', 'Transferência enviada', 'Descarte', 'Ajuste de inventário', 'Outro'],
 }
 PREFIXO_ENDERECO = 'END:'   # conteudo do QR de uma prateleira
-TAMANHOS_ETIQUETA = {'58': '58 mm (térmica)', '80': '80 mm (térmica)', 'a4': 'Folha A4 (várias por página)'}
 
 
 def produto_ativo(produto):
@@ -33,15 +30,6 @@ def produto_ativo(produto):
 def montar_codigo_endereco(deposito, corredor, prateleira, nivel, posicao):
     partes = [str(p).strip().upper().replace(' ', '') for p in (deposito, corredor, prateleira, nivel, posicao) if p and str(p).strip()]
     return '-'.join(partes)
-
-
-def qr_data_uri(texto, box=8):
-    qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_Q, box_size=box, border=2)
-    qr.add_data(texto)
-    qr.make(fit=True)
-    buffer = io.BytesIO()
-    qr.make_image(fill_color='black', back_color='white').save(buffer, format='PNG')
-    return 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode('ascii')
 
 
 def _texto(campo, maiusculo=False, limite=200):
@@ -338,7 +326,7 @@ def imprimir_qr(id):
     if not db.session.get(AlmoxProduto, id):
         flash('Produto não encontrado.', 'danger')
         return redirect(url_for('storeroom.listar_produtos'))
-    return redirect(url_for('storeroom.etiquetas_imprimir', tipo='produto', ids=id, tamanho='58'))
+    return redirect(url_for('storeroom.etiquetas_imprimir', tipo='produto', ids=id))
 
 @storeroom_bp.route('/relatorio_baixo_estoque')
 @login_required
@@ -670,9 +658,10 @@ def ler_codigo():
 @login_required
 @permission_required('perm_almoxarifado')
 def etiquetas():
-    """Escolha de produtos ou endereços e do tamanho da etiqueta."""
+    """Escolha de produtos ou endereços, do modelo de etiqueta e do tipo de código."""
     produtos = AlmoxProduto.query.filter(db.or_(AlmoxProduto.ativo.is_(None), AlmoxProduto.ativo == True)).order_by(AlmoxProduto.nome).all()  # noqa: E712
-    return render_template('storeroom/etiquetas.html', produtos=produtos, tamanhos=TAMANHOS_ETIQUETA,
+    return render_template('storeroom/etiquetas.html', produtos=produtos, modelos=etiquetas_motor.MODELOS,
+                           tipos_codigo=etiquetas_motor.TIPOS_CODIGO, modelo_padrao=etiquetas_motor.PADRAO,
                            enderecos=AlmoxEndereco.query.order_by(AlmoxEndereco.codigo).all(),
                            tipo=request.args.get('tipo', 'produto'))
 
@@ -682,29 +671,30 @@ def etiquetas():
 @permission_required('perm_almoxarifado')
 def etiquetas_imprimir():
     tipo = request.args.get('tipo', 'produto')
-    tamanho = request.args.get('tamanho', '58')
-    if tamanho not in TAMANHOS_ETIQUETA:
-        tamanho = '58'
+    modelo = etiquetas_motor.modelo(request.args.get('modelo'))
+    pedido = etiquetas_motor.tipo_codigo(request.args.get('codigo'))
     copias = max(1, min(request.args.get('copias', 1, type=int) or 1, 50))
     ids = [int(i) for i in (request.args.get('ids') or '').split(',') if i.strip().isdigit()][:500]
-    itens = []
+    conteudos = []
     if tipo == 'endereco':
-        registros = AlmoxEndereco.query.filter(AlmoxEndereco.id.in_(ids)).order_by(AlmoxEndereco.codigo).all()
-        for e in registros:
-            itens.append({'titulo': e.codigo, 'subtitulo': e.descricao or '', 'rodape': 'ENDEREÇO',
-                          'qr': qr_data_uri(PREFIXO_ENDERECO + e.codigo), 'barras': codigo_barras.svg(e.codigo)})
+        for e in AlmoxEndereco.query.filter(AlmoxEndereco.id.in_(ids)).order_by(AlmoxEndereco.codigo).all():
+            conteudos.append(etiquetas_motor.conteudo_endereco(e, PREFIXO_ENDERECO))
     else:
         tipo = 'produto'
-        registros = AlmoxProduto.query.filter(AlmoxProduto.id.in_(ids)).order_by(AlmoxProduto.nome).all()
-        for p in registros:
-            local = p.endereco.codigo if p.endereco else ''
-            try:
-                barras = codigo_barras.svg(p.sku)
-            except ValueError:
-                barras = ''
-            itens.append({'titulo': p.sku, 'subtitulo': p.nome, 'rodape': ' · '.join(x for x in (p.unidade, local) if x),
-                          'qr': qr_data_uri(p.sku), 'barras': barras})
-    if not itens:
+        for p in AlmoxProduto.query.filter(AlmoxProduto.id.in_(ids)).order_by(AlmoxProduto.nome).all():
+            conteudos.append(etiquetas_motor.conteudo_produto(p))
+    if not conteudos:
         flash('Selecione ao menos um item para imprimir as etiquetas.', 'warning')
         return redirect(url_for('storeroom.etiquetas', tipo=tipo))
-    return render_template('storeroom/etiquetas_impressao.html', itens=[i for i in itens for _ in range(copias)], tamanho=tamanho, tipo=tipo)
+    imagens, trocados = [], []
+    for c in conteudos:
+        imagem, usado = etiquetas_motor.renderizar(modelo, c, pedido)
+        if usado != pedido and not (pedido == 'ambos' and usado == 'ambos'):
+            trocados.append(c.get('codigo') or '')
+        imagens.extend([etiquetas_motor.para_data_uri(imagem)] * copias)
+    avisos = []
+    if trocados:
+        avisos.append('Neste modelo, %d etiqueta(s) não comportam o código escolhido com legibilidade e saíram com o código que cabe (ex.: %s). '
+                      'Para usar barras ou os dois, escolha um modelo maior.' % (len(trocados), ', '.join(trocados[:3])))
+    return render_template('storeroom/etiquetas_impressao.html', imagens=imagens, modelo=modelo, origem='Almoxarifado', cor='#f43f5e', avisos=avisos,
+                           paginas=etiquetas_motor.paginas(modelo, imagens), geo=etiquetas_motor.geometria_folha(modelo) if modelo.e_folha else None)

@@ -6,8 +6,7 @@
 <div class="card" style="margin-bottom: 1.5rem;">
     <h2 class="card-header" style="margin: 0 0 8px; border: none; padding: 0;"><span class="material-icons-round" style="color: #f43f5e; vertical-align: bottom;">qr_code_2</span> Imprimir etiquetas</h2>
     <p style="margin: 0; color: var(--text-muted); font-size: .9rem;">
-        Marque o que deseja imprimir, escolha o tamanho e clique em Imprimir. A etiqueta de produto leva QR e código de barras do SKU, nome, unidade e endereço.
-        A de prateleira leva o QR do endereço. Em impressora térmica, desative cabeçalho e rodapé do navegador e use margens zero.
+        Marque o que deseja imprimir, escolha o modelo de etiqueta e o tipo de código (QR, código de barras ou os dois). O layout se adapta ao modelo escolhido. A etiqueta de produto leva SKU, nome, unidade e endereço; a de prateleira leva o código do endereço. Em impressora térmica, desative cabeçalho e rodapé do navegador e use margens zero.
     </p>
 </div>
 
@@ -21,17 +20,12 @@
                     <option value="endereco" {{ 'selected' if tipo == 'endereco' }}>Endereços (prateleiras)</option>
                 </select>
             </div>
-            <div class="form-group">
-                <label>Tamanho</label>
-                <select name="tamanho" style="width: 100%; box-sizing: border-box;">
-                    {% for chave, nome in tamanhos.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}
-                </select>
-            </div>
             <div class="form-group" style="max-width: 140px;">
                 <label>Cópias de cada</label>
                 <input type="number" name="copias" value="1" min="1" max="50" style="width: 100%; box-sizing: border-box;">
             </div>
         </div>
+        {% set memoria = 'etiquetas_almoxarifado' %}{% include '_etiqueta_modelos.html' %}
         <input type="hidden" name="ids" id="idsSelecionados">
         <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
             <button type="submit" class="btn btn-primary" style="background-color: #f43f5e;"><span class="material-icons-round">print</span> Imprimir selecionados</button>
