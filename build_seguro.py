@@ -25,7 +25,7 @@ arquivos_py = (
     "storeroom.py storeroom_inventory.py storeroom_recebimento.py produto_codigos.py estoque_indicadores.py storeroom_notas.py utils.py models.py availability.py backup.py database_local.py "
     "licenca_manager.py supabase_login.py supabase_session.py sync_queue.py "
     "sync_supabase.py restaurar_supabase.py configurar_cliente.py email_cupom.py "
-    "banco_local.py exportar_dados.py navegador_totem.py restauracao_nuvem.py auditoria.py entrada_totem.py codigo_barras.py etiquetas.py mensagens.py"
+    "banco_local.py exportar_dados.py navegador_totem.py restauracao_nuvem.py auditoria.py entrada_totem.py codigo_barras.py etiquetas.py mensagens.py versao.py"
 )
 if SEM_BLINDAGEM:
     os.makedirs("blindado", exist_ok=True)
@@ -33,6 +33,15 @@ if SEM_BLINDAGEM:
         shutil.copy2(arquivo, os.path.join("blindado", arquivo))
 else:
     subprocess.run(f"pyarmor gen -O blindado {arquivos_py}", shell=True)
+
+# 2b. Versao automatica: BASE.N (N = commits do projeto). Vai para o sistema (versao_gerada.py) e para o Inno Setup (versao.iss).
+import versao as _versao
+numero_versao, commit_versao, data_versao = _versao.calcular_do_git()
+with open(os.path.join("blindado", "versao_gerada.py"), "w", encoding="utf-8", newline="\n") as arq:
+    arq.write(f'NUMERO = "{numero_versao}"\nCOMMIT = "{commit_versao}"\nDATA = "{data_versao}"\n')
+with open(os.path.join("blindado", "versao.iss"), "w", encoding="utf-8", newline="\r\n") as arq:
+    arq.write(f'#define VersaoApp "{numero_versao}"\r\n')
+print(f"\n2b. Versao desta entrega: {numero_versao} (commit {commit_versao}, {data_versao})")
 
 # 3. Copiar interface e pastas necessárias
 print("\n3. Copiando arquivos de interface para a area segura...")
@@ -117,7 +126,7 @@ pyinstaller_args = [
     '--hidden-import', 'settings', '--hidden-import', 'models', '--hidden-import', 'availability', '--hidden-import', 'backup',
     '--hidden-import', 'database_local', '--hidden-import', 'licenca_manager', '--hidden-import', 'supabase_login',
     '--hidden-import', 'supabase_session', '--hidden-import', 'sync_queue', '--hidden-import', 'sync_supabase', '--hidden-import', 'email_cupom',
-    '--hidden-import', 'banco_local', '--hidden-import', 'exportar_dados', '--hidden-import', 'navegador_totem', '--hidden-import', 'restauracao_nuvem', '--hidden-import', 'auditoria', '--hidden-import', 'entrada_totem', '--hidden-import', 'codigo_barras', '--hidden-import', 'etiquetas', '--hidden-import', 'mensagens',
+    '--hidden-import', 'banco_local', '--hidden-import', 'exportar_dados', '--hidden-import', 'navegador_totem', '--hidden-import', 'restauracao_nuvem', '--hidden-import', 'auditoria', '--hidden-import', 'entrada_totem', '--hidden-import', 'codigo_barras', '--hidden-import', 'etiquetas', '--hidden-import', 'mensagens', '--hidden-import', 'versao', '--hidden-import', 'versao_gerada',
     # Arquivo de entrada
     'app.py'
 ]

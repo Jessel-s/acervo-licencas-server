@@ -19,7 +19,7 @@ settings_bp = Blueprint('settings', __name__)
 
 PERMISSOES = ('perm_movimentacao', 'perm_cadastro', 'perm_config', 'perm_kiosk',
               'perm_chamados', 'perm_ajuda', 'perm_almoxarifado')
-TAMANHO_MIN_SENHA = 4
+TAMANHO_MIN_SENHA = 8
 PRAZOS_HISTORICO = (30, 60, 90, 180, 365)
 
 

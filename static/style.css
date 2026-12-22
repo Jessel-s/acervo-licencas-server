@@ -1590,3 +1590,5 @@ body:not(.kiosk-mode) .content-wrapper .table-std tbody td {
     .inventory-table .dataTables_scrollHead th:nth-child(3), .inventory-table .dataTables_scrollHead th:nth-child(5),
     .inventory-table .dataTables_scrollHead th:nth-child(6) { display: none; }
 }
+
+.versao-rodape { margin: 28px 0 8px; text-align: center; font-size: .72rem; color: var(--text-muted); opacity: .75; }

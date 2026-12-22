@@ -397,6 +397,13 @@ def estado_do_totem():
         return {'totem_fixado': False}
 
 @app.context_processor
+def versao_do_sistema():
+    import versao
+    if not hasattr(app, '_versao_info'):
+        app._versao_info = versao.informacoes()
+    return {'versao_sistema': app._versao_info}
+
+@app.context_processor
 def override_url_for():
     return dict(url_for=dated_url_for)
 
@@ -412,13 +419,43 @@ def dated_url_for(endpoint, **values):
     from flask import url_for as flask_url_for
     return flask_url_for(endpoint, **values)
 
+# Politica de conteudo: so carrega o que vem do proprio sistema (nada de scripts, estilos, imagens ou conexoes de outros sites),
+# nao deixa formularios enviarem dados para fora e bloqueia objetos embutidos. Os scripts escritos dentro das telas
+# ('unsafe-inline') continuam permitidos porque o sistema ainda os usa; 'unsafe-eval' e exigido pelo gerador de PDF (pdfmake).
+POLITICA_DE_CONTEUDO = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; "
+    "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+)
+
+# Sessao de usuario comum expira depois de 12 horas parada. As telas do totem e as chamadas automaticas nao contam
+# (o totem precisa continuar ligado a noite toda).
+HORAS_SESSAO_PARADA = 12
+CAMINHOS_SEM_EXPIRAR = ('/kiosk', '/api/', '/static/', '/login', '/logout', '/favicon.ico', '/ativacao', '/agendamento')
+
+
+@app.before_request
+def expirar_sessao_parada():
+    if 'user_id' not in session or request.path.startswith(CAMINHOS_SEM_EXPIRAR):
+        return None
+    agora = time.time()
+    ultimo = session.get('ultimo_acesso')
+    if ultimo and agora - ultimo > HORAS_SESSAO_PARADA * 3600:
+        session.clear()
+        flash('Sua sessão terminou por inatividade. Entre novamente.', 'warning')
+        return redirect(url_for('auth.login'))
+    if not ultimo or agora - ultimo > 300:
+        session['ultimo_acesso'] = agora
+    return None
+
+
 @app.after_request
 def cabecalhos_de_seguranca(resposta):
     """Proteções do navegador: impedem que o sistema seja aberto dentro de outra página
     (clickjacking) e que o navegador "adivinhe" tipos de arquivo. A câmera continua liberada
     para a leitura de QR Code."""
     resposta.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
-    resposta.headers.setdefault('Content-Security-Policy', "frame-ancestors 'self'")
+    resposta.headers.setdefault('Content-Security-Policy', POLITICA_DE_CONTEUDO)
     resposta.headers.setdefault('X-Content-Type-Options', 'nosniff')
     resposta.headers.setdefault('Referrer-Policy', 'same-origin')
     resposta.headers.setdefault('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()')
@@ -834,6 +871,7 @@ def favicon():
     return "", 204
 
 @app.route('/api/gerar_qr/<string:texto>')
+@login_required
 def gerar_qr(texto):
     import qrcode
     import io

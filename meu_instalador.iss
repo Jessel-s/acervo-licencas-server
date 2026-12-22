@@ -1,5 +1,9 @@
-; >>> A cada entrega de uma versao nova, altere SOMENTE a linha abaixo (ex.: 1.0.1, 1.1.0). <<<
-#define VersaoApp "1.0.0"
+; A versao e AUTOMATICA: o build_seguro.py grava blindado\versao.iss (1.0.N, N = numero de commits). Nao edite aqui.
+#if FileExists(SourcePath + "blindado\versao.iss")
+  #include "blindado\versao.iss"
+#else
+  #error Falta blindado\versao.iss. Rode o build_seguro.py antes de compilar o instalador.
+#endif
 
 [Setup]
 ; Configurações Gerais do Instalador
