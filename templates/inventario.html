@@ -45,6 +45,30 @@
         {{ f_acoes(url_for('inventory.inventario')) }}
     {% endcall %}
 
+    <!-- Celular: lista em cartões (a tabela fica escondida). Status e busca filtram pelo servidor; o tipo, aqui na tela. -->
+    <div class="inv-cards" id="invCards">
+        {% for nb in notebooks %}
+        <div class="inv-card" data-tipo="{{ nb.tipo }}">
+            <a class="inv-card-topo" href="{{ url_for('inventory.historico', notebook_id=nb.id) }}">
+                <span class="inventory-id">{{ nb.id }}</span>
+                {% if nb.status == 'Disponível' %}<span class="status-badge status-disponivel">{{ nb.status }}</span>
+                {% elif nb.status == 'Em uso' %}<span class="status-badge status-em-uso">{{ nb.status }}</span>
+                {% elif nb.status == 'Em manutenção' %}<span class="status-badge status-manutencao">{{ nb.status }}</span>
+                {% else %}<span class="status-badge status-inativo">{{ nb.status }}</span>{% endif %}
+            </a>
+            <div class="inv-card-modelo">{{ nb.modelo }}</div>
+            <div class="inv-card-info">{{ nb.tipo }}{% if nb.localizacao %} · {{ nb.localizacao }}{% endif %}{% if nb.numero_serie %} · Série {{ nb.numero_serie }}{% endif %}</div>
+            {% if com_quem.get(nb.id) %}<div class="inv-card-info"><span class="material-icons-round" style="font-size:1rem;vertical-align:-3px;">person</span> {{ com_quem[nb.id] }}</div>{% endif %}
+            <div class="inv-card-acoes">
+                <a href="{{ url_for('inventory.historico', notebook_id=nb.id) }}"><span class="material-icons-round">history</span> Ficha</a>
+                <a href="{{ url_for('inventory.editar', notebook_id=nb.id) }}"><span class="material-icons-round">edit</span> Editar</a>
+            </div>
+        </div>
+        {% else %}
+        <p class="ficha-sub" style="text-align:center;">Nenhum equipamento encontrado.</p>
+        {% endfor %}
+    </div>
+
     <div class="table-container inventory-table">
         <table id="tabelaInventario" class="table" style="width:100%; min-width: 800px;">
             <thead>
@@ -165,6 +189,15 @@
                     ]
                 }
             ]
+        });
+
+        // Cartões do celular: filtro por tipo (o select de tipo trabalha na tabela; aqui repetimos nos cartões)
+        document.querySelectorAll('select[data-coluna="2"]').forEach(function (sel) {
+            sel.addEventListener('change', function () {
+                document.querySelectorAll('#invCards .inv-card').forEach(function (c) {
+                    c.style.display = (!sel.value || c.dataset.tipo === sel.value) ? '' : 'none';
+                });
+            });
         });
 
         // Selecionar Todos

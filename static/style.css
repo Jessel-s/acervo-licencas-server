@@ -1577,18 +1577,17 @@ body:not(.kiosk-mode) .content-wrapper .table-std tbody td {
 .atencao-seta { margin-left: auto; color: var(--text-muted); }
 .atencao-ok { display: flex; align-items: center; gap: 8px; margin: 0; color: #16a34a; font-weight: 600; }
 
-/* Inventário no celular: só as colunas que importam */
+/* Inventário no celular: lista em cartões no lugar da tabela */
+.inv-cards { display: none; }
 @media (max-width: 700px) {
-    #tabelaInventario, .inventory-table .dataTables_scrollHeadInner table { min-width: 0 !important; width: 100% !important; }
-    #tabelaInventario th, #tabelaInventario td, .inventory-table .dataTables_scrollHead th { width: auto !important; padding-left: 6px; padding-right: 6px; font-size: .85rem; }
-    .inventory-table .dataTables_scrollHeadInner { width: 100% !important; }
-    #tabelaInventario .table-actions { gap: 2px; flex-wrap: nowrap; }
-    #tabelaInventario th:nth-child(3), #tabelaInventario td:nth-child(3),
-    #tabelaInventario th:nth-child(5), #tabelaInventario td:nth-child(5),
-    #tabelaInventario th:nth-child(6), #tabelaInventario td:nth-child(6),
-    #tabelaInventario th:nth-child(8), #tabelaInventario td:nth-child(8), .inventory-table .dataTables_scrollHead th:nth-child(8),
-    .inventory-table .dataTables_scrollHead th:nth-child(3), .inventory-table .dataTables_scrollHead th:nth-child(5),
-    .inventory-table .dataTables_scrollHead th:nth-child(6) { display: none; }
+    .inv-cards { display: grid; gap: 10px; margin-top: 12px; }
+    .inventory-table { display: none; }
+    .inv-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 12px 14px; }
+    .inv-card-topo { display: flex; justify-content: space-between; align-items: center; text-decoration: none; margin-bottom: 4px; }
+    .inv-card-modelo { font-weight: 600; }
+    .inv-card-info { font-size: .82rem; color: var(--text-muted); margin-top: 2px; }
+    .inv-card-acoes { display: flex; gap: 8px; margin-top: 10px; }
+    .inv-card-acoes a { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 4px; padding: 8px; border: 1px solid var(--border-color); border-radius: 10px; text-decoration: none; color: inherit; font-weight: 600; font-size: .85rem; }
 }
 
 .versao-rodape { margin: 28px 0 8px; text-align: center; font-size: .72rem; color: var(--text-muted); opacity: .75; }
