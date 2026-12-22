@@ -144,7 +144,7 @@
     function resolverChamado(id, patrimonio) {
         Swal.fire({
             title: 'Finalizar Chamado',
-            html: `O que foi feito para consertar o ativo <b>${patrimonio}</b>?`,
+            html: `O que foi feito para consertar o ativo <b>${escHtml(patrimonio)}</b>?`,
             input: 'textarea',
             inputPlaceholder: 'Ex: Substituição da bateria, formatação, troca de cabo...',
             showCancelButton: true,

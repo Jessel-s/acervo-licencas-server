@@ -189,9 +189,9 @@
         
         scannedItems.forEach(id => {
             const li = document.createElement('li');
-            {% if k %}li.className = 'tm-item'; li.innerHTML = `<span>${id}</span><button type="button" aria-label="Remover" onclick="removeItem('${id}')"><span class="material-icons-round">delete</span></button>`;
+            {% if k %}li.className = 'tm-item'; li.innerHTML = `<span>${escHtml(id)}</span><button type="button" aria-label="Remover" onclick="removeItem(this.dataset.id)" data-id="${escHtml(id)}"><span class="material-icons-round">delete</span></button>`;
             {% else %}li.style.cssText = 'padding: 10px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); color: var(--text-main);';
-            li.innerHTML = `<strong>${id}</strong><button type="button" onclick="removeItem('${id}')" style="background: none; border: none; color: var(--danger); cursor: pointer;"><span class="material-icons-round">delete</span></button>`;{% endif %}
+            li.innerHTML = `<strong>${escHtml(id)}</strong><button type="button" data-id="${escHtml(id)}" onclick="removeItem(this.dataset.id)" style="background: none; border: none; color: var(--danger); cursor: pointer;"><span class="material-icons-round">delete</span></button>`;{% endif %}
             list.appendChild(li);
         });
         badge.innerText = scannedItems.size;

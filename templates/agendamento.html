@@ -423,8 +423,8 @@
             card.innerHTML = `
                 <div class="check-badge"><span class="material-icons-round" style="font-size: 1.1rem;">check</span></div>
                 <span class="material-icons-round device-icon">${iconName}</span>
-                <div class="device-id">${item.id}</div>
-                <div class="device-model" title="${item.modelo}">${item.modelo || 'Sem Modelo'}</div>
+                <div class="device-id">${esc(item.id)}</div>
+                <div class="device-model" title="${esc(item.modelo)}">${esc(item.modelo || 'Sem Modelo')}</div>
             `;
 
             card.onclick = function() { toggleItem(this, item.id); };
@@ -440,8 +440,8 @@
             card.title = `${item.id}: ${motivo} neste horário`;
             card.innerHTML = `
                 <span class="material-icons-round device-icon">block</span>
-                <div class="device-id">${item.id}</div>
-                <div class="device-model">${item.modelo || 'Sem Modelo'}</div>
+                <div class="device-id">${esc(item.id)}</div>
+                <div class="device-model">${esc(item.modelo || 'Sem Modelo')}</div>
                 <span class="indisp-tag">${motivo}</span>
             `;
             grid.appendChild(card);
@@ -998,7 +998,7 @@
     document.addEventListener('DOMContentLoaded', function() {
         {% for category, message in get_flashed_messages(with_categories=true) %}
             {% if category == 'success' %}
-                let msg = `{{ message|safe }}`;
+                let msg = {{ message|tojson }};
                 Swal.fire({
                     icon: 'success', title: 'Retirada Liberada!', html: msg,
                     confirmButtonText: 'ENTENDI', confirmButtonColor: '#3b82f6', backdrop: `rgba(15, 23, 42, 0.85)`

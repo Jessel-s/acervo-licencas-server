@@ -224,6 +224,11 @@ csrf = CSRFProtect(app)
 
 # Isenta as APIs do Kiosk da verificação CSRF
 # (Elas exigem usuário e senha na requisição. Se não isentarmos, o Kiosk_Exit falha com erro 400 pois o unlock troca a sessão e invalida o token da tela)
+# Avisos (flash) sao exibidos como HTML: so passam negrito, quebra de linha e estilos simples (ver mensagens.py).
+from mensagens import avisos_seguros
+app.jinja_env.globals['get_flashed_messages'] = avisos_seguros
+# Arquivos enviados (planilhas e logo) tem limite de tamanho: um arquivo enorme nao pode travar o computador.
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
 csrf.exempt(kiosk_unlock)
 csrf.exempt(kiosk_exit)
 
@@ -811,6 +816,8 @@ def favicon():
 def gerar_qr(texto):
     import qrcode
     import io
+    if len(texto) > 200:
+        return 'Texto longo demais para um QR.', 400
     # Generate QR code
     qr = qrcode.QRCode(
         version=1,

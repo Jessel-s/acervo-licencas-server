@@ -1,3 +1,4 @@
+function escHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 // Este script consolida toda a lógica JavaScript do base.html para melhor organização e cache.
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -1124,7 +1125,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     const itemDiv = document.createElement('div');
                     itemDiv.className = 'cart-item';
                     itemDiv.dataset.id = idLimpo;
-                    itemDiv.innerHTML = `<span class="item-id">${idLimpo}</span><button type="button" class="remove-item-btn">&times;</button>`;
+                    itemDiv.innerHTML = `<span class="item-id">${escHtml(idLimpo)}</span><button type="button" class="remove-item-btn">&times;</button>`;
                     
                     itemDiv.querySelector('.remove-item-btn').addEventListener('click', function() {
                         const idToRemove = this.parentElement.dataset.id;
@@ -1295,7 +1296,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 Swal.fire({
                                     icon: 'error',
                                     title: 'Patrimônio Duplicado!',
-                                    html: `O ID <b>${data.id_limpo}</b> já está cadastrado no sistema.<br><span style="color: var(--text-muted); font-size: 0.9em;">Equipamento: ${data.modelo}</span>`,
+                                    html: `O ID <b>${escHtml(data.id_limpo)}</b> já está cadastrado no sistema.<br><span style="color: var(--text-muted); font-size: 0.9em;">Equipamento: ${escHtml(data.modelo)}</span>`,
                                     confirmButtonColor: '#ef4444',
                                     background: '#1e293b',
                                     color: '#ffffff',

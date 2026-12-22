@@ -268,7 +268,7 @@ def importar():
             flash('Nenhum arquivo selecionado.', 'error')
             return redirect(url_for('inventory.importar'))
             
-        if not file.filename.endswith(('.xlsx', '.xls')):
+        if not file.filename.lower().endswith(('.xlsx', '.xls')):
             flash('Por favor, envie um arquivo Excel (.xlsx ou .xls).', 'error')
             return redirect(url_for('inventory.importar'))
             

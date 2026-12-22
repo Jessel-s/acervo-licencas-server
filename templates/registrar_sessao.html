@@ -201,7 +201,7 @@
                     const result = await Swal.fire({
                         icon: 'warning',
                         title: 'Conflito de Agendamento',
-                        html: `O item <strong>${id}</strong> está reservado para <strong>${responsavelAgendado}</strong> neste horário.`,
+                        html: `O item <strong>${escHtml(id)}</strong> está reservado para <strong>${escHtml(responsavelAgendado)}</strong> neste horário.`,
                         showCancelButton: true,
                         confirmButtonText: 'Forçar Saída (Admin)',
                         cancelButtonText: 'Cancelar Item',
@@ -265,7 +265,7 @@
         scannedItems.forEach(id => {
             const itemDiv = document.createElement('div');
             itemDiv.className = 'cart-item';
-            itemDiv.innerHTML = `<span class="item-id">${id}</span><button type="button" class="remove-item-btn" onclick="removeItem('${id}')">&times;</button>`;
+            itemDiv.innerHTML = `<span class="item-id">${escHtml(id)}</span><button type="button" class="remove-item-btn" onclick='removeItem(${JSON.stringify(id).replace(/'/g,"&#39;").replace(/"/g,"&quot;")})'>&times;</button>`;
             list.appendChild(itemDiv);
         });
         badge.innerText = scannedItems.size;
