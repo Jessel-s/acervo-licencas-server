@@ -1,16 +1,21 @@
-flask
-flask-wtf
-pandas
-openpyxl
-pillow
-qrcode
-pyopenssl
-werkzeug
-pyinstaller
-Flask-SQLAlchemy
-Flask-Migrate
-pyarmor
-supabase
-requests
-python-dotenv
-pyserial
+# Versoes FIXAS: sao as mesmas com que os 296 testes passam. Assim um build futuro nao muda de comportamento sozinho.
+# Para atualizar uma biblioteca: troque a versao aqui, rode os testes e so entao gere o instalador.
+flask==3.1.1
+flask-wtf==1.2.2
+werkzeug==3.1.3
+Jinja2==3.1.6
+SQLAlchemy==2.0.43
+WTForms==3.2.1
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.1.0
+pandas==2.3.0
+openpyxl==3.1.5
+pillow==11.2.1
+qrcode==8.2
+pyopenssl==26.0.0
+pyinstaller==6.13.0
+pyarmor==9.2.4
+supabase==2.31.0
+requests==2.32.4
+python-dotenv==1.1.0
+pyserial==3.5
