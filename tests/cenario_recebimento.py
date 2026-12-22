@@ -13,7 +13,7 @@ import banco_local  # noqa: E402
 import codigo_barras  # noqa: E402
 import storeroom  # noqa: E402
 import storeroom_recebimento  # noqa: E402
-from models import AlmoxEndereco, AlmoxMovimentacao, AlmoxProduto, AlmoxProdutoCodigo, Usuario, db  # noqa: E402
+from models import Ativo, AlmoxEndereco, AlmoxMovimentacao, AlmoxProduto, AlmoxProdutoCodigo, Usuario, db  # noqa: E402
 
 pasta = tempfile.mkdtemp()
 caminho = os.path.join(pasta, 'temporario.db')
@@ -89,6 +89,16 @@ with aplicacao.app.app_context():
     for cod in ('7899999999990', '5901234123457', 'cab-1'):
         assert 'CABO 1' in c.get(f'/almoxarifado/recebimento?codigo={cod}').data.decode(), cod
     assert 'CABO 1' in c.get('/almoxarifado/ler?codigo=5901234123457', follow_redirects=True).data.decode()
+
+    # equipamento do Acervo nao vira produto: avisa em vez de oferecer cadastro
+    db.session.add(Ativo(id='00012', tipo='Notebook'))
+    db.session.commit()
+    for lido in ('00012', '12', 'https://192.168.0.10:8080/ativo/00012'):
+        html = c.get('/almoxarifado/recebimento?codigo=' + lido).data.decode()
+        assert 'equipamento do Acervo' in html and 'Cadastrar e receber' not in html, lido
+    html = c.get('/almoxarifado/ler?codigo=00012', follow_redirects=True).data.decode()
+    assert 'equipamento 00012' in html
+    assert AlmoxProduto.query.filter_by(sku='00012').count() == 0
 
     # produto novo a partir de um codigo desconhecido
     r = c.post('/almoxarifado/recebimento/novo-produto', data={'codigo': '7897777777771', 'sku': 'pen-1', 'nome': 'pen drive', 'unidade': 'UN', 'endereco_id': endereco.id})

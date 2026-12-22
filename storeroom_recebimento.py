@@ -49,6 +49,8 @@ def recebimento():
             return redirect(url_for('storeroom_receiving.recebimento'))
         if produto:
             contexto.update(estado='produto', produto=produto)
+        elif produto_codigos.ativo_do_acervo(codigo):
+            contexto.update(estado='acervo', ativo=produto_codigos.ativo_do_acervo(codigo))
         else:
             contexto.update(estado='desconhecido', produtos=_produtos_ativos(), interno=codigo.isdigit() and len(codigo) == 13 and codigo.startswith('2'))
     return render_template('storeroom/recebimento.html', **contexto)

@@ -7,7 +7,7 @@ de fabrica. Um codigo pertence a um unico produto.
 from datetime import datetime
 
 import codigo_barras
-from models import AlmoxProduto, AlmoxProdutoCodigo, db
+from models import Ativo, AlmoxProduto, AlmoxProdutoCodigo, db
 
 FABRICANTE, INTERNO = 'FABRICANTE', 'INTERNO'
 
@@ -37,6 +37,20 @@ def buscar_produto(codigo):
         return produto
     vinculo = AlmoxProdutoCodigo.query.filter(AlmoxProdutoCodigo.codigo.in_(variantes)).first()
     return db.session.get(AlmoxProduto, vinculo.produto_id) if vinculo else None
+
+
+def ativo_do_acervo(codigo):
+    """Equipamento do Acervo (patrimonio) que a leitura representa: numero da etiqueta ou o link do QR (.../ativo/00012).
+    O Acervo e o Almoxarifado sao separados; isto evita tratar um equipamento como produto de estoque."""
+    texto = (codigo or '').strip()
+    posicao = texto.lower().find('/ativo/')
+    if posicao >= 0:
+        texto = texto[posicao + len('/ativo/'):].split('/', 1)[0].split('?', 1)[0]
+    candidatos = {texto, texto.upper()}
+    if texto.isdigit():
+        candidatos.add(texto.zfill(5))
+    candidatos.discard('')
+    return Ativo.query.filter(Ativo.id.in_(candidatos)).first() if candidatos else None
 
 
 def codigos_do_produto(produto):

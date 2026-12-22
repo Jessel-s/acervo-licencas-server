@@ -665,6 +665,10 @@ def ler_codigo():
     endereco = AlmoxEndereco.query.filter_by(codigo=codigo.upper()).first()
     if endereco:
         return redirect(url_for('storeroom.ver_endereco', id=endereco.id))
+    ativo = produto_codigos.ativo_do_acervo(codigo)
+    if ativo:
+        flash(f'O código lido é do equipamento {ativo.id} ({ativo.tipo or "Equipamento"}) do Acervo, não um produto do almoxarifado.', 'warning')
+        return redirect(url_for('storeroom.dashboard'))
     flash(f'Nada encontrado para o código lido: {codigo[:60]}', 'warning')
     return redirect(url_for('storeroom.dashboard'))
 

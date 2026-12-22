@@ -57,6 +57,13 @@
     </form>
 </div>
 
+{% elif estado == 'acervo' %}
+<div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid #3b82f6;">
+    <strong>Este código é de um equipamento do Acervo</strong>
+    <p style="margin: 6px 0 12px; color: var(--text-muted);">O número <span style="font-family: monospace; font-weight: 700;">{{ ativo.id }}</span> ({{ ativo.tipo or 'Equipamento' }}{{ ' · ' ~ ativo.modelo if ativo.modelo }}) é um item patrimonial, controlado no Acervo. Ele não entra como produto de estoque no almoxarifado.</p>
+    <a class="btn btn-outline" href="{{ url_for('inventory.historico', notebook_id=ativo.id) }}"><span class="material-icons-round">open_in_new</span> Abrir ficha do equipamento</a>
+</div>
+
 {% elif estado == 'desconhecido' %}
 <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid #f59e0b;">
     <strong>Código novo: <span style="font-family: monospace;">{{ codigo }}</span></strong>
