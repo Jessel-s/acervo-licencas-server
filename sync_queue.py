@@ -409,6 +409,69 @@ def enqueue_storeroom_product_code(code, operation: str = "upsert", queue_path: 
         queue.close()
 
 
+def enqueue_storeroom_supplier(supplier, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
+    payload = None
+    if operation == "upsert":
+        payload = {
+            "colegio_id": os.getenv("COLEGIO_ID"),
+            "source_id": str(supplier.id),
+            "nome": supplier.nome,
+            "documento": supplier.documento,
+            "contato": supplier.contato,
+            "telefone": supplier.telefone,
+            "email": supplier.email,
+            "observacao": supplier.observacao,
+            "ativo": supplier.ativo is not False,
+        }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("almox_fornecedor", str(supplier.id), operation, payload)
+    finally:
+        queue.close()
+
+
+def enqueue_storeroom_receipt(receipt, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
+    payload = None
+    if operation == "upsert":
+        payload = {
+            "colegio_id": os.getenv("COLEGIO_ID"),
+            "source_id": str(receipt.id),
+            "codigo": receipt.codigo,
+            "fornecedor_source_id": str(receipt.fornecedor_id) if receipt.fornecedor_id else None,
+            "documento": receipt.documento,
+            "status": receipt.status,
+            "criado_por": receipt.criado_por,
+            "criado_em": receipt.criado_em,
+            "concluido_por": receipt.concluido_por,
+            "concluido_em": receipt.concluido_em,
+            "observacao": receipt.observacao,
+        }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("almox_recebimento", str(receipt.id), operation, payload)
+    finally:
+        queue.close()
+
+
+def enqueue_storeroom_receipt_item(item, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
+    payload = None
+    if operation == "upsert":
+        payload = {
+            "colegio_id": os.getenv("COLEGIO_ID"),
+            "source_id": str(item.id),
+            "recebimento_source_id": str(item.recebimento_id),
+            "produto_source_id": str(item.produto_id),
+            "quantidade_nota": item.quantidade_nota,
+            "quantidade_conferida": item.quantidade_conferida,
+            "endereco_source_id": str(item.endereco_id) if item.endereco_id else None,
+        }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("almox_recebimento_item", str(item.id), operation, payload)
+    finally:
+        queue.close()
+
+
 def enqueue_storeroom_inventory_item(item, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = None
     if operation == "upsert":

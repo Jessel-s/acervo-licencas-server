@@ -15,12 +15,15 @@ const entityTables: Record<string, string> = {
   almox_produto: "almox_produtos",
   almox_movimentacao: "almox_movimentacoes",
   almox_produto_codigo: "almox_produto_codigos",
+  almox_fornecedor: "almox_fornecedores",
+  almox_recebimento: "almox_recebimentos",
+  almox_recebimento_item: "almox_recebimento_itens",
   almox_inventario: "almox_inventarios",
   almox_inventario_item: "almox_inventario_itens",
   configuracao: "configuracoes_sistema",
 };
 
-const deleteSupported = new Set(["ativo", "usuario", "almox_produto", "almox_produto_codigo", "almox_movimentacao"]);
+const deleteSupported = new Set(["ativo", "usuario", "almox_produto", "almox_produto_codigo", "almox_movimentacao", "almox_recebimento_item"]);
 
 function json(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {

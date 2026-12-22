@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Notas de Entrada{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h2 class="card-header" style="margin: 0; border: none; padding: 0;"><span class="material-icons-round" style="color: #f43f5e; vertical-align: bottom;">receipt_long</span> Notas de entrada</h2>
+            <p style="margin: 4px 0 0; font-size: .85rem; color: var(--text-muted);">Receba uma nota fiscal com vários itens, confira e só então dê entrada no estoque. Para um item avulso use o <a href="{{ url_for('storeroom_receiving.recebimento') }}" style="color: var(--info);">Recebimento rápido</a>.</p>
+        </div>
+    </div>
+    {% if fornecedores %}
+    <form method="POST" action="{{ url_for('storeroom_notes.nova_nota') }}" class="form-container" style="margin-top: 1rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-row" style="align-items: flex-end;">
+            <div class="form-group" style="flex: 2;"><label>Fornecedor</label><select name="fornecedor_id" required style="width: 100%;"><option value="">Escolha...</option>{% for f in fornecedores %}<option value="{{ f.id }}">{{ f.nome }}</option>{% endfor %}</select></div>
+            <div class="form-group" style="flex: 1;"><label>Nº da nota fiscal</label><input type="text" name="documento" required maxlength="60" placeholder="EX: NF 12345" style="width: 100%; box-sizing: border-box; text-transform: uppercase;"></div>
+            <div class="form-group"><button type="submit" class="btn btn-primary" style="background-color: #f43f5e;"><span class="material-icons-round">add</span> ABRIR NOTA</button></div>
+        </div>
+    </form>
+    {% else %}
+    <div class="alx-vazio"><span class="material-icons-round">local_shipping</span>Cadastre um fornecedor para abrir a primeira nota. <a class="btn btn-outline" href="{{ url_for('storeroom_notes.fornecedores') }}" style="margin-left: 8px;">Ir para Fornecedores</a></div>
+    {% endif %}
+</div>
+
+{% from '_filtros.html' import filtros, f_select, f_acoes with context %}
+{% call filtros(url_for('storeroom_notes.notas')) %}
+    {{ f_select('status', 'Todas as situações', [('Aberto', 'Em conferência'), ('Concluído', 'Concluídas'), ('Cancelado', 'Canceladas')], filtro_status) }}
+    {{ f_acoes(url_for('storeroom_notes.notas')) }}
+{% endcall %}
+
+<div class="table-container">
+    <table class="table alx-cartoes">
+        <thead><tr><th style="text-align: left;">Recebimento</th><th style="text-align: left;">Nota fiscal</th><th style="text-align: left;">Fornecedor</th><th style="text-align: center;">Itens</th><th style="text-align: center;">Situação</th><th style="text-align: left;">Aberta em</th><th style="text-align: left;">Ações</th></tr></thead>
+        <tbody>
+        {% for n in notas %}
+            <tr>
+                <td class="alx-principal" style="font-family: monospace; font-weight: 700;">{{ n.codigo }}</td>
+                <td data-label="Nota fiscal"><strong>{{ n.documento or '—' }}</strong></td>
+                <td data-label="Fornecedor">{{ n.fornecedor.nome if n.fornecedor else '—' }}</td>
+                <td data-label="Itens" style="text-align: center;">{{ itens_por_nota.get(n.id, 0) }}</td>
+                <td data-label="Situação" style="text-align: center;"><span class="alx-chip {{ 'alx-chip--info' if n.status == 'Aberto' else ('alx-chip--ok' if n.status == 'Concluído' else 'alx-chip--muted') }}">{{ 'Em conferência' if n.status == 'Aberto' else n.status }}</span></td>
+                <td data-label="Aberta em">{{ (n.criado_em or '')[:16].replace('T', ' ') }} · {{ n.criado_por or '' }}</td>
+                <td data-label="Ações"><a href="{{ url_for('storeroom_notes.ver_nota', id=n.id) }}" class="btn btn-outline" style="padding: 4px 12px;">{{ 'Conferir' if n.status == 'Aberto' else 'Ver' }}</a></td>
+            </tr>
+        {% endfor %}
+        {% if not notas %}<tr><td colspan="7"><div class="alx-vazio"><span class="material-icons-round">receipt_long</span>Nenhuma nota de entrada registrada.</div></td></tr>{% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

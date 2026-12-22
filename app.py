@@ -35,6 +35,7 @@ from settings import settings_bp # Importa o novo Blueprint de Configurações
 from storeroom import storeroom_bp # Importa o Blueprint de Almoxarifado
 from storeroom_inventory import storeroom_inventory_bp # Inventário por contagem do Almoxarifado
 from storeroom_recebimento import storeroom_receiving_bp # Recebimento e códigos de barras por produto
+from storeroom_notas import storeroom_notes_bp # Fornecedores e recebimento por nota fiscal
 from models import db, Ativo, Historico, SessaoUso, Agendamento, AlmoxProduto, Problema, ConfiguracaoSistema, Usuario # Importação já existe
 from utils import trigger_iot_relay
 from auditoria import previsoes_de_devolucao
@@ -97,6 +98,7 @@ app.register_blueprint(settings_bp)
 app.register_blueprint(storeroom_bp)
 app.register_blueprint(storeroom_inventory_bp)
 app.register_blueprint(storeroom_receiving_bp)
+app.register_blueprint(storeroom_notes_bp)
 
 # --- SISTEMA DE LOGS PARA SUPORTE TÉCNICO ---
 log_file = os.path.join(basedir, 'sistema_erros.log')

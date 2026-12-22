@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Nota {{ nota.documento }}{% endblock %}
+
+{% block content %}
+{% set aberta = nota.status == 'Aberto' %}
+<style>
+    @media print {
+        .sidebar, .topbar, header, nav, .alx-atalhos, .nao-imprimir, .flash-container { display: none !important; }
+        .main-content, .content, main { margin: 0 !important; padding: 0 !important; }
+        .card { box-shadow: none !important; border: 0 !important; }
+        body { background: #fff !important; color: #000 !important; }
+    }
+    .linha-qtd { width: 84px; text-align: center; box-sizing: border-box; }
+</style>
+
+<div class="alx-atalhos nao-imprimir">
+    <a class="btn btn-outline" href="{{ url_for('storeroom_notes.notas') }}"><span class="material-icons-round">arrow_back</span> Notas de entrada</a>
+    {% if not aberta and nota.status == 'Concluído' %}<button class="btn btn-outline" onclick="window.print()"><span class="material-icons-round">print</span> Imprimir comprovante</button>{% endif %}
+</div>
+
+<div class="card">
+    <div class="alx-ficha-topo">
+        <div>
+            <div class="alx-ficha-titulo">Nota fiscal {{ nota.documento }}</div>
+            <div class="alx-ficha-sku">{{ nota.codigo }}</div>
+            <div style="margin-top: 8px;"><span class="alx-chip {{ 'alx-chip--info' if aberta else ('alx-chip--ok' if nota.status == 'Concluído' else 'alx-chip--muted') }}">{{ 'Em conferência' if aberta else nota.status }}</span></div>
+        </div>
+        <div class="alx-saldo"><span>Unidades conferidas</span><strong>{{ total_conferido }}</strong></div>
+    </div>
+    <dl class="alx-dados">
+        <div class="alx-dado"><dt>Fornecedor</dt><dd>{{ nota.fornecedor.nome if nota.fornecedor else '—' }}</dd></div>
+        <div class="alx-dado"><dt>Aberta por</dt><dd>{{ nota.criado_por or '—' }} · {{ (nota.criado_em or '')[:16].replace('T', ' ') }}</dd></div>
+        {% if nota.concluido_em %}<div class="alx-dado"><dt>Concluída por</dt><dd>{{ nota.concluido_por or '—' }} · {{ nota.concluido_em[:16].replace('T', ' ') }}</dd></div>{% endif %}
+        {% if nota.observacao %}<div class="alx-dado"><dt>Observação</dt><dd>{{ nota.observacao }}</dd></div>{% endif %}
+    </dl>
+</div>
+
+{% if aberta %}
+<div class="card alx-secao nao-imprimir">
+    <h3><span class="material-icons-round" style="color: #f43f5e;">qr_code_scanner</span> Conferir itens</h3>
+    <form method="POST" action="{{ url_for('storeroom_notes.ler_item_da_nota', id=nota.id) }}" class="form-container">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-row" style="align-items: flex-end;">
+            <div class="form-group" style="flex: 3;"><label>Leia o código da embalagem (cada leitura soma 1)</label>
+                <div class="input-with-icon"><span class="material-icons-round">qr_code_scanner</span><input type="text" name="codigo" autofocus autocomplete="off" placeholder="LER CÓDIGO DE BARRAS E PRESSIONAR ENTER" style="width: 100%; box-sizing: border-box;"></div></div>
+            <div class="form-group"><label>Quantidade</label><input type="number" name="quantidade" min="1" value="1" class="linha-qtd"></div>
+            <div class="form-group"><button type="submit" class="btn btn-primary" style="background-color: #f43f5e;">ADICIONAR</button></div>
+        </div>
+    </form>
+    <form method="POST" action="{{ url_for('storeroom_notes.salvar_item_da_nota', id=nota.id) }}" class="form-container">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-row" style="align-items: flex-end;">
+            <div class="form-group" style="flex: 3;"><label>Ou escolha o produto na lista</label><select name="produto_id" required style="width: 100%;"><option value="">Produto...</option>{% for p in produtos %}<option value="{{ p.id }}">{{ p.sku }} · {{ p.nome }}</option>{% endfor %}</select></div>
+            <div class="form-group"><label>Qtd. na nota</label><input type="number" name="quantidade_nota" min="0" class="linha-qtd" placeholder="opcional"></div>
+            <div class="form-group"><label>Qtd. conferida</label><input type="number" name="quantidade_conferida" min="0" value="0" class="linha-qtd"></div>
+            <div class="form-group"><button type="submit" class="btn btn-outline">Incluir</button></div>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="card alx-secao">
+    <h3><span class="material-icons-round" style="color: #f43f5e;">checklist</span> Itens da nota</h3>
+    <div class="table-container">
+        <table class="table alx-cartoes">
+            <thead><tr><th style="text-align: left;">Produto</th><th style="text-align: center;">Na nota</th><th style="text-align: center;">Conferida</th><th style="text-align: center;">Diferença</th><th style="text-align: left;">Guardar em</th>{% if aberta %}<th class="nao-imprimir"></th>{% endif %}</tr></thead>
+            <tbody>
+            {% for i in itens %}
+                {% set dif = (i.quantidade_conferida or 0) - i.quantidade_nota if i.quantidade_nota is not none else none %}
+                <tr{% if request.args.get('ultimo', type=int) == i.produto_id %} style="background: rgba(16,185,129,.12);"{% endif %}>
+                    <td class="alx-principal"><strong>{{ i.produto.nome }}</strong><div style="font-size: .75rem; color: var(--text-muted); font-family: monospace;">{{ i.produto.sku }}</div></td>
+                    {% if aberta %}
+                    <td data-label="Na nota" style="text-align: center;"><input form="f{{ i.id }}" type="number" name="quantidade_nota" min="0" value="{{ i.quantidade_nota if i.quantidade_nota is not none else '' }}" class="linha-qtd" onchange="this.form.submit()"></td>
+                    <td data-label="Conferida" style="text-align: center;"><input form="f{{ i.id }}" type="number" name="quantidade_conferida" min="0" value="{{ i.quantidade_conferida or 0 }}" class="linha-qtd" onchange="this.form.submit()"></td>
+                    {% else %}
+                    <td data-label="Na nota" style="text-align: center;">{{ i.quantidade_nota if i.quantidade_nota is not none else '—' }}</td>
+                    <td data-label="Conferida" style="text-align: center; font-weight: 800;">{{ i.quantidade_conferida or 0 }}</td>
+                    {% endif %}
+                    <td data-label="Diferença" style="text-align: center;">{% if dif is none %}—{% elif dif == 0 %}<span class="alx-chip alx-chip--ok">Confere</span>{% else %}<span class="alx-chip alx-chip--{{ 'low' if dif < 0 else 'info' }}">{{ '+' if dif > 0 }}{{ dif }}</span>{% endif %}</td>
+                    <td data-label="Guardar em">{% if aberta %}<select form="f{{ i.id }}" name="endereco_id" onchange="this.form.submit()" style="max-width: 150px;"><option value="">—</option>{% for e in enderecos %}<option value="{{ e.id }}" {{ 'selected' if i.endereco_id == e.id }}>{{ e.codigo }}</option>{% endfor %}</select>{% else %}<span style="font-family: monospace;">{{ i.endereco.codigo if i.endereco else '—' }}</span>{% endif %}</td>
+                    {% if aberta %}<td class="nao-imprimir"><form method="POST" action="{{ url_for('storeroom_notes.remover_item_da_nota', id=nota.id, item_id=i.id) }}" style="margin: 0;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" title="Tirar da nota" style="width: 30px; height: 30px; color: #ef4444;"><span class="material-icons-round" style="font-size: 17px;">close</span></button></form></td>{% endif %}
+                </tr>
+            {% endfor %}
+            {% if not itens %}<tr><td colspan="6"><div class="alx-vazio"><span class="material-icons-round">inventory_2</span>Nenhum item conferido ainda. Leia o código da embalagem para começar.</div></td></tr>{% endif %}
+            </tbody>
+        </table>
+    </div>
+    {% if aberta %}{% for i in itens %}<form id="f{{ i.id }}" method="POST" action="{{ url_for('storeroom_notes.salvar_item_da_nota', id=nota.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="produto_id" value="{{ i.produto_id }}"></form>{% endfor %}{% endif %}
+    {% if aberta and divergencias %}<p style="margin: 10px 0 0; font-size: .85rem; color: #b45309;"><span class="material-icons-round" style="font-size: 16px; vertical-align: middle;">warning</span> {{ divergencias|length }} item(ns) com diferença entre a nota e a conferência. Ao concluir, entra no estoque a quantidade <strong>conferida</strong>.</p>{% endif %}
+</div>
+
+{% if aberta %}
+<div class="nao-imprimir" style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 1rem; flex-wrap: wrap;">
+    <form method="POST" action="{{ url_for('storeroom_notes.cancelar_nota', id=nota.id) }}" onsubmit="return confirm('Cancelar esta nota? Nada entrará no estoque.');" style="margin: 0;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline" style="color: #ef4444;">Cancelar nota</button></form>
+    <form method="POST" action="{{ url_for('storeroom_notes.concluir_nota', id=nota.id) }}" onsubmit="return confirm('Concluir a nota e dar entrada de {{ total_conferido }} unidade(s) no estoque? Depois disso ela não poderá ser alterada.');" style="margin: 0;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-primary" style="background-color: #10b981;"><span class="material-icons-round">task_alt</span> CONCLUIR E DAR ENTRADA</button></form>
+</div>
+{% endif %}
+{% endblock %}

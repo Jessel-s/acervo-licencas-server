@@ -193,6 +193,50 @@ class AlmoxProdutoCodigo(db.Model):
     criado_em: Mapped[str] = mapped_column(Text, nullable=True)
 
 
+class AlmoxFornecedor(db.Model):
+    __tablename__ = 'almox_fornecedores'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    nome: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    documento: Mapped[str] = mapped_column(String, nullable=True)      # CNPJ/CPF
+    contato: Mapped[str] = mapped_column(String, nullable=True)
+    telefone: Mapped[str] = mapped_column(String, nullable=True)
+    email: Mapped[str] = mapped_column(String, nullable=True)
+    observacao: Mapped[str] = mapped_column(Text, nullable=True)
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=True, default=True)
+
+
+class AlmoxRecebimento(db.Model):
+    """Recebimento de mercadoria por nota fiscal: confere linha a linha e so entra no estoque ao concluir."""
+    __tablename__ = 'almox_recebimentos'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    codigo: Mapped[str] = mapped_column(String, nullable=False, unique=True)      # REC-AAAAMMDD-NNN
+    fornecedor_id: Mapped[int] = mapped_column(ForeignKey('almox_fornecedores.id'), nullable=True)
+    documento: Mapped[str] = mapped_column(String, nullable=True)                  # numero da nota fiscal
+    status: Mapped[str] = mapped_column(String, nullable=False, default='Aberto')  # Aberto, Concluído, Cancelado
+    criado_por: Mapped[str] = mapped_column(String, nullable=True)
+    criado_em: Mapped[str] = mapped_column(Text, nullable=True)
+    concluido_por: Mapped[str] = mapped_column(String, nullable=True)
+    concluido_em: Mapped[str] = mapped_column(Text, nullable=True)
+    observacao: Mapped[str] = mapped_column(Text, nullable=True)
+
+    fornecedor = db.relationship('AlmoxFornecedor', lazy='joined')
+
+
+class AlmoxRecebimentoItem(db.Model):
+    __tablename__ = 'almox_recebimento_itens'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    recebimento_id: Mapped[int] = mapped_column(ForeignKey('almox_recebimentos.id'), nullable=False)
+    produto_id: Mapped[int] = mapped_column(ForeignKey('almox_produtos.id'), nullable=False)
+    quantidade_nota: Mapped[int] = mapped_column(Integer, nullable=True)           # o que a nota diz (opcional)
+    quantidade_conferida: Mapped[int] = mapped_column(Integer, default=0)           # o que foi contado/bipado
+    endereco_id: Mapped[int] = mapped_column(ForeignKey('almox_enderecos.id'), nullable=True)
+
+    produto = db.relationship('AlmoxProduto', lazy='joined')
+    endereco = db.relationship('AlmoxEndereco', lazy='joined')
+
+    __table_args__ = (db.UniqueConstraint('recebimento_id', 'produto_id', name='uq_recebimento_produto'),)
+
+
 # Índices de desempenho (lista única em banco_local.py). Aqui entram no desenho das tabelas, para a
 # instalação nova já nascer com eles; o banco existente recebe pela migração de banco_local.py.
 def _declarar_indices():

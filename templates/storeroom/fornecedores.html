@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Fornecedores{% endblock %}
+
+{% macro campos(f) %}
+<div class="form-group"><label>Nome / Razão social</label><input type="text" name="nome" required maxlength="120" value="{{ f.nome if f else '' }}" style="width: 100%; box-sizing: border-box; text-transform: uppercase;"></div>
+<div class="form-row">
+    <div class="form-group" style="flex: 1;"><label>CNPJ / CPF <span class="opcional">(opcional)</span></label><input type="text" name="documento" maxlength="30" value="{{ f.documento or '' if f else '' }}" style="width: 100%; box-sizing: border-box;"></div>
+    <div class="form-group" style="flex: 1;"><label>Contato <span class="opcional">(opcional)</span></label><input type="text" name="contato" maxlength="120" value="{{ f.contato or '' if f else '' }}" style="width: 100%; box-sizing: border-box;"></div>
+</div>
+<div class="form-row">
+    <div class="form-group" style="flex: 1;"><label>Telefone <span class="opcional">(opcional)</span></label><input type="text" name="telefone" maxlength="40" value="{{ f.telefone or '' if f else '' }}" style="width: 100%; box-sizing: border-box;"></div>
+    <div class="form-group" style="flex: 1;"><label>E-mail <span class="opcional">(opcional)</span></label><input type="email" name="email" maxlength="120" value="{{ f.email or '' if f else '' }}" style="width: 100%; box-sizing: border-box;"></div>
+</div>
+<div class="form-group"><label>Observação <span class="opcional">(opcional)</span></label><input type="text" name="observacao" maxlength="300" value="{{ f.observacao or '' if f else '' }}" style="width: 100%; box-sizing: border-box;"></div>
+{% endmacro %}
+
+{% block content %}
+<style>
+    .opcional { font-size: .7rem; color: #94a3b8; font-weight: 400; }
+    .modal-forn { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 10000; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-forn .card { width: 100%; max-width: 620px; padding: 2rem; max-height: 94vh; overflow-y: auto; }
+</style>
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <h2 class="card-header" style="margin: 0; border: none; padding: 0;"><span class="material-icons-round" style="color: #f43f5e; vertical-align: bottom;">local_shipping</span> Fornecedores</h2>
+        <button class="btn btn-primary" style="background-color: #f43f5e;" onclick="document.getElementById('modalNovoFornecedor').style.display='flex'"><span class="material-icons-round">add</span> NOVO FORNECEDOR</button>
+    </div>
+</div>
+
+{% from '_filtros.html' import filtros, f_busca, f_acoes with context %}
+{% call filtros(url_for('storeroom_notes.fornecedores')) %}
+    {{ f_busca(filtro_busca, 'Buscar nome, CNPJ ou contato...', nome='busca') }}
+    {{ f_acoes(url_for('storeroom_notes.fornecedores')) }}
+{% endcall %}
+
+<div class="table-container">
+    <table class="table alx-cartoes">
+        <thead><tr><th style="text-align: left;">Fornecedor</th><th style="text-align: left;">CNPJ / CPF</th><th style="text-align: left;">Contato</th><th style="text-align: left;">Telefone</th><th style="text-align: center;">Notas concluídas</th><th style="text-align: left;">Ações</th></tr></thead>
+        <tbody>
+        {% for f in fornecedores %}
+            <tr{% if f.ativo is sameas false %} style="opacity: .55;"{% endif %}>
+                <td class="alx-principal"><strong>{{ f.nome }}</strong>{% if f.ativo is sameas false %} <span class="alx-chip alx-chip--muted">Inativo</span>{% endif %}{% if f.email %}<div style="font-size: .75rem; color: var(--text-muted);">{{ f.email }}</div>{% endif %}</td>
+                <td data-label="CNPJ / CPF">{{ f.documento or '—' }}</td>
+                <td data-label="Contato">{{ f.contato or '—' }}</td>
+                <td data-label="Telefone">{{ f.telefone or '—' }}</td>
+                <td data-label="Notas concluídas" style="text-align: center;">{{ totais.get(f.id, 0) }}</td>
+                <td data-label="Ações"><button type="button" class="icon-btn" title="Editar" style="width: 32px; height: 32px;" onclick="document.getElementById('modalEditar{{ f.id }}').style.display='flex'"><span class="material-icons-round" style="font-size: 18px;">edit</span></button></td>
+            </tr>
+        {% endfor %}
+        {% if not fornecedores %}<tr><td colspan="6"><div class="alx-vazio"><span class="material-icons-round">local_shipping</span>Nenhum fornecedor cadastrado ainda.<br>Cadastre o primeiro para registrar notas de entrada.</div></td></tr>{% endif %}
+        </tbody>
+    </table>
+</div>
+
+<div id="modalNovoFornecedor" class="modal-forn"><div class="card">
+    <h2 class="card-header">Novo fornecedor</h2>
+    <form method="POST" action="{{ url_for('storeroom_notes.novo_fornecedor') }}" class="form-container">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ campos(none) }}
+        <div style="display: flex; gap: 10px; justify-content: flex-end;"><button type="button" class="btn btn-outline" onclick="this.closest('.modal-forn').style.display='none'">Cancelar</button><button type="submit" class="btn btn-primary" style="background-color: #f43f5e;">Salvar</button></div>
+    </form>
+</div></div>
+
+{% for f in fornecedores %}
+<div id="modalEditar{{ f.id }}" class="modal-forn"><div class="card">
+    <h2 class="card-header">Editar fornecedor</h2>
+    <form method="POST" action="{{ url_for('storeroom_notes.editar_fornecedor', id=f.id) }}" class="form-container">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ campos(f) }}
+        <div class="form-group"><label>Situação</label><select name="ativo" style="width: 100%;"><option value="1" {{ 'selected' if f.ativo is not sameas false }}>Ativo</option><option value="0" {{ 'selected' if f.ativo is sameas false }}>Inativo (não aparece ao abrir notas)</option></select></div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end;"><button type="button" class="btn btn-outline" onclick="this.closest('.modal-forn').style.display='none'">Cancelar</button><button type="submit" class="btn btn-primary" style="background-color: #f43f5e;">Salvar</button></div>
+    </form>
+</div></div>
+{% endfor %}
+{% endblock %}
