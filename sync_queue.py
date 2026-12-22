@@ -364,6 +364,53 @@ def enqueue_storeroom_product(product, operation: str = "upsert", queue_path: st
         queue.close()
 
 
+def enqueue_storeroom_inventory(inventory, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
+    payload = None
+    if operation == "upsert":
+        payload = {
+            "colegio_id": os.getenv("COLEGIO_ID"),
+            "source_id": str(inventory.id),
+            "codigo": inventory.codigo,
+            "descricao": inventory.descricao,
+            "escopo_tipo": inventory.escopo_tipo,
+            "escopo_valor": inventory.escopo_valor,
+            "cega": bool(inventory.cega),
+            "status": inventory.status,
+            "criado_por": inventory.criado_por,
+            "criado_em": inventory.criado_em,
+            "concluido_por": inventory.concluido_por,
+            "concluido_em": inventory.concluido_em,
+            "observacao": inventory.observacao,
+        }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("almox_inventario", str(inventory.id), operation, payload)
+    finally:
+        queue.close()
+
+
+def enqueue_storeroom_inventory_item(item, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
+    payload = None
+    if operation == "upsert":
+        payload = {
+            "colegio_id": os.getenv("COLEGIO_ID"),
+            "source_id": str(item.id),
+            "inventario_source_id": str(item.inventario_id),
+            "produto_source_id": str(item.produto_id),
+            "quantidade_sistema": item.quantidade_sistema,
+            "quantidade_contada": item.quantidade_contada,
+            "contado_por": item.contado_por,
+            "contado_em": item.contado_em,
+            "ajuste": item.ajuste,
+            "observacao": item.observacao,
+        }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("almox_inventario_item", str(item.id), operation, payload)
+    finally:
+        queue.close()
+
+
 def enqueue_storeroom_movement(movement, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = None
     if operation == "upsert":

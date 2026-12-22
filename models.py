@@ -146,6 +146,40 @@ class AlmoxMovimentacao(db.Model):
     setor: Mapped[str] = mapped_column(String, nullable=True)        # setor / centro de custo
 
 
+class AlmoxInventario(db.Model):
+    """Contagem de estoque: tira uma 'foto' das quantidades e, ao aprovar, ajusta por movimentacao."""
+    __tablename__ = 'almox_inventarios'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    codigo: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    descricao: Mapped[str] = mapped_column(String, nullable=True)
+    escopo_tipo: Mapped[str] = mapped_column(String, default='TODOS')      # TODOS | ENDERECO | CATEGORIA
+    escopo_valor: Mapped[str] = mapped_column(String, nullable=True)       # id do endereco ou nome da categoria
+    cega: Mapped[bool] = mapped_column(Boolean, default=False)             # esconde a quantidade do sistema na contagem
+    status: Mapped[str] = mapped_column(String, default='Aberto')          # Aberto | Concluído | Cancelado
+    criado_por: Mapped[str] = mapped_column(String, nullable=True)
+    criado_em: Mapped[str] = mapped_column(Text, default=lambda: datetime.now().isoformat())
+    concluido_por: Mapped[str] = mapped_column(String, nullable=True)
+    concluido_em: Mapped[str] = mapped_column(Text, nullable=True)
+    observacao: Mapped[str] = mapped_column(Text, nullable=True)
+
+
+class AlmoxInventarioItem(db.Model):
+    __tablename__ = 'almox_inventario_itens'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    inventario_id: Mapped[int] = mapped_column(ForeignKey('almox_inventarios.id'), nullable=False)
+    produto_id: Mapped[int] = mapped_column(ForeignKey('almox_produtos.id'), nullable=False)
+    quantidade_sistema: Mapped[int] = mapped_column(Integer, default=0)    # foto no momento da abertura
+    quantidade_contada: Mapped[int] = mapped_column(Integer, nullable=True)
+    contado_por: Mapped[str] = mapped_column(String, nullable=True)
+    contado_em: Mapped[str] = mapped_column(Text, nullable=True)
+    ajuste: Mapped[int] = mapped_column(Integer, nullable=True)            # diferenca aplicada na aprovacao
+    observacao: Mapped[str] = mapped_column(Text, nullable=True)
+
+    produto = db.relationship('AlmoxProduto', lazy='joined')
+
+    __table_args__ = (db.UniqueConstraint('inventario_id', 'produto_id', name='uq_inventario_produto'),)
+
+
 # Índices de desempenho (lista única em banco_local.py). Aqui entram no desenho das tabelas, para a
 # instalação nova já nascer com eles; o banco existente recebe pela migração de banco_local.py.
 def _declarar_indices():

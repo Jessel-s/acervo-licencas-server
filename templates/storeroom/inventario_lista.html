@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Inventário do Almoxarifado{% endblock %}
+
+{% block content %}
+<style>
+    .modal-prod { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 10000; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-prod .card { width: 100%; max-width: 560px; padding: 2rem; max-height: 94vh; overflow-y: auto; }
+</style>
+<div class="card" style="margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <h2 class="card-header" style="margin: 0; border: none; padding: 0;"><span class="material-icons-round" style="color: #f43f5e; vertical-align: bottom;">fact_check</span> Contagens de estoque</h2>
+        <button class="btn btn-primary" style="background-color: #f43f5e;" onclick="document.getElementById('modalInventario').style.display='flex'">
+            <span class="material-icons-round">add</span> NOVO INVENTÁRIO
+        </button>
+    </div>
+    <p style="margin: 12px 0 0; color: var(--text-muted); font-size: .9rem;">
+        O sistema guarda uma "foto" das quantidades, você conta, revisa as diferenças e um administrador aprova.
+        O estoque só muda na aprovação, e sempre por uma movimentação de ajuste registrada. Entradas e saídas feitas durante a contagem são levadas em conta.
+    </p>
+</div>
+
+<div class="table-container">
+    <table class="table">
+        <thead>
+            <tr>
+                <th style="text-align: left;">Código</th>
+                <th style="text-align: left;">Escopo</th>
+                <th style="text-align: left;">Situação</th>
+                <th style="text-align: left;">Progresso</th>
+                <th style="text-align: left;">Aberto por</th>
+                <th style="text-align: left;">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inv in inventarios %}
+            <tr>
+                <td style="font-family: monospace; font-weight: bold; color: var(--info);">{{ inv.codigo }}
+                    {% if inv.descricao %}<div style="font-size: .75rem; color: var(--text-muted); font-family: inherit; font-weight: 400;">{{ inv.descricao }}</div>{% endif %}
+                </td>
+                <td>
+                    {% if inv.escopo_tipo == 'ENDERECO' %}Prateleira {{ codigos.get(inv.escopo_valor, inv.escopo_valor) }}
+                    {% elif inv.escopo_tipo == 'CATEGORIA' %}Categoria {{ inv.escopo_valor }}
+                    {% else %}Todo o almoxarifado{% endif %}
+                    {% if inv.cega %}<div style="font-size: .75rem; color: var(--text-muted);">contagem cega</div>{% endif %}
+                </td>
+                <td>
+                    {% if inv.status == 'Aberto' %}<span class="status-badge status-disponivel">ABERTO</span>
+                    {% elif inv.status == 'Concluído' %}<span class="status-badge" style="background: rgba(16,185,129,.15); color: #10b981; border: none;">CONCLUÍDO</span>
+                    {% else %}<span class="status-badge status-inativo">CANCELADO</span>{% endif %}
+                </td>
+                <td>{{ contados.get(inv.id, 0) }} / {{ contagem.get(inv.id, 0) }} contados</td>
+                <td style="font-size: .9rem;">{{ inv.criado_por or '-' }}<div style="font-size: .75rem; color: var(--text-muted);">{{ inv.criado_em[:16].replace('T', ' ') if inv.criado_em else '' }}</div></td>
+                <td>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        {% if inv.status == 'Aberto' %}
+                        <a href="{{ url_for('storeroom_inventory.contagem', id=inv.id) }}" class="btn btn-primary" style="text-decoration: none; padding: 4px 12px; background-color: #f43f5e;">Contar</a>
+                        {% endif %}
+                        <a href="{{ url_for('storeroom_inventory.revisar', id=inv.id) }}" class="btn btn-outline" style="text-decoration: none; padding: 4px 12px;">{{ 'Revisar' if inv.status == 'Aberto' else 'Ver resultado' }}</a>
+                        <a href="{{ url_for('storeroom_inventory.exportar', id=inv.id) }}" class="btn btn-outline" style="text-decoration: none; padding: 4px 12px;">Excel</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+            {% if not inventarios %}
+            <tr><td colspan="6" style="text-align: center; padding: 3rem; color: var(--text-muted);">Nenhum inventário ainda. Clique em NOVO INVENTÁRIO para começar.</td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<div id="modalInventario" class="modal-prod">
+    <div class="card">
+        <h2 style="margin-top: 0; color: white;">Novo inventário</h2>
+        <form action="{{ url_for('storeroom_inventory.novo') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label>O que contar</label>
+                <select name="escopo_tipo" id="escopoTipo" style="width: 100%; box-sizing: border-box;">
+                    <option value="TODOS">Todo o almoxarifado</option>
+                    <option value="ENDERECO">Uma prateleira (endereço)</option>
+                    <option value="CATEGORIA">Uma categoria</option>
+                </select>
+            </div>
+            <div class="form-group" id="grupoEndereco" style="display: none;">
+                <label>Prateleira</label>
+                <select id="valorEndereco" style="width: 100%; box-sizing: border-box;">
+                    {% for e in enderecos %}<option value="{{ e.id }}">{{ e.codigo }}{% if e.descricao %} — {{ e.descricao }}{% endif %}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group" id="grupoCategoria" style="display: none;">
+                <label>Categoria</label>
+                <select id="valorCategoria" style="width: 100%; box-sizing: border-box;">
+                    {% for c in categorias %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                </select>
+            </div>
+            <input type="hidden" name="escopo_valor" id="escopoValor">
+            <div class="form-group">
+                <label>Descrição <span style="font-size: .7rem; color: #94a3b8;">(opcional)</span></label>
+                <input type="text" name="descricao" maxlength="120" placeholder="Ex: Contagem de fim de ano" style="width: 100%; box-sizing: border-box;">
+            </div>
+            <label style="display: flex; gap: 8px; align-items: center; margin: 8px 0;">
+                <input type="checkbox" name="cega" value="1"> Contagem cega (esconde a quantidade do sistema de quem conta)
+            </label>
+            <div class="actions" style="margin-top: 1rem; justify-content: flex-end;">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('modalInventario').style.display='none'">Cancelar</button>
+                <button type="submit" class="btn btn-primary" style="background-color: #f43f5e;">Abrir inventário</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+(function () {
+    var tipo = document.getElementById('escopoTipo'), valor = document.getElementById('escopoValor');
+    function atualizar() {
+        document.getElementById('grupoEndereco').style.display = tipo.value === 'ENDERECO' ? '' : 'none';
+        document.getElementById('grupoCategoria').style.display = tipo.value === 'CATEGORIA' ? '' : 'none';
+        valor.value = tipo.value === 'ENDERECO' ? document.getElementById('valorEndereco').value
+            : tipo.value === 'CATEGORIA' ? document.getElementById('valorCategoria').value : '';
+    }
+    tipo.addEventListener('change', atualizar);
+    document.getElementById('valorEndereco').addEventListener('change', atualizar);
+    document.getElementById('valorCategoria').addEventListener('change', atualizar);
+    atualizar();
+})();
+</script>
+{% endblock %}

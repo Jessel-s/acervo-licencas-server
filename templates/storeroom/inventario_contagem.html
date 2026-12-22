@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Contagem {{ inventario.codigo }}{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h2 class="card-header" style="margin: 0; border: none; padding: 0; font-family: monospace;">{{ inventario.codigo }}</h2>
+            <div style="color: var(--text-muted); font-size: .9rem;">
+                {{ inventario.descricao or '' }}{% if inventario.cega %} · contagem cega{% endif %} ·
+                <strong id="progresso">0 / {{ itens|length }}</strong> contados
+            </div>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{{ url_for('storeroom_inventory.folha', id=inventario.id) }}" target="_blank" class="btn btn-outline" style="text-decoration: none;"><span class="material-icons-round">print</span> Folha de contagem</a>
+            <a href="{{ url_for('storeroom_inventory.revisar', id=inventario.id) }}" class="btn btn-primary" style="text-decoration: none; background-color: #f43f5e;"><span class="material-icons-round">rule</span> Revisar diferenças</a>
+        </div>
+    </div>
+    <div class="input-with-icon" style="margin-top: 14px;">
+        <span class="material-icons-round">qr_code_scanner</span>
+        <input type="text" id="leitor" placeholder="LER QR / CÓDIGO DE BARRAS / SKU do produto e pressione Enter (ou digite para filtrar)" autocomplete="off" autofocus style="text-transform: uppercase; width: 100%; box-sizing: border-box;">
+    </div>
+    <div id="aviso" role="status" style="margin-top: 8px; min-height: 1.2em; font-size: .9rem; color: var(--text-muted);"></div>
+</div>
+
+<div class="table-container">
+    <table class="table" id="tabelaContagem">
+        <thead>
+            <tr>
+                <th style="text-align: left;">Endereço</th>
+                <th style="text-align: left;">SKU</th>
+                <th style="text-align: left;">Produto</th>
+                {% if not inventario.cega %}<th style="text-align: left;">No sistema</th>{% endif %}
+                <th style="text-align: left; width: 160px;">Contado</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for i in itens %}
+            <tr data-produto="{{ i.produto_id }}" data-chaves="{{ i.produto.sku }}|{{ i.produto.codigo_barras or '' }}|{{ i.produto.nome|upper }}|{{ i.produto.endereco.codigo if i.produto.endereco else '' }}">
+                <td style="font-family: monospace;">{{ i.produto.endereco.codigo if i.produto.endereco else '—' }}</td>
+                <td style="font-family: monospace; font-weight: bold; color: var(--info);">{{ i.produto.sku }}</td>
+                <td>{{ i.produto.nome }} <span style="font-size: .75rem; color: var(--text-muted);">{{ i.produto.unidade or 'UN' }}</span></td>
+                {% if not inventario.cega %}<td>{{ i.quantidade_sistema }}</td>{% endif %}
+                <td>
+                    <input type="number" min="0" step="1" class="qtd" value="{{ i.quantidade_contada if i.quantidade_contada is not none else '' }}" style="width: 110px; font-weight: bold; text-align: center; font-size: 1.1rem;" aria-label="Quantidade contada de {{ i.produto.nome }}">
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+(function () {
+    var URL_CONTAR = "{{ url_for('storeroom_inventory.contar', id=inventario.id) }}";
+    var TOKEN = "{{ csrf_token() }}";
+    var linhas = Array.prototype.slice.call(document.querySelectorAll('#tabelaContagem tbody tr'));
+    var aviso = document.getElementById('aviso'), leitor = document.getElementById('leitor');
+
+    function progresso() {
+        var n = linhas.filter(function (l) { return l.querySelector('.qtd').value !== ''; }).length;
+        document.getElementById('progresso').textContent = n + ' / ' + linhas.length;
+    }
+    function gravar(linha) {
+        var campo = linha.querySelector('.qtd');
+        var dados = new URLSearchParams({ csrf_token: TOKEN, produto_id: linha.dataset.produto, quantidade: campo.value });
+        campo.style.outline = '2px solid #f59e0b';
+        fetch(URL_CONTAR, { method: 'POST', body: dados, credentials: 'same-origin' })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j.ok, j: j }; }); })
+            .then(function (res) {
+                campo.style.outline = res.ok ? '2px solid #10b981' : '2px solid #ef4444';
+                aviso.textContent = res.ok ? '' : (res.j.mensagem || 'Não foi possível gravar.');
+                progresso();
+            })
+            .catch(function () { campo.style.outline = '2px solid #ef4444'; aviso.textContent = 'Sem conexão com o sistema. A contagem não foi gravada.'; });
+    }
+    linhas.forEach(function (l) {
+        var campo = l.querySelector('.qtd');
+        campo.addEventListener('change', function () { gravar(l); });
+        campo.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); campo.blur(); leitor.focus(); leitor.select(); } });
+    });
+
+    function filtrar(termo) {
+        var t = termo.trim().toUpperCase();
+        linhas.forEach(function (l) { l.style.display = !t || l.dataset.chaves.toUpperCase().indexOf(t) !== -1 ? '' : 'none'; });
+    }
+    leitor.addEventListener('input', function () { filtrar(this.value); });
+    leitor.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        var t = this.value.trim().toUpperCase();
+        if (!t) return;
+        var exata = linhas.filter(function (l) { return l.dataset.chaves.toUpperCase().split('|').slice(0, 2).indexOf(t) !== -1; });
+        var alvo = exata[0] || linhas.filter(function (l) { return l.style.display !== 'none'; })[0];
+        if (!alvo) { aviso.textContent = 'Código não pertence a este inventário: ' + t; return; }
+        aviso.textContent = '';
+        alvo.scrollIntoView({ block: 'center' });
+        var campo = alvo.querySelector('.qtd'); campo.focus(); campo.select();
+        this.value = ''; filtrar('');
+    });
+    progresso();
+})();
+</script>
+{% endblock %}

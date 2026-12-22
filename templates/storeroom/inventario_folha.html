@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Folha de contagem {{ inventario.codigo }}</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; margin: 16px; color: #000; }
+        h1 { font-size: 18pt; margin: 0 0 4px; }
+        .sub { color: #444; font-size: 10pt; margin-bottom: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+        th, td { border: 1px solid #000; padding: 6px 8px; text-align: left; }
+        th { background: #eee; }
+        .qtd { width: 110px; }
+        .obs { width: 180px; }
+        button { padding: 8px 16px; font-weight: 700; margin-bottom: 12px; cursor: pointer; }
+        @media print { button { display: none; } @page { margin: 12mm; } tr { page-break-inside: avoid; } }
+    </style>
+</head>
+<body>
+    <button onclick="window.print()">Imprimir folha</button>
+    <h1>Folha de contagem {{ inventario.codigo }}</h1>
+    <div class="sub">{{ inventario.descricao or '' }} · emitida em {{ emitido_em }} · responsável pela contagem: ____________________</div>
+    <table>
+        <thead><tr><th>Endereço</th><th>SKU</th><th>Produto</th><th>Un.</th><th class="qtd">Contado</th><th class="obs">Observação</th></tr></thead>
+        <tbody>
+            {% for i in itens %}
+            <tr>
+                <td>{{ i.produto.endereco.codigo if i.produto.endereco else '' }}</td>
+                <td>{{ i.produto.sku }}</td>
+                <td>{{ i.produto.nome }}</td>
+                <td>{{ i.produto.unidade or 'UN' }}</td>
+                <td></td>
+                <td></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

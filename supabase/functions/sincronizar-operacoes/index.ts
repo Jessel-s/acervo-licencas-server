@@ -14,6 +14,8 @@ const entityTables: Record<string, string> = {
   almox_endereco: "almox_enderecos",
   almox_produto: "almox_produtos",
   almox_movimentacao: "almox_movimentacoes",
+  almox_inventario: "almox_inventarios",
+  almox_inventario_item: "almox_inventario_itens",
   configuracao: "configuracoes_sistema",
 };
 

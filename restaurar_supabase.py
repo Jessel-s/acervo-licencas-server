@@ -26,6 +26,8 @@ RESTORE_TABLES = (
     "almox_enderecos",
     "almox_produtos",
     "almox_movimentacoes",
+    "almox_inventarios",
+    "almox_inventario_itens",
 )
 
 TABLE_COLUMNS = {
@@ -39,6 +41,8 @@ TABLE_COLUMNS = {
     "almox_enderecos": "source_id, codigo, deposito, corredor, prateleira, nivel, posicao, descricao, ativo",
     "almox_produtos": "source_id, sku, nome, categoria, quantidade_atual, estoque_minimo, custo_unitario, unidade, codigo_barras, marca, fornecedor, descricao, estoque_maximo, ativo, endereco_source_id",
     "almox_movimentacoes": "source_id, produto_source_id, tipo, quantidade, usuario, destino_id, data_movimentacao, observacao, motivo, documento, setor",
+    "almox_inventarios": "source_id, codigo, descricao, escopo_tipo, escopo_valor, cega, status, criado_por, criado_em, concluido_por, concluido_em, observacao",
+    "almox_inventario_itens": "source_id, inventario_source_id, produto_source_id, quantidade_sistema, quantidade_contada, contado_por, contado_em, ajuste, observacao",
 }
 
 # Coluna de ordenacao de cada tabela na nuvem. A de configuracoes nao tem "id"
@@ -88,6 +92,15 @@ CREATE TABLE IF NOT EXISTS almox_movimentacoes (
     id INTEGER PRIMARY KEY AUTOINCREMENT, produto_id INTEGER NOT NULL REFERENCES almox_produtos(id),
     tipo TEXT NOT NULL, quantidade INTEGER NOT NULL, usuario TEXT, destino_id TEXT,
     data_movimentacao TEXT NOT NULL, observacao TEXT, motivo TEXT, documento TEXT, setor TEXT
+);
+CREATE TABLE IF NOT EXISTS almox_inventarios (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT NOT NULL UNIQUE, descricao TEXT, escopo_tipo TEXT, escopo_valor TEXT,
+    cega INTEGER, status TEXT, criado_por TEXT, criado_em TEXT, concluido_por TEXT, concluido_em TEXT, observacao TEXT
+);
+CREATE TABLE IF NOT EXISTS almox_inventario_itens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, inventario_id INTEGER NOT NULL REFERENCES almox_inventarios(id),
+    produto_id INTEGER NOT NULL REFERENCES almox_produtos(id), quantidade_sistema INTEGER, quantidade_contada INTEGER,
+    contado_por TEXT, contado_em TEXT, ajuste INTEGER, observacao TEXT, UNIQUE (inventario_id, produto_id)
 );
 CREATE TABLE IF NOT EXISTS usuarios (
     id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE, password TEXT NOT NULL,
@@ -154,7 +167,7 @@ def local_database_has_operational_data(database_path=SQLITE_PATH):
         return False
     connection = sqlite3.connect(database_path)
     try:
-        for table in ("notebooks", "sessoes_uso", "historico", "problemas", "agendamentos", "almox_enderecos", "almox_produtos", "almox_movimentacoes", "usuarios"):
+        for table in ("notebooks", "sessoes_uso", "historico", "problemas", "agendamentos", "almox_enderecos", "almox_produtos", "almox_movimentacoes", "almox_inventarios", "usuarios"):
             try:
                 if connection.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone():
                     return True
@@ -223,6 +236,14 @@ def restore_to_sqlite(rows, database_path=SQLITE_PATH):
         connection.executemany(
             "INSERT INTO almox_movimentacoes (id, produto_id, tipo, quantidade, usuario, destino_id, data_movimentacao, observacao, motivo, documento, setor) VALUES (CAST(:source_id AS INTEGER), CAST(:produto_source_id AS INTEGER), :tipo, :quantidade, :usuario, :destino_id, :data_movimentacao, :observacao, :motivo, :documento, :setor)",
             rows["almox_movimentacoes"],
+        )
+        connection.executemany(
+            "INSERT INTO almox_inventarios (id, codigo, descricao, escopo_tipo, escopo_valor, cega, status, criado_por, criado_em, concluido_por, concluido_em, observacao) VALUES (CAST(:source_id AS INTEGER), :codigo, :descricao, :escopo_tipo, :escopo_valor, :cega, :status, :criado_por, :criado_em, :concluido_por, :concluido_em, :observacao)",
+            rows["almox_inventarios"],
+        )
+        connection.executemany(
+            "INSERT INTO almox_inventario_itens (id, inventario_id, produto_id, quantidade_sistema, quantidade_contada, contado_por, contado_em, ajuste, observacao) VALUES (CAST(:source_id AS INTEGER), CAST(:inventario_source_id AS INTEGER), CAST(:produto_source_id AS INTEGER), :quantidade_sistema, :quantidade_contada, :contado_por, :contado_em, :ajuste, :observacao)",
+            rows["almox_inventario_itens"],
         )
         connection.commit()
     finally:

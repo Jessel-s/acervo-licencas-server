@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Revisão {{ inventario.codigo }}{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h2 class="card-header" style="margin: 0; border: none; padding: 0; font-family: monospace;">{{ inventario.codigo }}</h2>
+            <div style="color: var(--text-muted); font-size: .9rem;">
+                {{ inventario.descricao or '' }} ·
+                {% if inventario.status == 'Aberto' %}<strong>Aberto</strong>
+                {% elif inventario.status == 'Concluído' %}<strong style="color: #10b981;">Concluído</strong> por {{ inventario.concluido_por }} em {{ inventario.concluido_em[:16].replace('T', ' ') }}
+                {% else %}<strong>Cancelado</strong>{% endif %}
+            </div>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            {% if inventario.status == 'Aberto' %}
+            <a href="{{ url_for('storeroom_inventory.contagem', id=inventario.id) }}" class="btn btn-outline" style="text-decoration: none;"><span class="material-icons-round">edit_note</span> Voltar à contagem</a>
+            {% endif %}
+            <a href="{{ url_for('storeroom_inventory.exportar', id=inventario.id) }}" class="btn btn-outline" style="text-decoration: none;"><span class="material-icons-round">download</span> Excel</a>
+            <a href="{{ url_for('storeroom_inventory.listar') }}" class="btn btn-outline" style="text-decoration: none;"><span class="material-icons-round">arrow_back</span> Inventários</a>
+        </div>
+    </div>
+</div>
+
+<div class="kpi-grid kpi-grid--sub" style="grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 1.5rem;">
+    <div class="kpi kpi--lg"><div class="kpi-body"><span class="kpi-label">Produtos no inventário</span><strong class="kpi-value">{{ resumo.total }}</strong></div></div>
+    <div class="kpi kpi--lg kpi--success"><div class="kpi-body"><span class="kpi-label">Contados</span><strong class="kpi-value">{{ resumo.contados }}</strong></div></div>
+    <div class="kpi kpi--lg kpi--warning"><div class="kpi-body"><span class="kpi-label">Com diferença</span><strong class="kpi-value">{{ resumo.divergentes }}</strong></div></div>
+    <div class="kpi kpi--lg kpi--danger"><div class="kpi-body"><span class="kpi-label">Valor das diferenças</span><strong class="kpi-value">R$ {{ '%.2f'|format(resumo.valor)|replace('.', ',') }}</strong></div></div>
+</div>
+
+{% if inventario.status == 'Aberto' %}
+<div class="card" style="margin-bottom: 1.5rem;">
+    {% if resumo.pendentes %}
+    <p style="margin: 0 0 10px; color: #f59e0b;"><strong>{{ resumo.pendentes }} produto(s) ainda não contado(s).</strong> Eles não serão alterados na aprovação.</p>
+    {% endif %}
+    {% if pode_aprovar %}
+    <form action="{{ url_for('storeroom_inventory.aprovar', id=inventario.id) }}" method="POST" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;"
+          onsubmit="return confirm('Aprovar o inventário? O estoque dos produtos com diferença será ajustado por movimentações registradas. Esta ação não pode ser desfeita.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="text" name="observacao" maxlength="300" placeholder="Observação da aprovação (opcional)" style="flex: 1; min-width: 240px;">
+        <button type="submit" class="btn btn-primary" style="background-color: #10b981;"><span class="material-icons-round">check_circle</span> Aprovar e ajustar estoque</button>
+    </form>
+    {% else %}
+    <p style="margin: 0; color: var(--text-muted);">Só um administrador pode aprovar. Peça para ele revisar esta tela.</p>
+    {% endif %}
+    <form action="{{ url_for('storeroom_inventory.cancelar', id=inventario.id) }}" method="POST" style="margin-top: 10px;"
+          onsubmit="return confirm('Cancelar este inventário? Nenhum estoque será alterado e a contagem fica guardada como cancelada.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline" style="color: #ef4444; border-color: rgba(239,68,68,.4);">Cancelar inventário</button>
+    </form>
+</div>
+{% endif %}
+
+<div class="table-container">
+    <table class="table">
+        <thead>
+            <tr>
+                <th style="text-align: left;">Endereço</th>
+                <th style="text-align: left;">SKU</th>
+                <th style="text-align: left;">Produto</th>
+                <th style="text-align: center;">Foto</th>
+                <th style="text-align: center;">Movimento depois</th>
+                <th style="text-align: center;">Esperado</th>
+                <th style="text-align: center;">Contado</th>
+                <th style="text-align: center;">Diferença</th>
+                <th style="text-align: right;">Valor</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for l in linhas %}
+            <tr{% if l.diferenca %} style="background: rgba(245,158,11,.08);"{% endif %}>
+                <td style="font-family: monospace;">{{ l.produto.endereco.codigo if l.produto.endereco else '—' }}</td>
+                <td style="font-family: monospace; font-weight: bold; color: var(--info);">{{ l.produto.sku }}</td>
+                <td>{{ l.produto.nome }}</td>
+                <td style="text-align: center;">{{ l.item.quantidade_sistema }}</td>
+                <td style="text-align: center; color: var(--text-muted);">{{ '%+d'|format(l.movimento) if l.movimento else '—' }}</td>
+                <td style="text-align: center;">{{ l.esperado }}</td>
+                <td style="text-align: center; font-weight: bold;">{{ l.contado if l.contado is not none else 'não contado' }}</td>
+                <td style="text-align: center; font-weight: 900; color: {% if l.diferenca and l.diferenca > 0 %}#10b981{% elif l.diferenca %}#ef4444{% else %}var(--text-muted){% endif %};">
+                    {% if l.diferenca is none %}—{% else %}{{ '%+d'|format(l.diferenca) if l.diferenca else '0' }}{% endif %}
+                </td>
+                <td style="text-align: right;">{% if l.diferenca %}R$ {{ '%.2f'|format(l.valor)|replace('.', ',') }}{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
