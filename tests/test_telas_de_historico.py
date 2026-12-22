@@ -5,6 +5,7 @@ import re
 import unittest
 
 from availability import formatar_data_hora
+from tests import banco_temporario
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -36,7 +37,15 @@ class AlmoxarifadoTests(unittest.TestCase):
 
 
 class TelasComDadosReaisTests(unittest.TestCase):
-    """Abre as telas de historico com o banco de desenvolvimento e confere que nenhuma da erro 500."""
+    """Abre as telas de historico com um banco temporario com dados e confere que nenhuma da erro 500."""
+    @classmethod
+    def setUpClass(cls):
+        banco_temporario.ativar()
+
+    @classmethod
+    def tearDownClass(cls):
+        banco_temporario.desativar()
+
     URLS = ['/historico_geral', '/historico/devolucoes', '/agendamentos/historico', '/manutencao/historico',
             '/sessoes', '/almoxarifado/historico', '/almoxarifado/']
 

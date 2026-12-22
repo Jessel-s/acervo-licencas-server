@@ -1,6 +1,15 @@
 import unittest
 
 import app
+from tests import banco_temporario
+
+
+def setUpModule():
+    banco_temporario.ativar()
+
+
+def tearDownModule():
+    banco_temporario.desativar()
 
 
 class AppSmokeTests(unittest.TestCase):
@@ -53,6 +62,27 @@ class AppSmokeTests(unittest.TestCase):
             with self.subTest(route=route):
                 response = self.client.get(route)
                 self.assertEqual(response.status_code, 200)
+
+    def test_telas_novas_abrem_com_dados(self):
+        """Almoxarifado e Manutencao: abre cada tela (incluindo fichas) contra o banco temporario com dados."""
+        from models import AlmoxProduto, Problema, db
+        with app.app.app_context():
+            chamado = Problema(notebook_id='00002', tipo_problema='Tela', descricao='Tela quebrada', status='Aberto', responsavel='admin', data_registro='2026-12-20T10:00:00')
+            db.session.add(chamado)
+            db.session.commit()
+            chamado_id = chamado.id
+            produto_id = AlmoxProduto.query.filter_by(sku='BAT-1').first().id
+        with self.client.session_transaction() as session:
+            session.update({'user_id': 1, 'username': 'admin', 'perm_movimentacao': 1, 'perm_cadastro': 1,
+                            'perm_config': 1, 'perm_kiosk': 1, 'perm_chamados': 1, 'perm_ajuda': 1,
+                            'perm_almoxarifado': 1, 'modules': {'iot': True, 'helpdesk': True, 'storeroom': True}})
+        rotas = ('/problemas', f'/problemas/{chamado_id}', '/manutencao/dashboard', '/manutencao/historico',
+                 '/almoxarifado/', '/almoxarifado/produtos', f'/almoxarifado/produtos/{produto_id}',
+                 '/almoxarifado/fornecedores', '/almoxarifado/notas', '/almoxarifado/historico', '/inventario')
+        for rota in rotas:
+            with self.subTest(rota=rota):
+                resposta = self.client.get(rota, environ_overrides={'REMOTE_ADDR': '127.0.0.1'})
+                self.assertEqual(resposta.status_code, 200, rota)
 
     def test_availability_api_returns_items_for_authenticated_user(self):
         with self.client.session_transaction() as session:
