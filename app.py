@@ -662,10 +662,10 @@ def dashboard():
     total_chamados_abertos = 0
     try:
         chamados_abertos = Problema.query.filter(
-            Problema.status.in_(['Aberto', 'Em análise', 'Em manutenção'])
+            Problema.status.in_(['Aberto', 'Em atendimento', 'Em análise', 'Em manutenção'])
         ).order_by(Problema.prioridade.desc(), Problema.data_registro.desc()).limit(20).all()
         total_chamados_abertos = db.session.query(func.count(Problema.id)).filter(
-            Problema.status.in_(['Aberto', 'Em análise', 'Em manutenção'])
+            Problema.status.in_(['Aberto', 'Em atendimento', 'Em análise', 'Em manutenção'])
         ).scalar()
     except Exception:
         app.logger.exception('Falha ao carregar chamados do Help Desk no dashboard.')

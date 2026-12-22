@@ -281,10 +281,48 @@ def enqueue_issue(issue, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
         "parecer_tecnico": issue.parecer_tecnico,
         "local_incidente": issue.local_incidente,
         "data_resolucao": issue.data_resolucao,
+        "tecnico": issue.tecnico,
+        "data_inicio": issue.data_inicio,
     }
     queue = SyncQueue(queue_path)
     try:
         queue.enqueue("problema", str(issue.id), "upsert", payload)
+    finally:
+        queue.close()
+
+
+def enqueue_issue_progress(entry, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
+    payload = {
+        "colegio_id": os.getenv("COLEGIO_ID"),
+        "source_id": str(entry.id),
+        "problema_source_id": str(entry.problema_id),
+        "tipo": entry.tipo,
+        "texto": entry.texto,
+        "usuario": entry.usuario,
+        "data": entry.data,
+    }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("problema_andamento", str(entry.id), "upsert", payload)
+    finally:
+        queue.close()
+
+
+def enqueue_issue_part(part, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
+    payload = {
+        "colegio_id": os.getenv("COLEGIO_ID"),
+        "source_id": str(part.id),
+        "problema_source_id": str(part.problema_id),
+        "produto_source_id": str(part.produto_id) if part.produto_id else None,
+        "descricao": part.descricao,
+        "quantidade": part.quantidade,
+        "custo_unitario": part.custo_unitario,
+        "usuario": part.usuario,
+        "data": part.data,
+    }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("problema_peca", str(part.id), "upsert", payload)
     finally:
         queue.close()
 

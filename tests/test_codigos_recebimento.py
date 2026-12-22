@@ -70,5 +70,12 @@ class NotasDeEntradaTests(unittest.TestCase):
         self.assertIn('OK', r.stdout)
 
 
+class ManutencaoTests(unittest.TestCase):
+    def test_chamados_fila_atendimento_pecas_e_reabertura_em_banco_temporario(self):
+        r = subprocess.run([sys.executable, os.path.join(RAIZ, 'tests', 'cenario_manutencao.py')], capture_output=True, text=True, cwd=RAIZ, timeout=240)
+        self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-2500:])
+        self.assertIn('OK', r.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()

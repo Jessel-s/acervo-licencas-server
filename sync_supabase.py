@@ -28,6 +28,8 @@ SYNC_ORDER = (
     "sessao_uso",
     "historico",
     "problema",
+    "problema_andamento",
+    "problema_peca",
     "agendamento",
     "almox_endereco",
     "almox_fornecedor",

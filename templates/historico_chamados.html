@@ -6,16 +6,23 @@
 {% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
 {% call filtros(url_for('maintenance.historico_chamados')) %}
     {{ f_periodo(data_inicio, data_fim) }}
-    {{ f_select(None, 'Todos os status', [('Aberto', 'Abertos (Na Fila)'), ('Resolvido', 'Resolvidos')], coluna=7) }}
+    {{ f_select(None, 'Todos os status', [('Aberto', 'Na fila'), ('Em atendimento', 'Em atendimento'), ('Resolvido', 'Resolvidos')], coluna=8) }}
     {{ f_busca('', 'Buscar ativo, local, defeito ou parecer...') }}
     {{ f_acoes(url_for('maintenance.historico_chamados')) }}
 {% endcall %}
 
+<div class="alx-resumo">
+    <span><strong>{{ resumo.total }}</strong> chamado(s) no período</span>
+    <span><strong class="alx-pos">{{ resumo.resolvidos }}</strong> resolvido(s)</span>
+    <span><strong class="alx-neg">{{ resumo.abertos }}</strong> em aberto</span>
+    <span>Tempo médio para resolver: <strong>{{ resumo.tma }}</strong></span>
+</div>
 {% include '_aviso_limite.html' %}
 <div class="table-container">
     <table class="table dataTable nowrap" id="tabelaHistChamados" style="width: 100%;">
             <thead>
                 <tr>
+                    <th>Chamado</th>
                     <th>Data</th>
                     <th>Ativo / Patrimônio</th>
                     <th>Localização</th>
@@ -29,6 +36,7 @@
             <tbody>
                 {% for p in problemas %}
                 <tr>
+                    <td><a href="{{ url_for('maintenance.ver_chamado', problema_id=p.id) }}" style="color: var(--primary); font-weight: 800; text-decoration: none;">#{{ p.id }}</a></td>
                     <td data-sort="{{ p['data_registro'] }}">{{ p['data_formatada'] }}</td>
                     <td>
                         {% if p['notebook_id'] %}
@@ -57,8 +65,10 @@
                     <td>
                         {% if p['status'] == 'Resolvido' %}
                             <span class="status-badge status-disponivel">Resolvido</span>
+                        {% elif p['status'] == 'Em atendimento' %}
+                            <span class="status-badge status-em-uso">Em atendimento</span>
                         {% else %}
-                            <span class="status-badge status-inativo">Aberto</span>
+                            <span class="status-badge status-inativo">Na fila</span>
                         {% endif %}
                     </td>
                 </tr>
@@ -74,7 +84,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     var table = $('#tabelaHistChamados').DataTable({
         "language": { "url": "{{ url_for('static', filename='datatables-pt-BR.json') }}" },
-        "order": [[0, "desc"]], // Ordena pela data mais recente
+        "order": [[1, "desc"]], // Ordena pela data mais recente
         "pageLength": 25,
         "scrollX": true,
         "dom": "<'d-flex justify-between align-center'B>tr<'d-flex justify-between align-center'lip>",
@@ -96,7 +106,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             doc.pageMargins = [20, 30, 20, 30];
                             doc.defaultStyle.alignment = 'left';
                             doc.styles.tableHeader.alignment = 'left';
-                            doc.content[1].table.widths = ['auto', 'auto', 'auto', 'auto', '*', 'auto', '*', 'auto'];
+                            doc.content[1].table.widths = ['auto', 'auto', 'auto', 'auto', 'auto', '*', 'auto', '*', 'auto'];
                         }
                     }
                 ]

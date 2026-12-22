@@ -21,7 +21,10 @@ CREATE TABLE agendamentos (id INTEGER PRIMARY KEY, solicitante TEXT, data_uso TE
     data_criacao TEXT, registrado_por TEXT, codigo_reserva TEXT);
 CREATE TABLE problemas (id INTEGER PRIMARY KEY, notebook_id TEXT, tipo_problema TEXT, descricao TEXT,
     data_registro TEXT, responsavel TEXT, status TEXT, prioridade TEXT, categoria TEXT, parecer_tecnico TEXT,
-    local_incidente TEXT, data_resolucao TEXT);
+    local_incidente TEXT, data_resolucao TEXT, tecnico TEXT, data_inicio TEXT);
+CREATE TABLE problema_andamentos (id INTEGER PRIMARY KEY, problema_id INTEGER, tipo TEXT, texto TEXT, usuario TEXT, data TEXT);
+CREATE TABLE problema_pecas (id INTEGER PRIMARY KEY, problema_id INTEGER, produto_id INTEGER, descricao TEXT, quantidade INTEGER,
+    custo_unitario REAL, usuario TEXT, data TEXT);
 CREATE TABLE usuarios (id INTEGER PRIMARY KEY, username TEXT, password TEXT, perm_movimentacao INTEGER,
     perm_cadastro INTEGER, perm_config INTEGER, perm_kiosk INTEGER, perm_chamados INTEGER, perm_ajuda INTEGER,
     perm_almoxarifado INTEGER, last_login TEXT);
@@ -56,7 +59,7 @@ def criar_banco(path, numero_b=2, problema_ativo="A1"):
     conn.execute("INSERT INTO historico VALUES (1, 'A1', 'Cadastro', 'u', '2026-01-01', 'o', '-')")
     conn.execute("INSERT INTO configuracoes_sistema VALUES ('totem_fixado', '0')")
     conn.execute("INSERT INTO usuarios VALUES (1, 'admin', 'hash', 1, 1, 1, 1, 1, 1, 1, NULL)")
-    conn.execute("INSERT INTO problemas VALUES (1, ?, 't', 'd', '2026-01-01', 'r', 'Aberto', 'Alta', 'c', '', '', NULL)",
+    conn.execute("INSERT INTO problemas VALUES (1, ?, 't', 'd', '2026-01-01', 'r', 'Aberto', 'Alta', 'c', '', '', NULL, NULL, NULL)",
                  (problema_ativo,))
     conn.commit()
     conn.close()

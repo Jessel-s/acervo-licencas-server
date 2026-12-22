@@ -1280,12 +1280,14 @@ body:not(.dark-mode) input[type="datetime-local"] {
 .flex-row { display: flex; gap: 15px; flex-wrap: wrap; max-width: 100%; }
 .flex-col { flex: 1; min-width: 200px; max-width: 100%; box-sizing: border-box; }
 
-    /* MELHORIA PARA TABLETS (10 polegadas) */
+/* MELHORIA PARA TABLETS (10 polegadas): empilha as colunas do quadro de chamados */
+@media (max-width: 1100px) {
     .kanban-board {
-        flex-direction: column; /* Empilha as colunas */
+        flex-direction: column;
         height: auto; /* Remove a altura fixa para permitir rolagem vertical */
     }
-    .kanban-col { max-width: 100%; } /* Permite que a coluna ocupe a tela toda */
+    .kanban-col { max-width: 100%; }
+}
 .agenda-item { background: var(--bg-card); border: 1px solid var(--border-color); border-left: 5px solid var(--primary); padding: 15px; margin-bottom: 10px; border-radius: 6px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; }
 .agenda-date { font-weight: 800; color: var(--text-main); font-size: 1.1rem; }
 .btn-cancel { color: #dc3545; text-decoration: none; font-size: 0.8rem; border: 1px solid #dc3545; padding: 2px 8px; border-radius: 4px; }

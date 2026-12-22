@@ -53,6 +53,33 @@ class Problema(db.Model):
     parecer_tecnico: Mapped[str] = mapped_column(Text, nullable=True)
     local_incidente: Mapped[str] = mapped_column(String, default='NÃO INFORMADO')
     data_resolucao: Mapped[str] = mapped_column(Text, nullable=True)
+    tecnico: Mapped[str] = mapped_column(String, nullable=True)        # quem assumiu o atendimento
+    data_inicio: Mapped[str] = mapped_column(Text, nullable=True)      # quando o atendimento comecou
+
+
+class ProblemaAndamento(db.Model):
+    """Linha do tempo do chamado: abertura, inicio, notas, pecas, resolucao e reabertura. So se acrescenta, nunca se altera."""
+    __tablename__ = 'problema_andamentos'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    problema_id: Mapped[int] = mapped_column(ForeignKey('problemas.id', ondelete='CASCADE'), nullable=False)
+    tipo: Mapped[str] = mapped_column(String, nullable=False, default='Nota')   # Abertura | Início | Nota | Peça | Resolução | Reabertura
+    texto: Mapped[str] = mapped_column(Text, nullable=True)
+    usuario: Mapped[str] = mapped_column(String, nullable=True)
+    data: Mapped[str] = mapped_column(Text, default=lambda: datetime.now().isoformat(timespec='seconds'))
+
+
+class ProblemaPeca(db.Model):
+    """Peca ou custo lancado no chamado. Com produto_id baixa o estoque do Almoxarifado; sem ele e um custo avulso."""
+    __tablename__ = 'problema_pecas'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    problema_id: Mapped[int] = mapped_column(ForeignKey('problemas.id', ondelete='CASCADE'), nullable=False)
+    produto_id: Mapped[int] = mapped_column(Integer, nullable=True)           # almox_produtos.id (sem FK: o custo fica mesmo se o produto sair do catalogo)
+    descricao: Mapped[str] = mapped_column(String, nullable=False)
+    quantidade: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    custo_unitario: Mapped[float] = mapped_column(Float, nullable=True, default=0.0)
+    usuario: Mapped[str] = mapped_column(String, nullable=True)
+    data: Mapped[str] = mapped_column(Text, default=lambda: datetime.now().isoformat(timespec='seconds'))
+
 
 class Usuario(db.Model):
     __tablename__ = 'usuarios'

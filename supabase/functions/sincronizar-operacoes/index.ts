@@ -10,6 +10,8 @@ const entityTables: Record<string, string> = {
   sessao_uso: "sessoes_uso",
   historico: "historico",
   problema: "problemas",
+  problema_andamento: "problema_andamentos",
+  problema_peca: "problema_pecas",
   agendamento: "agendamentos",
   almox_endereco: "almox_enderecos",
   almox_produto: "almox_produtos",

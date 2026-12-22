@@ -39,7 +39,7 @@ class RestoreSupabaseTests(unittest.TestCase):
     def test_recreates_missing_sqlite_schema_during_restore(self):
         with tempfile.TemporaryDirectory() as directory:
             database_path = Path(directory) / "restored.db"
-            rows = {"ativos": [], "configuracoes_sistema": [], "sessoes_uso": [], "historico": [], "problemas": [], "agendamentos": [], "almox_enderecos": [], "almox_inventarios": [], "almox_inventario_itens": [], "almox_produto_codigos": [], "almox_fornecedores": [], "almox_recebimentos": [], "almox_recebimento_itens": [], "almox_produtos": [], "almox_movimentacoes": []}
+            rows = {"ativos": [], "configuracoes_sistema": [], "sessoes_uso": [], "historico": [], "problemas": [], "problema_andamentos": [], "problema_pecas": [], "agendamentos": [], "almox_enderecos": [], "almox_inventarios": [], "almox_inventario_itens": [], "almox_produto_codigos": [], "almox_fornecedores": [], "almox_recebimentos": [], "almox_recebimento_itens": [], "almox_produtos": [], "almox_movimentacoes": []}
 
             restore_to_sqlite(rows, database_path)
 

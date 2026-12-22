@@ -37,7 +37,73 @@
     
     .k-user { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
     .k-avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; box-shadow: 0 2px 5px rgba(59, 130, 246, 0.3); }
+    .k-atraso { background: rgba(239,68,68,.12); color: #dc2626; border: 1px solid rgba(239,68,68,.3); }
+    .k-card a.k-link { color: inherit; text-decoration: none; }
+    .kanban-board { height: calc(100vh - 260px); min-height: 420px; }
+    .kanban-col { min-width: 300px; max-width: none; }
+    @media (max-width: 1100px) { .kanban-board { flex-direction: column; height: auto; overflow: visible; } .kanban-col { min-width: 0; } .kanban-scroll { max-height: 70vh; } }
 </style>
+{% macro cartao(prob, coluna) %}
+<div class="k-card prio-{{ prob.get('prioridade') or 'Normal' }}"{% if coluna == 'feito' %} style="opacity: 0.88;"{% endif %} data-search="{{ prob.get('local_incidente', '')|lower }} {{ prob.get('notebook_id') or '' }} {{ prob.get('tipo_problema', '')|lower }} {{ prob.get('responsavel', '')|lower }} {{ prob.get('tecnico') or '' }}">
+    <div class="k-top">
+        <a class="k-link" href="{{ url_for('maintenance.ver_chamado', problema_id=prob['id']) }}"><span class="k-id">#TKT-{{ prob['id'] }}</span></a>
+        <span class="k-date"><span class="material-icons-round" style="font-size: 14px;">{{ 'check_circle' if coluna == 'feito' else 'schedule' }}</span> {{ (prob.get('data_formatada') or '')[:10] }}{% if prob.get('dias_aberto') is not none %} · {{ prob['dias_aberto'] }}d{% endif %}</span>
+    </div>
+    <a class="k-link" href="{{ url_for('maintenance.ver_chamado', problema_id=prob['id']) }}"><div class="k-title">{{ prob['tipo_problema'] }}</div></a>
+    {% if coluna == 'feito' %}
+    <div style="background: rgba(16, 185, 129, 0.1); border-left: 3px solid var(--success); padding: 8px 12px; border-radius: 4px; margin-bottom: 12px;">
+        <span style="font-size: 0.82rem; color: var(--text-main); line-height: 1.4;">{{ prob.get('parecer_tecnico') or 'Resolvido sem parecer detalhado.' }}</span>
+    </div>
+    {% else %}
+    <div class="k-desc">{{ prob['descricao'] }}</div>
+    {% endif %}
+    <div class="k-location">
+        <span class="material-icons-round" style="font-size: 16px; color: var(--text-muted);">place</span>
+        <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">{{ prob.get('local_incidente') or 'NÃO INFORMADO' }}</span>
+        {% if prob['notebook_id'] %}
+            <span style="color: var(--border-soft); margin: 0 4px;">|</span>
+            <span class="material-icons-round" style="font-size: 16px; color: var(--primary);">devices</span>
+            <a href="{{ url_for('inventory.historico', notebook_id=prob.get('notebook_id')) }}" style="font-size: 0.8rem; color: var(--primary); font-weight: 800; text-decoration: none;">{{ prob.get('notebook_id') }}</a>
+        {% endif %}
+    </div>
+    <div class="k-footer">
+        <div class="k-tags">
+            <span class="k-tag" style="background: #eef2f3; color: var(--text-muted); border: 1px solid var(--border-soft);">{{ prob.get('categoria') or 'HARDWARE' }}</span>
+            {% if prob['prioridade'] == 'Crítica' %}<span class="k-tag" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3);">CRÍTICA</span>
+            {% elif prob['prioridade'] == 'Alta' %}<span class="k-tag" style="background: rgba(245, 158, 11, 0.15); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.3);">ALTA</span>{% endif %}
+            {% if prob.get('atrasado') %}<span class="k-tag k-atraso">ATRASADO</span>{% endif %}
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+            <div class="k-user" title="{{ 'Técnico: ' ~ prob['tecnico'] if prob.get('tecnico') else 'Aberto por: ' ~ (prob.get('responsavel') or '') }}">
+                <div class="k-avatar">{{ ((prob.get('tecnico') or prob.get('responsavel') or '?')[0])|upper }}</div>
+            </div>
+            {% if coluna == 'fila' %}
+            <form method="POST" action="{{ url_for('maintenance.assumir_chamado', problema_id=prob['id']) }}" style="margin: 0;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary btn-sm" title="Assumir este chamado" style="padding: 5px 10px;"><span class="material-icons-round" style="font-size: 17px;">play_arrow</span> Assumir</button></form>
+            {% elif coluna == 'atendimento' and session['perm_cadastro'] %}
+            <button type="button" class="btn btn-success btn-sm" title="Resolver chamado" onclick="resolverChamado('{{ prob['id'] }}', '{{ prob.get('notebook_id') or prob.get('local_incidente') or 'Geral' }}')" style="padding: 5px 10px;"><span class="material-icons-round" style="font-size: 17px;">check</span> Resolver</button>
+            {% endif %}
+        </div>
+    </div>
+    {% if coluna == 'atendimento' and session['perm_cadastro'] %}
+    <form id="form_resolver_{{ prob['id'] }}" action="{{ url_for('maintenance.resolver_problema', problema_id=prob['id']) }}" method="POST" style="display:none;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="parecer_tecnico" id="parecer_{{ prob['id'] }}"></form>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro coluna(titulo, icone, cor, itens, tipo, vazio) %}
+<div class="kanban-col">
+    <div class="kanban-header">
+        <span style="display: flex; align-items: center; gap: 8px;"><span class="material-icons-round" style="color: {{ cor }};">{{ icone }}</span> {{ titulo }}</span>
+        <span class="badge" style="background: {{ cor }}; color: #fff; font-size: 1rem; padding: 4px 10px;">{{ itens|length }}</span>
+    </div>
+    <div class="kanban-scroll">
+        {% for prob in itens %}{{ cartao(prob, tipo) }}{% else %}
+        <div style="text-align: center; color: var(--text-muted); padding: 30px 10px; border: 2px dashed var(--border-soft); border-radius: 12px; margin-top: 10px;"><p style="margin: 0; font-weight: 600;">{{ vazio }}</p></div>
+        {% endfor %}
+    </div>
+</div>
+{% endmacro %}
 
 {% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
 <div class="table-toolbar filtros-padrao">
@@ -53,115 +119,9 @@
 </div>
 
 <div class="kanban-board">
-    <!-- COLUNA 1: ABERTOS (FILA) -->
-    <div class="kanban-col">
-        <div class="kanban-header">
-            <span style="display: flex; align-items: center; gap: 8px;">
-                <span class="material-icons-round" style="color: var(--warning);">pending_actions</span> Na Fila (Backlog)
-            </span>
-            <span class="badge" style="background: var(--warning); color: #000; font-size: 1rem; padding: 4px 10px;">{{ abertos|length }}</span>
-        </div>
-        <div class="kanban-scroll">
-            {% for prob in abertos %}
-            <div class="k-card prio-{{ prob.get('prioridade') or 'Normal' }}" data-search="{{ prob.get('local_incidente', '')|lower }} {{ prob.get('notebook_id', '')|lower }} {{ prob.get('tipo_problema', '')|lower }} {{ prob.get('descricao', '')|lower }} {{ prob.get('responsavel', '')|lower }}">
-                <div class="k-top">
-                    <span class="k-id">#TKT-{{ prob['id'] }}</span>
-                    <span class="k-date"><span class="material-icons-round" style="font-size: 14px;">schedule</span> {{ prob.get('data_formatada', '')[:10] }}</span>
-                </div>
-                
-                <div class="k-title">{{ prob['tipo_problema'] }}</div>
-                <div class="k-desc">{{ prob['descricao'] }}</div>
-                
-                <div class="k-location">
-                    <span class="material-icons-round" style="font-size: 16px; color: var(--text-muted);">place</span>
-                    <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">{{ prob.get('local_incidente') or 'NÃO INFORMADO' }}</span>
-                    
-                    {% if prob['notebook_id'] %}
-                        <span style="color: var(--border-soft); margin: 0 4px;">|</span>
-                        <span class="material-icons-round" style="font-size: 16px; color: var(--primary);">devices</span>
-                        <a href="{{ url_for('inventory.historico', notebook_id=prob.get('notebook_id')) }}" style="font-size: 0.8rem; color: var(--primary); font-weight: 800; text-decoration: none;">{{ prob.get('notebook_id') }}</a>
-                    {% endif %}
-                </div>
-
-                <div class="k-footer">
-                    <div class="k-tags">
-                        <span class="k-tag" style="background: #eef2f3; color: var(--text-muted); border: 1px solid var(--border-soft);">{{ prob.get('categoria') or 'HARDWARE' }}</span>
-                        {% if prob['prioridade'] == 'Crítica' %}
-                            <span class="k-tag" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3);">🔥 CRÍTICA</span>
-                        {% elif prob['prioridade'] == 'Alta' %}
-                            <span class="k-tag" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3);">⚠️ ALTA</span>
-                        {% endif %}
-                    </div>
-                    
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <div class="k-user" title="Aberto por: {{ prob.get('responsavel') }}">
-                            <div class="k-avatar">{{ prob.get('responsavel', '?')[0]|upper }}</div>
-                        </div>
-                        
-                        {% if session['perm_cadastro'] %}
-                        <button type="button" class="btn btn-success btn-sm" title="Resolver Chamado" onclick="resolverChamado('{{ prob.get('id') }}', '{{ prob.get('notebook_id') or prob.get('local_incidente') or 'Geral' }}')" style="padding: 6px; border-radius: 6px;">
-                            <span class="material-icons-round" style="font-size: 18px;">check</span>
-                        </button>
-                        {% endif %}
-                    </div>
-                </div>
-                
-                {% if session['perm_cadastro'] %}
-                <form id="form_resolver_{{ prob.get('id') }}" action="{{ url_for('maintenance.resolver_problema', problema_id=prob.get('id')) }}" method="POST" style="display:none;">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="parecer_tecnico" id="parecer_{{ prob.get('id') }}">
-                </form>
-                {% endif %}
-            </div>
-            {% else %}
-            <div style="text-align: center; color: var(--text-muted); padding: 30px 10px; border: 2px dashed var(--border-soft); border-radius: 12px; margin-top: 10px;">
-                <span class="material-icons-round" style="font-size: 3rem; opacity: 0.5; margin-bottom: 10px;">celebration</span>
-                <p style="margin: 0; font-weight: 600;">Fila limpa!</p>
-                <p style="margin: 5px 0 0 0; font-size: 0.85rem; opacity: 0.8;">Nenhum chamado pendente.</p>
-            </div>
-            {% endfor %}
-        </div>
-    </div>
-
-    <!-- COLUNA 2: RESOLVIDOS (REPAROS CONCLUÍDOS) -->
-    <div class="kanban-col">
-        <div class="kanban-header">
-            <span style="display: flex; align-items: center; gap: 8px;">
-                <span class="material-icons-round" style="color: var(--success);">task_alt</span> Concluídos
-            </span>
-            <span class="badge" style="background: var(--success); color: #fff; font-size: 1rem; padding: 4px 10px;">{{ resolvidos|length }}</span>
-        </div>
-        <div class="kanban-scroll">
-            {% for prob in resolvidos %}
-            <div class="k-card prio-{{ prob['prioridade'] or 'Normal' }}" style="opacity: 0.85;" data-search="{{ prob.get('local_incidente', '')|lower }} {{ prob.get('notebook_id', '')|lower }} {{ prob.get('tipo_problema', '')|lower }} {{ prob.get('descricao', '')|lower }} {{ prob.get('responsavel', '')|lower }} {{ prob.get('parecer_tecnico', '')|lower }}">
-                <div class="k-top">
-                    <span class="k-id" style="text-decoration: line-through;">#TKT-{{ prob['id'] }}</span>
-                    <span class="k-date"><span class="material-icons-round" style="font-size: 14px; color: var(--success);">check_circle</span> {{ prob.get('data_formatada', '')[:10] }}</span>
-                </div>
-                
-                <div class="k-title" style="color: var(--text-muted);">{{ prob['tipo_problema'] }}</div>
-                
-                <div style="background: rgba(16, 185, 129, 0.1); border-left: 3px solid var(--success); padding: 8px 12px; border-radius: 4px; margin-bottom: 15px;">
-                    <span style="display: block; font-size: 0.75rem; color: var(--success); font-weight: 800; text-transform: uppercase; margin-bottom: 4px;">Parecer Técnico</span>
-                    <span style="font-size: 0.85rem; color: var(--text-main); line-height: 1.4;">{{ prob.get('parecer_tecnico') or 'Resolvido sem parecer detalhado.' }}</span>
-                </div>
-
-                <div class="k-footer">
-                    <div class="k-tags">
-                        <span class="k-tag" style="background: #eef2f3; color: var(--text-muted); border: 1px solid var(--border-soft);">{{ prob.get('categoria') or 'HARDWARE' }}</span>
-                    </div>
-                    <div class="k-user" title="Fechado por: {{ prob.get('responsavel') }}">
-                        <div class="k-avatar" style="background: rgba(16, 185, 129, 0.2); color: var(--success);">{{ prob.get('responsavel', '?')[0]|upper }}</div>
-                    </div>
-                </div>
-            </div>
-            {% else %}
-            <div style="text-align: center; color: var(--text-muted); padding: 30px 10px;">
-                <p style="margin: 0; font-size: 0.9rem;">Nenhum chamado concluído.</p>
-            </div>
-            {% endfor %}
-        </div>
-    </div>
+    {{ coluna('Na fila', 'pending_actions', 'var(--warning)', abertos, 'fila', 'Fila limpa. Nenhum chamado esperando.') }}
+    {{ coluna('Em atendimento', 'build_circle', 'var(--primary)', atendimento, 'atendimento', 'Ninguém está atendendo agora.') }}
+    {{ coluna('Resolvidos (30 dias)', 'task_alt', 'var(--success)', resolvidos, 'feito', 'Nenhum chamado resolvido nos últimos 30 dias.') }}
 </div>
 
 <script>

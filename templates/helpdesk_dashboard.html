@@ -41,6 +41,25 @@
     </div>
 </div>
 
+<div class="dashboard-grid section-gap">
+    <a class="card card-colored c-blue" href="{{ url_for('maintenance.problemas') }}" style="text-decoration: none;">
+        <div class="card-icon"><span class="material-icons-round">build_circle</span></div>
+        <div class="card-content"><h3>Em atendimento</h3><div class="card-value">{{ em_atendimento }}</div></div>
+    </a>
+    <a class="card card-colored c-red" href="{{ url_for('maintenance.problemas') }}" style="text-decoration: none;">
+        <div class="card-icon"><span class="material-icons-round">alarm</span></div>
+        <div class="card-content"><h3>Atrasados (+{{ dias_atraso }} dias)</h3><div class="card-value">{{ atrasados }}</div></div>
+    </a>
+    <div class="card card-colored c-green">
+        <div class="card-icon"><span class="material-icons-round">timer</span></div>
+        <div class="card-content"><h3>Tempo médio para resolver (90 dias)</h3><div class="card-value" style="font-size: 1.6rem;">{{ tma }}</div></div>
+    </div>
+    <div class="card card-colored c-blue">
+        <div class="card-icon"><span class="material-icons-round">payments</span></div>
+        <div class="card-content"><h3>Custo de peças (30 dias)</h3><div class="card-value" style="font-size: 1.6rem;">{{ custo_30|brl }}</div></div>
+    </div>
+</div>
+
 <!-- Sessão de Gráficos -->
 <div class="dashboard-grid section-gap" style="grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));">
     
@@ -68,6 +87,22 @@
 
 </div>
 
+<div class="dashboard-grid section-gap" style="grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));">
+    <div class="card">
+        <h3 class="card-header" style="border-bottom: none;">Chamados nos últimos 6 meses</h3>
+        <canvas id="chartTendencia" height="140"></canvas>
+    </div>
+    <div class="card">
+        <h3 class="card-header" style="border-bottom: none;">Ativos que mais quebram (180 dias)</h3>
+        {% for m in mais_quebram %}
+        <a href="{{ url_for('inventory.historico', notebook_id=m.ativo) }}" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--border-soft); text-decoration: none; color: inherit;">
+            <span><strong>{{ m.ativo }}</strong> <span style="color: var(--text-muted); font-size: .85rem;">{{ m.modelo }}</span></span>
+            <span class="perm-tag">{{ m.qtd }} chamados</span>
+        </a>
+        {% else %}<p style="color: var(--text-muted); font-style: italic;">Nenhum ativo com mais de um chamado no período.</p>{% endfor %}
+    </div>
+</div>
+
 <!-- Fila de Atendimento (Recentes) -->
 <div class="card">
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
@@ -86,6 +121,7 @@
                     <th>Categoria</th>
                     <th>Prioridade</th>
                     <th>Defeito</th>
+                    <th>Situação</th>
                 </tr>
             </thead>
             <tbody>
@@ -111,12 +147,13 @@
                         {% endif %}
                     </td>
                     <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                        <strong>{{ p['tipo_problema'] }}</strong>
+                        <a href="{{ url_for('maintenance.ver_chamado', problema_id=p['id']) }}" style="color: inherit; text-decoration: none;"><strong>{{ p['tipo_problema'] }}</strong></a>
                     </td>
+                    <td>{{ 'Na fila' if p['status'] == 'Aberto' else p['status'] }}</td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                    <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">
                         Nenhum chamado aberto na fila no momento.
                     </td>
                 </tr>
@@ -177,5 +214,17 @@
         options: { cutout: '65%', plugins: { legend: { position: 'bottom' } } }
     });
     {% endif %}
+
+    new Chart(document.getElementById('chartTendencia').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: [{% for t in tendencia %}'{{ t.mes }}',{% endfor %}],
+            datasets: [
+                { label: 'Abertos', data: [{% for t in tendencia %}{{ t.abertos }},{% endfor %}], backgroundColor: corAmarelo },
+                { label: 'Resolvidos', data: [{% for t in tendencia %}{{ t.resolvidos }},{% endfor %}], backgroundColor: corVerde }
+            ]
+        },
+        options: { plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
 </script>
 {% endblock %}

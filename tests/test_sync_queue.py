@@ -165,6 +165,8 @@ class SyncQueueTests(unittest.TestCase):
             parecer_tecnico = None
             local_incidente = "SETOR"
             data_resolucao = None
+            tecnico = None
+            data_inicio = None
 
         with tempfile.TemporaryDirectory() as directory:
             queue_path = str(Path(directory) / "sync_queue.db")

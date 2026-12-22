@@ -34,6 +34,9 @@ INDICES_DE_DESEMPENHO = [
     ('ix_almox_inv_itens_inv', 'almox_inventario_itens', ['inventario_id']),
     ('ix_almox_inv_itens_prod', 'almox_inventario_itens', ['produto_id']),
     ('ix_almox_codigos_produto', 'almox_produto_codigos', ['produto_id']),
+    ('ix_problema_andamentos_problema', 'problema_andamentos', ['problema_id']),
+    ('ix_problema_pecas_problema', 'problema_pecas', ['problema_id']),
+    ('ix_problemas_status', 'problemas', ['status']),
     ('ix_almox_rec_itens_rec', 'almox_recebimento_itens', ['recebimento_id']),
     ('ix_almox_rec_itens_prod', 'almox_recebimento_itens', ['produto_id']),
 ]
@@ -65,6 +68,7 @@ MIGRACOES = [
     ('Almoxarifado: índices do inventário por contagem', _criar_indices_de_desempenho),
     ('Almoxarifado: índice dos códigos de barras por produto', _criar_indices_de_desempenho),
     ('Almoxarifado: índices do recebimento por nota fiscal', _criar_indices_de_desempenho),
+    ('Manutenção: índices dos andamentos, peças e situação dos chamados', _criar_indices_de_desempenho),
 ]
 
 PREFIXO_BACKUP = 'antes_da_atualizacao_'

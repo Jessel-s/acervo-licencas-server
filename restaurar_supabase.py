@@ -22,6 +22,8 @@ RESTORE_TABLES = (
     "sessoes_uso",
     "historico",
     "problemas",
+    "problema_andamentos",
+    "problema_pecas",
     "agendamentos",
     "almox_enderecos",
     "almox_fornecedores",
@@ -40,7 +42,9 @@ TABLE_COLUMNS = {
     "usuarios": "source_id, username, password, perm_movimentacao, perm_cadastro, perm_config, perm_kiosk, perm_chamados, perm_ajuda, perm_almoxarifado, last_login",
     "sessoes_uso": "source_id, turma, professor, programa, data_inicio, quantidade_notebooks, observacoes, previsao_devolucao, usuario_movimentacao",
     "historico": "source_id, id_etiqueta, acao, usuario_movimentacao, responsavel, data, obs",
-    "problemas": "source_id, ativo_id, tipo_problema, descricao, data_registro, responsavel, status, prioridade, categoria, parecer_tecnico, local_incidente, data_resolucao",
+    "problemas": "source_id, ativo_id, tipo_problema, descricao, data_registro, responsavel, status, prioridade, categoria, parecer_tecnico, local_incidente, data_resolucao, tecnico, data_inicio",
+    "problema_andamentos": "source_id, problema_source_id, tipo, texto, usuario, data",
+    "problema_pecas": "source_id, problema_source_id, produto_source_id, descricao, quantidade, custo_unitario, usuario, data",
     "agendamentos": "source_id, solicitante, data_uso, periodo, quantidade, finalidade, itens_reservados, horario_retirada, horario_devolucao, data_devolucao, status, data_criacao, registrado_por, codigo_reserva",
     "almox_enderecos": "source_id, codigo, deposito, corredor, prateleira, nivel, posicao, descricao, ativo",
     "almox_fornecedores": "source_id, nome, documento, contato, telefone, email, observacao, ativo",
@@ -75,7 +79,16 @@ CREATE TABLE IF NOT EXISTS problemas (
     id INTEGER PRIMARY KEY AUTOINCREMENT, notebook_id TEXT REFERENCES notebooks(id) ON DELETE CASCADE,
     tipo_problema TEXT, descricao TEXT, data_registro TEXT NOT NULL, responsavel TEXT, status TEXT,
     prioridade TEXT NOT NULL DEFAULT 'Normal', categoria TEXT NOT NULL DEFAULT 'Hardware',
-    parecer_tecnico TEXT, local_incidente TEXT NOT NULL DEFAULT 'NÃO INFORMADO', data_resolucao TEXT
+    parecer_tecnico TEXT, local_incidente TEXT NOT NULL DEFAULT 'NÃO INFORMADO', data_resolucao TEXT,
+    tecnico TEXT, data_inicio TEXT
+);
+CREATE TABLE IF NOT EXISTS problema_andamentos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, problema_id INTEGER NOT NULL REFERENCES problemas(id) ON DELETE CASCADE,
+    tipo TEXT NOT NULL DEFAULT 'Nota', texto TEXT, usuario TEXT, data TEXT
+);
+CREATE TABLE IF NOT EXISTS problema_pecas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, problema_id INTEGER NOT NULL REFERENCES problemas(id) ON DELETE CASCADE,
+    produto_id INTEGER, descricao TEXT NOT NULL, quantidade INTEGER NOT NULL DEFAULT 1, custo_unitario REAL, usuario TEXT, data TEXT
 );
 CREATE TABLE IF NOT EXISTS historico (
     id INTEGER PRIMARY KEY AUTOINCREMENT, id_etiqueta TEXT, acao TEXT, usuario_movimentacao TEXT,
@@ -192,7 +205,7 @@ def local_database_has_operational_data(database_path=SQLITE_PATH):
         return False
     connection = sqlite3.connect(database_path)
     try:
-        for table in ("notebooks", "sessoes_uso", "historico", "problemas", "agendamentos", "almox_enderecos", "almox_produtos", "almox_produto_codigos", "almox_movimentacoes", "almox_inventarios", "almox_recebimentos", "almox_fornecedores", "usuarios"):
+        for table in ("notebooks", "sessoes_uso", "historico", "problemas", "problema_andamentos", "problema_pecas", "agendamentos", "almox_enderecos", "almox_produtos", "almox_produto_codigos", "almox_movimentacoes", "almox_inventarios", "almox_recebimentos", "almox_fornecedores", "usuarios"):
             try:
                 if connection.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone():
                     return True
@@ -240,9 +253,20 @@ def restore_to_sqlite(rows, database_path=SQLITE_PATH):
             "INSERT INTO historico (id, id_etiqueta, acao, usuario_movimentacao, responsavel, data, obs) VALUES (CAST(:source_id AS INTEGER), :id_etiqueta, :acao, :usuario_movimentacao, :responsavel, :data, :obs)",
             rows["historico"],
         )
+        for linha in rows["problemas"]:   # nuvem antiga sem as colunas novas: chamado sem tecnico
+            linha.setdefault("tecnico", None)
+            linha.setdefault("data_inicio", None)
         connection.executemany(
-            "INSERT INTO problemas (id, notebook_id, tipo_problema, descricao, data_registro, responsavel, status, prioridade, categoria, parecer_tecnico, local_incidente, data_resolucao) VALUES (CAST(:source_id AS INTEGER), :ativo_id, :tipo_problema, :descricao, :data_registro, :responsavel, :status, :prioridade, :categoria, :parecer_tecnico, :local_incidente, :data_resolucao)",
+            "INSERT INTO problemas (id, notebook_id, tipo_problema, descricao, data_registro, responsavel, status, prioridade, categoria, parecer_tecnico, local_incidente, data_resolucao, tecnico, data_inicio) VALUES (CAST(:source_id AS INTEGER), :ativo_id, :tipo_problema, :descricao, :data_registro, :responsavel, :status, :prioridade, :categoria, :parecer_tecnico, :local_incidente, :data_resolucao, :tecnico, :data_inicio)",
             rows["problemas"],
+        )
+        connection.executemany(
+            "INSERT INTO problema_andamentos (id, problema_id, tipo, texto, usuario, data) VALUES (CAST(:source_id AS INTEGER), CAST(:problema_source_id AS INTEGER), :tipo, :texto, :usuario, :data)",
+            rows["problema_andamentos"],
+        )
+        connection.executemany(
+            "INSERT INTO problema_pecas (id, problema_id, produto_id, descricao, quantidade, custo_unitario, usuario, data) VALUES (CAST(:source_id AS INTEGER), CAST(:problema_source_id AS INTEGER), CAST(:produto_source_id AS INTEGER), :descricao, :quantidade, :custo_unitario, :usuario, :data)",
+            rows["problema_pecas"],
         )
         for linha in rows["agendamentos"]:   # nuvem antiga sem a coluna nova: reserva vale no mesmo dia
             linha.setdefault("data_devolucao", None)

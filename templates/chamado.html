@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Chamado #{{ p.id }}{% endblock %}
+
+{% block content %}
+{% set cor_prio = {'Crítica': 'zero', 'Alta': 'low', 'Normal': 'info', 'Baixa': 'ok'} %}
+{% set cor_status = {'Aberto': 'low', 'Em atendimento': 'info', 'Resolvido': 'ok'} %}
+{% set icone = {'Abertura': 'flag', 'Início': 'play_circle', 'Nota': 'sticky_note_2', 'Peça': 'memory', 'Resolução': 'task_alt', 'Reabertura': 'replay'} %}
+
+<div class="alx-atalhos">
+    <a class="btn btn-outline" href="{{ url_for('maintenance.problemas') }}"><span class="material-icons-round">arrow_back</span> Painel de chamados</a>
+    {% if p.status == 'Aberto' %}
+    <form method="POST" action="{{ url_for('maintenance.assumir_chamado', problema_id=p.id) }}" style="margin: 0;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="ficha">
+        <button class="btn btn-primary" type="submit"><span class="material-icons-round">play_arrow</span> Assumir chamado</button></form>
+    {% endif %}
+    {% if not encerrado and session['perm_cadastro'] %}
+    <button class="btn btn-success" type="button" onclick="resolver()"><span class="material-icons-round">task_alt</span> Resolver</button>
+    <form id="formResolver" method="POST" action="{{ url_for('maintenance.resolver_problema', problema_id=p.id) }}" style="display: none;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="ficha"><input type="hidden" name="parecer_tecnico" id="parecerFicha"></form>
+    {% endif %}
+    {% if encerrado %}
+    <button class="btn btn-outline" type="button" onclick="reabrir()"><span class="material-icons-round">replay</span> Reabrir</button>
+    <form id="formReabrir" method="POST" action="{{ url_for('maintenance.reabrir_chamado', problema_id=p.id) }}" style="display: none;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="motivo" id="motivoReabrir"></form>
+    {% endif %}
+</div>
+
+<div class="alx-ficha">
+    <div>
+        <div class="card">
+            <div class="alx-ficha-topo">
+                <div>
+                    <div class="alx-ficha-titulo">{{ p.tipo_problema }}</div>
+                    <div class="alx-ficha-sku">Chamado #{{ p.id }} · {{ p.categoria }} · {{ p.local_incidente or 'NÃO INFORMADO' }}</div>
+                    <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
+                        <span class="alx-chip alx-chip--{{ cor_status.get(p.status, 'info') }}">{{ p.status }}</span>
+                        <span class="alx-chip alx-chip--{{ cor_prio.get(p.prioridade, 'info') }}">Prioridade {{ p.prioridade }}</span>
+                        {% if atrasado %}<span class="alx-chip alx-chip--zero">Atrasado (mais de {{ dias_atraso }} dias)</span>{% endif %}
+                    </div>
+                </div>
+                <div class="alx-saldo"><span>{{ 'Tempo até resolver' if encerrado else 'Aberto há' }}</span><strong style="font-size: 1.8rem;">{{ tempo_total }}</strong></div>
+            </div>
+            <p style="margin: 1rem 0 0; line-height: 1.5;">{{ p.descricao }}</p>
+            <dl class="alx-dados">
+                <div class="alx-dado"><dt>Aberto por</dt><dd>{{ p.responsavel or '—' }} · {{ aberto_em }}</dd></div>
+                <div class="alx-dado"><dt>Técnico</dt><dd>{{ p.tecnico or 'Ninguém assumiu ainda' }}</dd></div>
+                {% if inicio_em %}<div class="alx-dado"><dt>Início do atendimento</dt><dd>{{ inicio_em }}{% if tempo_espera %} (esperou {{ tempo_espera }}){% endif %}</dd></div>{% endif %}
+                {% if encerrado %}<div class="alx-dado"><dt>Resolvido em</dt><dd>{{ resolvido_em }}</dd></div>{% endif %}
+                <div class="alx-dado"><dt>Ativo</dt><dd>{% if ativo %}<a href="{{ url_for('inventory.historico', notebook_id=ativo.id) }}" style="color: var(--info); text-decoration: none; font-weight: 800;">{{ ativo.id }}</a> · {{ ativo.tipo }} {{ ativo.modelo or '' }}<div style="font-size: .75rem; color: var(--text-muted);">Situação: {{ ativo.status }}</div>{% else %}Sem vínculo (chamado geral){% endif %}</dd></div>
+            </dl>
+            {% if encerrado and p.parecer_tecnico %}
+            <div style="background: rgba(16, 185, 129, 0.1); border-left: 3px solid var(--success); padding: 10px 14px; border-radius: 4px; margin-top: 1rem;"><strong style="font-size: .72rem; color: var(--success); text-transform: uppercase;">Parecer técnico</strong><div>{{ p.parecer_tecnico }}</div></div>
+            {% endif %}
+        </div>
+
+        <div class="card alx-secao">
+            <h3><span class="material-icons-round" style="color: var(--primary);">timeline</span> Andamento</h3>
+            {% if not encerrado %}
+            <form method="POST" action="{{ url_for('maintenance.anotar_chamado', problema_id=p.id) }}" class="form-container" style="margin-bottom: 1rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-row" style="align-items: flex-end;">
+                    <div class="form-group" style="flex: 1;"><label>Registrar andamento</label><input type="text" name="texto" maxlength="1000" required placeholder="Ex: peça pedida ao fornecedor, aguardando chegada..." style="width: 100%; box-sizing: border-box;"></div>
+                    <div class="form-group"><button type="submit" class="btn btn-primary">Registrar</button></div>
+                </div>
+            </form>
+            {% endif %}
+            {% for item in andamentos %}{% set a = item.a %}
+            <div style="display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-soft);">
+                <span class="material-icons-round" style="color: var(--primary); flex: none;">{{ icone.get(a.tipo, 'circle') }}</span>
+                <div style="flex: 1; min-width: 0;">
+                    <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;"><strong>{{ a.tipo }}</strong><span style="font-size: .75rem; color: var(--text-muted);">{{ item.data }} · {{ a.usuario or '' }}</span></div>
+                    {% if a.texto %}<div style="color: var(--text-muted); font-size: .9rem; word-break: break-word;">{{ a.texto }}</div>{% endif %}
+                </div>
+            </div>
+            {% else %}<div class="alx-vazio">Sem registros de andamento (chamado anterior ao novo controle).</div>{% endfor %}
+        </div>
+    </div>
+
+    <div>
+        <div class="card">
+            <h3 style="margin: 0 0 .75rem; display: flex; align-items: center; gap: 8px;"><span class="material-icons-round" style="color: var(--primary);">memory</span> Peças e custos</h3>
+            {% if pecas %}
+            <table class="table"><tbody>
+                {% for x in pecas %}<tr><td>{{ x.quantidade }}x {{ x.descricao }}{% if x.produto_id %}<div style="font-size: .7rem; color: var(--text-muted);">do almoxarifado</div>{% endif %}</td><td style="text-align: right; white-space: nowrap;">{{ ((x.quantidade or 0) * (x.custo_unitario or 0))|brl }}</td></tr>{% endfor %}
+                <tr><td><strong>Total</strong></td><td style="text-align: right;"><strong>{{ custo_total|brl }}</strong></td></tr>
+            </tbody></table>
+            {% else %}<p style="color: var(--text-muted); margin: 0;">Nenhuma peça lançada.</p>{% endif %}
+            {% if not encerrado %}
+            <form method="POST" action="{{ url_for('maintenance.lancar_peca', problema_id=p.id) }}" style="margin-top: 14px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group"><label>Peça do almoxarifado (baixa o estoque)</label>
+                    <select name="produto_id" id="selPeca" style="width: 100%;" onchange="document.getElementById('avulso').style.display = this.value ? 'none' : 'block'"><option value="">— custo avulso (sem estoque) —</option>{% for x in produtos %}<option value="{{ x.id }}">{{ x.sku }} · {{ x.nome }} ({{ x.quantidade_atual }} em estoque)</option>{% endfor %}</select></div>
+                <div id="avulso" class="form-row">
+                    <div class="form-group" style="flex: 2;"><label>Descrição do custo avulso</label><input type="text" name="descricao" maxlength="120" style="width: 100%; box-sizing: border-box; text-transform: uppercase;"></div>
+                    <div class="form-group" style="flex: 1;"><label>Valor (R$)</label><input type="number" name="custo_unitario" min="0" step="0.01" value="0" style="width: 100%; box-sizing: border-box;"></div>
+                </div>
+                <div class="form-group"><label>Quantidade</label><input type="number" name="quantidade" min="1" value="1" style="width: 100%; box-sizing: border-box;"></div>
+                <button type="submit" class="btn btn-outline" style="width: 100%; justify-content: center;">Lançar peça / custo</button>
+            </form>
+            {% endif %}
+        </div>
+        {% if outros %}
+        <div class="card alx-secao">
+            <h3 style="margin: 0 0 .5rem;"><span class="material-icons-round" style="color: var(--primary);">history</span> Outros chamados deste ativo</h3>
+            {% for item in outros %}{% set o = item.o %}
+            <a href="{{ url_for('maintenance.ver_chamado', problema_id=o.id) }}" style="display: block; padding: 8px 0; border-top: 1px solid var(--border-soft); text-decoration: none; color: inherit;"><strong>#{{ o.id }} · {{ o.tipo_problema }}</strong><div style="font-size: .75rem; color: var(--text-muted);">{{ item.data }} · {{ o.status }}</div></a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function resolver() {
+    Swal.fire({ title: 'Finalizar chamado', html: 'O que foi feito para resolver este chamado?', input: 'textarea', inputPlaceholder: 'Ex: substituição da bateria, formatação, troca de cabo...',
+        showCancelButton: true, confirmButtonText: 'Concluir reparo', cancelButtonText: 'Cancelar', confirmButtonColor: 'var(--success)',
+        preConfirm: (t) => { if (!t || !t.trim()) { Swal.showValidationMessage('Informe o parecer técnico.'); } return t; }
+    }).then((r) => { if (r.isConfirmed) { document.getElementById('parecerFicha').value = r.value; document.getElementById('formResolver').submit(); } });
+}
+function reabrir() {
+    Swal.fire({ title: 'Reabrir chamado', html: 'Por que o chamado precisa ser reaberto?', input: 'textarea', showCancelButton: true, confirmButtonText: 'Reabrir', cancelButtonText: 'Cancelar',
+        preConfirm: (t) => { if (!t || !t.trim()) { Swal.showValidationMessage('Informe o motivo.'); } return t; }
+    }).then((r) => { if (r.isConfirmed) { document.getElementById('motivoReabrir').value = r.value; document.getElementById('formReabrir').submit(); } });
+}
+</script>
+{% endblock %}

@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='design-v2.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='kiosk-popups.css') }}">
-    {% if request.endpoint and request.endpoint.startswith('storeroom') %}<link rel="stylesheet" href="{{ url_for('static', filename='almoxarifado.css') }}">{% endif %}
+    {% if request.endpoint and (request.endpoint.startswith('storeroom') or request.endpoint.startswith('maintenance')) %}<link rel="stylesheet" href="{{ url_for('static', filename='almoxarifado.css') }}">{% endif %}
     {% if request.args.get('kiosk') %}<link rel="stylesheet" href="{{ url_for('static', filename='totem-v3.css') }}">{% endif %}
     <link href="{{ url_for('static', filename='vendor/fonts/plex.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='vendor/fonts/inter.css') }}" rel="stylesheet">
