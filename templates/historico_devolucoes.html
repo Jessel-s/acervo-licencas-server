@@ -24,7 +24,8 @@
         {{ f_acoes(url_for('movements.historico_devolucoes')) }}
     {% endcall %}
 
-    <div class="table-container history-table">
+    {% include '_aviso_limite.html' %}
+<div class="table-container history-table">
         <table id="tabelaDevolucoes" class="table" style="width:100%; min-width: 700px;">
             <thead>
                 <tr>

@@ -4,11 +4,14 @@ Cada acao (saida, devolucao, cadastro, edicao, exclusao, manutencao, reserva...)
 `historico` com: quem registrou (operador), com quem ficou (responsavel), quando e os detalhes.
 """
 from bisect import bisect_right
-from datetime import datetime
+from types import SimpleNamespace
+from datetime import datetime, timedelta
 
 from flask import session
 
 from availability import parse_datetime_value
+from sqlalchemy import func
+
 from models import db, Historico, SessaoUso
 
 ACAO_SAIDA = 'Saída/Empréstimo'
@@ -34,12 +37,31 @@ def _formatar(momento, com_segundos=False):
     return momento.strftime('%d/%m/%Y %H:%M:%S' if com_segundos else '%d/%m/%Y %H:%M')
 
 
+def previsoes_de_devolucao(ids_equipamentos):
+    """{id do equipamento: previsao de devolucao} para equipamentos que estao fora (ultima saida de cada um)."""
+    ids = sorted(set(ids_equipamentos))
+    if not ids:
+        return {}
+    ultimas = []
+    for inicio in range(0, len(ids), LOTE_SQLITE):
+        lote = ids[inicio:inicio + LOTE_SQLITE]
+        ultimas += db.session.query(Historico.id_etiqueta, func.max(Historico.data)).filter(
+            Historico.acao == ACAO_SAIDA, Historico.id_etiqueta.in_(lote)).group_by(Historico.id_etiqueta).all()
+    saidas = [SimpleNamespace(id=etiqueta, data=data) for etiqueta, data in ultimas]
+    return _previsoes_das_saidas(saidas)
+
+
 def _previsoes_das_saidas(saidas):
     """{id do registro: previsao de devolucao} ligando cada saida a sua sessao de uso (mesmo instante)."""
     if not saidas:
         return {}
     sessoes = []
-    for sessao in SessaoUso.query.filter(SessaoUso.previsao_devolucao.isnot(None)).all():
+    # So as sessoes a partir do dia da saida mais antiga (a sessao nasce junto com a saida).
+    momentos = [m for m in (parse_datetime_value(s.data) for s in saidas) if m]
+    consulta = SessaoUso.query.filter(SessaoUso.previsao_devolucao.isnot(None))
+    if momentos:
+        consulta = consulta.filter(SessaoUso.data_inicio >= (min(momentos) - timedelta(days=1)).strftime('%Y-%m-%d'))
+    for sessao in consulta.all():
         inicio, previsao = parse_datetime_value(sessao.data_inicio), parse_datetime_value(sessao.previsao_devolucao)
         if inicio and previsao:
             sessoes.append((inicio, previsao))

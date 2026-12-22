@@ -36,6 +36,16 @@ def filtrar_por_dias(query, coluna, data_inicio, data_fim):
     return query
 
 
+LIMITE_LINHAS = 2000   # linhas por tela de historico; acima disso pede-se para refinar o periodo
+
+
+def limitar_linhas(query, limite=LIMITE_LINHAS):
+    """Executa a consulta (ja ordenada, mais recentes primeiro) trazendo no maximo `limite` linhas.
+    Devolve (linhas, atingiu_o_limite). Evita telas de centenas de MB quando o historico cresce."""
+    linhas = query.limit(limite + 1).all()
+    return linhas[:limite], len(linhas) > limite
+
+
 def schedule_start(data_uso, hora_inicio):
     """Build the requested schedule start datetime."""
     hours, minutes = (int(part) for part in hora_inicio.split(':'))

@@ -16,9 +16,36 @@ from datetime import datetime
 
 from sqlalchemy import create_engine, inspect, text
 
+# Índices que deixam as telas rápidas com muitos registros: (nome, tabela, colunas).
+# Só aceleram consultas; não mudam nenhum dado. Instalação nova recebe junto com as tabelas (models.py);
+# banco existente recebe no passo de migração abaixo.
+INDICES_DE_DESEMPENHO = [
+    ('ix_historico_data', 'historico', ['data']),
+    ('ix_historico_etiqueta_data', 'historico', ['id_etiqueta', 'data']),
+    ('ix_historico_acao_data', 'historico', ['acao', 'data']),
+    ('ix_agendamentos_data_status', 'agendamentos', ['data_uso', 'status']),
+    ('ix_sessoes_uso_data', 'sessoes_uso', ['data_inicio']),
+    ('ix_problemas_data', 'problemas', ['data_registro']),
+    ('ix_problemas_notebook', 'problemas', ['notebook_id']),
+    ('ix_almox_mov_data', 'almox_movimentacoes', ['data_movimentacao']),
+    ('ix_notebooks_status', 'notebooks', ['status']),
+]
+
+
+def _criar_indices_de_desempenho(con):
+    for nome, tabela, colunas in INDICES_DE_DESEMPENHO:
+        existentes = {r[1] for r in con.execute(text(f'PRAGMA table_info("{tabela}")'))}
+        if not set(colunas) <= existentes:   # tabela ou coluna ausente: nada a acelerar
+            continue
+        lista = ', '.join(f'"{c}"' for c in colunas)
+        con.execute(text(f'CREATE INDEX IF NOT EXISTS "{nome}" ON "{tabela}" ({lista})'))
+
+
 # Passos numerados de migração, na ordem. Cada item: (descrição, função que recebe a conexão).
 # Para criar um novo: acrescente no FIM da lista; nunca altere nem reordene os antigos.
-MIGRACOES = []
+MIGRACOES = [
+    ('Índices de desempenho (telas rápidas com muitos registros)', _criar_indices_de_desempenho),
+]
 
 PREFIXO_BACKUP = 'antes_da_atualizacao_'
 MANTER_BACKUPS_DE_ATUALIZACAO = 10

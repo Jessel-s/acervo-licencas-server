@@ -4,7 +4,7 @@ from sqlalchemy import func, and_
 
 from models import db, SessaoUso, Historico, Agendamento, Ativo
 from auth import login_required, permission_required
-from availability import data_fim_do_agendamento, filtrar_por_dias
+from availability import LIMITE_LINHAS, data_fim_do_agendamento, filtrar_por_dias, limitar_linhas
 from utils import trigger_iot_relay
 from sync_queue import enqueue_asset, enqueue_booking, enqueue_history, enqueue_session
 
@@ -93,7 +93,7 @@ def sessoes():
             (SessaoUso.observacoes.like(busca_like))
         )
         
-    sessoes_brutas = query.order_by(SessaoUso.data_inicio.desc()).all()
+    sessoes_brutas, limite_atingido = limitar_linhas(query.order_by(SessaoUso.data_inicio.desc()))
     sessoes_lista = []
     for row in sessoes_brutas:
         try:
@@ -102,7 +102,8 @@ def sessoes():
             row.SessaoUso.data_formatada = str(row.SessaoUso.data_inicio or '')
         row.SessaoUso.lista_itens = row.lista_itens
         sessoes_lista.append(row.SessaoUso)
-    return render_template('sessoes.html', sessoes=sessoes_lista, data_inicio=data_inicio, data_fim=data_fim, filtro_busca=busca)
+    return render_template('sessoes.html', sessoes=sessoes_lista, data_inicio=data_inicio, data_fim=data_fim, filtro_busca=busca,
+                           limite_atingido=limite_atingido, limite_linhas=LIMITE_LINHAS)
 
 @movements_bp.route('/sessoes/registrar', methods=('GET', 'POST'))
 @permission_required('perm_movimentacao')
@@ -498,7 +499,7 @@ def historico_devolucoes():
             (Historico.obs.like(busca_like))
         )
         
-    devolucoes_brutas = query.order_by(Historico.data.desc()).all()
+    devolucoes_brutas, limite_atingido = limitar_linhas(query.order_by(Historico.data.desc()))
     devolucoes = []
     for row in devolucoes_brutas:
         historico = row.Historico
@@ -531,4 +532,5 @@ def historico_devolucoes():
                            devolucoes=devolucoes,
                            data_inicio=data_inicio,
                            data_fim=data_fim,
-                           filtro_busca=busca)
+                           filtro_busca=busca,
+                           limite_atingido=limite_atingido, limite_linhas=LIMITE_LINHAS)

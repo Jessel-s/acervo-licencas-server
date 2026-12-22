@@ -6,7 +6,7 @@ import logging
 from models import db, Problema, Ativo, Historico
 from auth import login_required, permission_required
 from auditoria import novo_registro
-from availability import filtrar_por_dias, formatar_data_hora, parse_datetime_value
+from availability import LIMITE_LINHAS, filtrar_por_dias, formatar_data_hora, limitar_linhas, parse_datetime_value
 from sync_queue import enqueue_asset, enqueue_history, enqueue_issue
 
 maintenance_bp = Blueprint('maintenance', __name__)
@@ -258,7 +258,7 @@ def historico_chamados():
     
     query = filtrar_por_dias(query, Problema.data_registro, data_inicio, data_fim)
         
-    chamados_brutos = query.order_by(Problema.data_registro.desc()).all()
+    chamados_brutos, limite_atingido = limitar_linhas(query.order_by(Problema.data_registro.desc()))
     
     chamados_processados = []
     for row in chamados_brutos:
@@ -283,4 +283,5 @@ def historico_chamados():
         problema.tempo_atendimento = tempo_str
         chamados_processados.append(problema)
         
-    return render_template('historico_chamados.html', problemas=chamados_processados, data_inicio=data_inicio, data_fim=data_fim)
+    return render_template('historico_chamados.html', problemas=chamados_processados, data_inicio=data_inicio, data_fim=data_fim,
+                           limite_atingido=limite_atingido, limite_linhas=LIMITE_LINHAS)

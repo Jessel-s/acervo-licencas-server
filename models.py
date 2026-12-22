@@ -1,5 +1,5 @@
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import Integer, String, Text, ForeignKey, DateTime, Float, Boolean
+from sqlalchemy import Integer, String, Text, ForeignKey, DateTime, Float, Boolean, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime
 
@@ -116,3 +116,15 @@ class AlmoxMovimentacao(db.Model):
     destino_id: Mapped[str] = mapped_column(String, nullable=True)
     data_movimentacao: Mapped[str] = mapped_column(Text, default=lambda: datetime.now().isoformat())
     observacao: Mapped[str] = mapped_column(Text, nullable=True)
+
+
+# Índices de desempenho (lista única em banco_local.py). Aqui entram no desenho das tabelas, para a
+# instalação nova já nascer com eles; o banco existente recebe pela migração de banco_local.py.
+def _declarar_indices():
+    from banco_local import INDICES_DE_DESEMPENHO
+    for nome, tabela, colunas in INDICES_DE_DESEMPENHO:
+        t = db.metadata.tables[tabela]
+        Index(nome, *[t.c[c] for c in colunas])
+
+
+_declarar_indices()

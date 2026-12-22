@@ -13,6 +13,7 @@ from sqlalchemy import exc, func, or_
 from models import db, Notebook, Historico, Problema
 from auth import login_required, permission_required
 from auditoria import montar_linhas, novo_registro
+from availability import LIMITE_LINHAS, limitar_linhas
 from sync_queue import enqueue_asset, enqueue_asset_removed, enqueue_history
 
 inventory_bp = Blueprint('inventory', __name__)
@@ -559,7 +560,9 @@ def historico_geral():
         query = query.filter(or_(Historico.id_etiqueta.like(busca_like), Historico.usuario_movimentacao.like(busca_like),
                                  Historico.responsavel.like(busca_like), Historico.obs.like(busca_like)))
 
-    history_records = montar_linhas(query.order_by(Historico.data.desc()).all())
+    registros, limite_atingido = limitar_linhas(query.order_by(Historico.data.desc()))
+    history_records = montar_linhas(registros)
     acoes_db = [row.acao for row in db.session.query(Historico.acao).distinct().order_by(Historico.acao)]
     
-    return render_template('historico_geral.html', history=history_records, data_inicio=data_inicio, data_fim=data_fim, filtro_acao=acao_filtro, filtro_busca=busca, acoes=acoes_db)
+    return render_template('historico_geral.html', history=history_records, data_inicio=data_inicio, data_fim=data_fim, filtro_acao=acao_filtro, filtro_busca=busca, acoes=acoes_db,
+                           limite_atingido=limite_atingido, limite_linhas=LIMITE_LINHAS)

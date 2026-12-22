@@ -48,7 +48,7 @@ class BancoLocalTests(unittest.TestCase):
             c.close()
 
     def _banco_antigo(self):
-        preparar_banco(self.caminho, metadata_v1(), self.backups)
+        preparar_banco(self.caminho, metadata_v1(), self.backups, migracoes=[])  # banco "de antes" das migracoes
         c = sqlite3.connect(self.caminho)
         c.execute("INSERT INTO ativos (id, modelo) VALUES ('00001', 'Dell')")
         c.commit()
@@ -163,3 +163,40 @@ class ColunaDataDevolucaoTests(unittest.TestCase):
             finally:
                 con.close()
             self.assertEqual(linha, [('ANA', None)])
+
+
+class IndicesDeDesempenhoTests(unittest.TestCase):
+    def test_banco_existente_recebe_os_indices_com_backup_e_sem_perder_dados(self):
+        import tempfile
+        import banco_local
+        from models import db
+        pasta = tempfile.mkdtemp()
+        caminho = os.path.join(pasta, 'p.db')
+        backups = os.path.join(pasta, 'backups')
+        # banco "antigo": tabelas dos modelos sem os indices e sem a migracao aplicada
+        c = sqlite3.connect(caminho)
+        c.execute('CREATE TABLE historico (id INTEGER PRIMARY KEY, id_etiqueta TEXT, acao TEXT, usuario_movimentacao TEXT, responsavel TEXT, data TEXT, obs TEXT)')
+        c.execute("INSERT INTO historico (id_etiqueta, acao, data) VALUES ('00001', 'Cadastro', '2026-01-01')")
+        c.commit(); c.close()
+        resumo = banco_local.preparar_banco(caminho, db.metadata, backups)
+        self.assertEqual(resumo['acao'], 'atualizado')
+        self.assertTrue(os.path.isfile(resumo['backup']))
+        c = sqlite3.connect(caminho)
+        nomes = {r[1] for r in c.execute("PRAGMA index_list(historico)")}
+        self.assertIn('ix_historico_data', nomes)
+        self.assertEqual(c.execute('SELECT COUNT(*) FROM historico').fetchone()[0], 1)
+        c.close()
+        # segunda vez: nada a fazer
+        self.assertEqual(banco_local.preparar_banco(caminho, db.metadata, backups)['acao'], 'nada')
+
+    def test_instalacao_nova_ja_nasce_com_os_indices(self):
+        import tempfile
+        import banco_local
+        from models import db
+        pasta = tempfile.mkdtemp()
+        caminho = os.path.join(pasta, 'n.db')
+        banco_local.preparar_banco(caminho, db.metadata, os.path.join(pasta, 'b'))
+        c = sqlite3.connect(caminho)
+        for nome, tabela, _ in banco_local.INDICES_DE_DESEMPENHO:
+            self.assertIn(nome, {r[1] for r in c.execute(f'PRAGMA index_list({tabela})')}, nome)
+        c.close()

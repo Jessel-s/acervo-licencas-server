@@ -35,8 +35,9 @@ from settings import settings_bp # Importa o novo Blueprint de Configurações
 from storeroom import storeroom_bp # Importa o Blueprint de Almoxarifado
 from models import db, Ativo, Historico, SessaoUso, Agendamento, AlmoxProduto, Problema, ConfiguracaoSistema, Usuario # Importação já existe
 from utils import trigger_iot_relay
+from auditoria import previsoes_de_devolucao
 from availability import (
-    data_fim_do_agendamento, formatar_data_br, is_available_after_return, parse_datetime_value,
+    LIMITE_LINHAS, data_fim_do_agendamento, formatar_data_br, limitar_linhas, is_available_after_return, parse_datetime_value,
     montar_momento, periodo_do_agendamento, periodos_se_sobrepoem, schedule_start,
 )
 from backup import create_database_backup
@@ -867,34 +868,12 @@ def api_disponibilidade():
         # A saída e seus itens são gravados em linhas separadas. Como os
         # timestamps podem diferir por microssegundos, não usamos igualdade
         # exata para relacionar a sessão ao histórico.
-        historicos_ativos = db.session.query(Historico).join(
-            Ativo, Ativo.id == Historico.id_etiqueta
-        ).filter(
-            Ativo.status == 'Em uso', Historico.acao == 'Saída/Empréstimo'
-        ).all()
-        sessoes_com_previsao = SessaoUso.query.filter(
-            SessaoUso.previsao_devolucao != None
-        ).all()
-        previsao_em_uso = {}
-        for historico in historicos_ativos:
-            data_historico = parse_datetime_value(historico.data)
-            sessoes_proximas = [
-                sessao for sessao in sessoes_com_previsao
-                if data_historico and parse_datetime_value(sessao.data_inicio)
-                and 0 <= (data_historico - parse_datetime_value(sessao.data_inicio)).total_seconds() <= 10
-            ]
-            if sessoes_proximas:
-                sessao = min(
-                    sessoes_proximas,
-                    key=lambda item: abs(
-                        (data_historico - parse_datetime_value(item.data_inicio)).total_seconds()
-                    )
-                )
-                previsao = parse_datetime_value(sessao.previsao_devolucao)
-                if previsao:
-                    previsao_em_uso[historico.id_etiqueta] = previsao
+        # So interessa a ULTIMA saida de cada equipamento que esta "Em uso" (uma consulta agrupada, com indice),
+        # ligada a sua sessao de uso por proximidade de horario (auditoria.previsoes_de_devolucao).
+        ids_em_uso = [nb.id for nb in notebooks if nb.status == 'Em uso']
+        previsao_em_uso = previsoes_de_devolucao(ids_em_uso)
 
-        blocked_ids = []
+        blocked_ids = set()
 
         pedido_ini = montar_momento(data_uso, req_inicio)
         pedido_fim = montar_momento(data_fim_req, req_fim)
@@ -907,7 +886,7 @@ def api_disponibilidade():
                 # Tolerância: pode haver sobreposição de até 10 minutos entre reservas
                 # (se uma termina às 12:00, a outra pode começar às 11:50 e o equipamento aparece livre).
                 if periodos_se_sobrepoem(pedido_ini, pedido_fim, periodo[0], periodo[1]):
-                    blocked_ids.extend([x.strip() for x in str(ag.itens_reservados).split(',') if x.strip()])
+                    blocked_ids.update(x.strip() for x in str(ag.itens_reservados).split(',') if x.strip())
 
         resultado = []
         hoje_str = datetime.now().strftime('%Y-%m-%d')
@@ -1287,7 +1266,7 @@ def historico_agendamentos():
         busca_like = f'%{busca}%'
         query = query.filter(or_(Agendamento.solicitante.like(busca_like), Agendamento.finalidade.like(busca_like), Agendamento.codigo_reserva.like(busca_like)))
 
-    agendamentos_brutos = query.order_by(Agendamento.data_uso.desc(), Agendamento.horario_retirada.desc()).all()
+    agendamentos_brutos, limite_atingido = limitar_linhas(query.order_by(Agendamento.data_uso.desc(), Agendamento.horario_retirada.desc()))
 
     agendamentos = []
     for ag in agendamentos_brutos:
@@ -1295,7 +1274,8 @@ def historico_agendamentos():
         except: ag.data_fmt = ag.data_uso
         agendamentos.append(ag)
 
-    return render_template('historico_agendamentos.html', agendamentos=agendamentos, data_inicio=data_inicio, data_fim=data_fim, filtro_busca=busca, filtro_status=status_filtro)
+    return render_template('historico_agendamentos.html', agendamentos=agendamentos, data_inicio=data_inicio, data_fim=data_fim, filtro_busca=busca, filtro_status=status_filtro,
+                           limite_atingido=limite_atingido, limite_linhas=LIMITE_LINHAS)
 
 # --- API IoT (CARRINHO INTELIGENTE) ---
 @app.route('/api/iot/validar_reserva/<string:codigo>')

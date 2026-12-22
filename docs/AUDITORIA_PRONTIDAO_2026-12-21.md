@@ -8,7 +8,7 @@ com critérios explícitos** (abaixo), não uma medida exata. O que não pôde s
 | Área | Nota | Situação |
 |---|---|---|
 | Funcionalidades do dia a dia | 90% | Agendamento, saída/devolução, chamados, almoxarifado, auditoria, totem, relatórios funcionam |
-| Dados, sincronização, backup | 75% | Offline-first, fila com quarentena, restauração, backup local. Falta backup na nuvem (plano Pro) |
+| Dados, sincronização, backup | 80% | Offline-first, fila com quarentena, restauração, backup local. Falta backup na nuvem (plano Pro) |
 | Segurança | 75% | Login com limite de tentativas, CSRF, RLS no Supabase, segredos fora do Git. Faltam CSP completa, certificado, assinatura do .exe |
 | Licença e Central | 80% | Licença offline com carência, Central de clientes pronta. Cobrança ainda manual |
 | Instalação e entrega | 60% | Instalador existe, mas build oficial (PyArmor pago), assinatura, publisher e ensaio em PC limpo estão pendentes |
@@ -60,23 +60,23 @@ Lição: faltava teste que abra as telas com dados reais. Agora existe um (`test
 - Central no ar e com login. 2 clientes ativos (interno e JLEMBALAGEM). Apagar clientes de teste antes de vender.
 
 ## Desempenho com muitos dados (cópia com 5 mil equipamentos, 200 mil registros de auditoria, 30 mil agendamentos e sessões)
-| Tela | Sem índices | Com índices |
-|---|---|---|
-| Sessões | não terminou em vários minutos | 2,8 s |
-| Auditoria (período completo) | 16 s, página de 171 MB | 18 s, 171 MB |
-| Inventário | 3,4 s, 10 MB | 6 s, 10 MB |
-| Devoluções | 4,1 s, 31 MB | 4 s |
-| Agendamentos (histórico) | 3,3 s, 20 MB | 2,9 s |
-| Chamados, almoxarifado, totem, agendamento | menos de 1 s | menos de 1 s |
-| Consulta de disponibilidade (totem) | não terminou | não terminou |
+Resultado depois das correções (commit de desempenho de 21/12/2026):
 
-Causas: (1) falta de índices no banco local (a tela Sessões faz uma busca na auditoria inteira para cada linha);
-(2) as telas devolvem **todas** as linhas de uma vez, sem limite no servidor; (3) a consulta de disponibilidade cruza
-todas as saídas dos equipamentos "Em uso" com todas as sessões (laço dentro de laço).
-Observação: os dados são sintéticos e exageram (um terço dos equipamentos "Em uso"). Um cliente típico leva anos para
-chegar perto disso, mas a lentidão aparece bem antes de 200 mil registros.
-Correção proposta: índices (criados na atualização do banco, com backup), limite de linhas por tela com aviso
-"refine o período", e reescrever a consulta de disponibilidade. **Aguarda autorização** (altera banco local e rotas).
+| Tela | Antes | Depois |
+|---|---|---|
+| Sessões | não terminou em vários minutos | 0,3 s |
+| Auditoria (período completo) | 16 s, página de 171 MB | 0,4 s, 1,7 MB |
+| Devoluções | 4,1 s, 31 MB | 0,1 s |
+| Histórico de agendamentos | 3,3 s, 20 MB | 0,2 s |
+| Chamados | 0,7 s | 0,2 s |
+| Consulta de disponibilidade (totem) | não terminou | 1 s (com 5 mil equipamentos) |
+| Inventário (5 mil equipamentos) | 3,4 s, 10 MB | 3 s na 1ª vez, 0,8 s depois |
+| Almoxarifado, totem, agendamento | menos de 1 s | menos de 1 s |
+
+Correções: índices no banco local (criados na atualização, com backup; 6 s com 200 mil registros), limite de 2.000
+linhas por tela de histórico com aviso para refinar o período, e consulta de disponibilidade reescrita.
+Pendente (baixa prioridade): o Inventário ainda carrega todos os equipamentos de uma vez (rápido até alguns milhares).
+Os dados do teste são sintéticos e exageram (um terço dos equipamentos "Em uso").
 
 ## Não verificado nesta auditoria
 - Uso real no navegador de todas as telas (só testes automáticos e varredura das tabelas com os dados do seu banco).
