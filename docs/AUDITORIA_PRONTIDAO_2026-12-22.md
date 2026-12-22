@@ -78,3 +78,25 @@ Os ganhos são estimativas e não se somam com exatidão.
 - Hardware (impressoras, leitor, fechadura) e o totem em tela cheia.
 - Uso real no navegador de todas as telas e em celular.
 - Instalação em PC limpo e atualização por cima de dados.
+
+
+---
+
+## Posição no fim do dia 22/12/2026 (depois dos pacotes 1, 2, 3, 4 e 12, versão automática e segurança reforçada)
+
+| Área | Início do dia | Agora | O que mudou |
+|---|---|---|---|
+| Funcionalidades do dia a dia | 93% | **96%** | Ficha do ativo, painel "Atenção hoje", inventário com "Com quem", cadastro com sugestões |
+| Dados, sincronização, backup | 82% | **82%** | Sem mudança. Falta Supabase Pro e teste real das tabelas novas |
+| Segurança | 72% | **92%** | Avisos seguros, política de conteúdo, sessão de 12 h, senha de 8, QR com login, auditoria de login/usuários/configurações, funções do Supabase endurecidas |
+| Licença e Central | 80% | **82%** | Cloudflare conferido: DNS, DNSSEC, 2FA e sites no ar |
+| Instalação e entrega | 60% | **68%** | Versões das bibliotecas fixas e versão automática no instalador e no rodapé |
+| Qualidade e testes | 78% | **85%** | 320 testes; testes de tela com banco temporário; testes não sujam mais o banco real |
+| Jurídico e operação comercial | 40% | **40%** | Sem mudança |
+| **Geral (estimativa)** | ~72% | **~78%** | Piloto acompanhado ~92%; venda aberta ~78% |
+
+### O que ainda separa de 100%
+Do lado do código (Claude): limpar dados de teste na nuvem (pacote 10), ensaio automatizado de instalação, manual do usuário final,
+inventário em cartões no celular, rodada D do almoxarifado (lote/validade, requisição, reposição), relatório de contas e serviços.
+Do lado do dono (não é código): ensaio de atualização em PC limpo, testes físicos no PDV, nome da empresa e assinatura do `.exe`,
+PyArmor pago, Supabase Pro, advogado/contrato/LGPD, preço e suporte.
