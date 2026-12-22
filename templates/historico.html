@@ -74,6 +74,46 @@
     </div>
 </div>
 
+<!-- Situação atual e resumo -->
+<div class="ficha-topo">
+    <div class="ficha-situacao ficha-{{ ficha.situacao.cor }}">
+        <span class="material-icons-round">{{ ficha.situacao.icone }}</span>
+        <div>
+            <div class="detail-label">Situação agora</div>
+            <strong>{{ ficha.situacao.titulo }}</strong>
+            {% if ficha.situacao.detalhe %}<div class="ficha-sub">{{ ficha.situacao.detalhe }}</div>{% endif %}
+        </div>
+    </div>
+    <div class="ficha-resumo">
+        <div><strong>{{ ficha.resumo.saidas }}</strong><span>saída(s)</span></div>
+        <div><strong>{{ ficha.resumo.chamados }}</strong><span>chamado(s){% if ficha.resumo.abertos %} · {{ ficha.resumo.abertos }} aberto(s){% endif %}</span></div>
+        <div><strong>{{ ficha.resumo.dias_parado|string|replace('.', ',') }}</strong><span>dia(s) com chamado</span></div>
+        <div><strong>{{ ficha.resumo.custo_pecas|brl }}</strong><span>em peças</span></div>
+    </div>
+</div>
+
+<!-- Linha do tempo -->
+<div class="card" style="margin-bottom: 2rem;">
+    <h3 class="card-header">Linha do tempo</h3>
+    {% if ficha.linha_do_tempo %}
+    <ol class="ficha-tempo">
+        {% for e in ficha.linha_do_tempo[:60] %}
+        <li>
+            <span class="material-icons-round ficha-ponto">{{ e.icone }}</span>
+            <div>
+                <div><strong>{% if e.chamado_id and session['perm_chamados'] %}<a href="{{ url_for('maintenance.ver_chamado', problema_id=e.chamado_id) }}">{{ e.titulo }}</a>{% else %}{{ e.titulo }}{% endif %}</strong>
+                    <span class="ficha-data">{{ e.texto_data }}{% if e.usuario %} · {{ e.usuario }}{% endif %}</span></div>
+                {% if e.detalhe %}<div class="ficha-sub">{{ e.detalhe }}</div>{% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+    {% if ficha.linha_do_tempo|length > 60 %}<p class="ficha-sub">Mostrando os 60 mais recentes de {{ ficha.linha_do_tempo|length }}.</p>{% endif %}
+    {% else %}
+    <p class="ficha-sub">Ainda sem movimentações.</p>
+    {% endif %}
+</div>
+
 <div class="table-container" style="margin-bottom: 2rem;">
     <h3 class="card-header">Histórico de Chamados (Help Desk)</h3>
     <table class="table" id="tabelaProblemas" style="width:100%; min-width: 600px;">
@@ -92,6 +132,8 @@
                 <td>
                     {% if prob.status == 'Aberto' %}
                         <span class="status-badge status-manutencao">Aberto</span>
+                    {% elif prob.status == 'Em atendimento' %}
+                        <span class="status-badge status-em-uso">Em atendimento</span>
                     {% else %}
                         <span class="status-badge status-disponivel">Resolvido</span>
                     {% endif %}
@@ -111,8 +153,8 @@
         </tbody>
     </table>
 </div>
-<div class="table-container">
-    <h3 class="card-header">Logs do Sistema</h3>
+<details class="table-container">
+    <summary class="card-header" style="cursor:pointer;">Registro técnico completo (logs do sistema)</summary>
     <table class="table" id="tabelaLogs" style="width:100%; min-width: 600px;">
         <thead>
             <tr>
@@ -133,7 +175,7 @@
             {% endfor %}
         </tbody>
     </table>
-    </div>
+</details>
 
 <script>
     $(document).ready(function() {

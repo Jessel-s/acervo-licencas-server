@@ -62,6 +62,24 @@
     </div>
 </div>
 
+<section class="panel atencao-hoje">
+    <header class="panel-head"><h3>Atenção hoje</h3></header>
+    {% if atencao %}
+    <ul class="atencao-lista">
+        {% for a in atencao[:8] %}
+        <li><a href="{{ a.link }}" class="atencao-{{ a.cor }}">
+            <span class="material-icons-round">{{ a.icone }}</span>
+            <span><strong>{{ a.titulo }}</strong><small>{{ a.detalhe }}</small></span>
+            <span class="material-icons-round atencao-seta">chevron_right</span>
+        </a></li>
+        {% endfor %}
+    </ul>
+    {% if atencao|length > 8 %}<p class="ficha-sub">e mais {{ atencao|length - 8 }} item(ns).</p>{% endif %}
+    {% else %}
+    <p class="atencao-ok"><span class="material-icons-round">check_circle</span> Tudo em dia: nenhuma devolução atrasada nem chamado parado.</p>
+    {% endif %}
+</section>
+
 <div class="panel-grid">
 <section class="panel">
         <header class="panel-head"><h3>Estado do Parque</h3></header>

@@ -56,6 +56,7 @@
                     <th>Nº Série</th>
                     <th>Localização</th>
                     <th>Status</th>
+                    <th>Com quem</th>
                     <th>Ações</th>
                 </tr>
             </thead>
@@ -84,6 +85,7 @@
                             <span class="status-badge status-inativo">{{ nb.status }}</span>
                         {% endif %}
                     </td>
+                    <td>{{ com_quem.get(nb.id, '-') }}</td>
                     <td>
                         <div class="table-actions">
                             <a href="{{ url_for('inventory.historico', notebook_id=nb.id) }}" title="Histórico">
@@ -115,7 +117,7 @@
         // Inicializa DataTables
         var table = $('#tabelaInventario').DataTable({
             language: { url: "{{ url_for('static', filename='datatables-pt-BR.json') }}" },
-            columnDefs: [ { orderable: false, targets: [0, 7] } ], // Checkbox e Ações não ordenáveis
+            columnDefs: [ { orderable: false, targets: [0, 8] } ], // Checkbox e Ações não ordenáveis
             order: [[1, 'asc']], // Ordena por ID
             "dom": '<"d-flex justify-between align-center"B>lrtip', // Adiciona os Botões de Exportação
             "pageLength": 50,
@@ -131,14 +133,14 @@
                         { 
                             extend: 'excelHtml5', 
                             text: '<span class="material-icons-round" style="color: #10b981;">table_view</span> Excel (.xlsx)', 
-                            exportOptions: { columns: [1,2,3,4,5,6] } // Ignora as colunas de Checkbox(0) e Ações(7)
+                            exportOptions: { columns: [1,2,3,4,5,6,7] } // Ignora as colunas de Checkbox(0) e Ações(8)
                         },
                         { 
                             extend: 'pdfHtml5', 
                             text: '<span class="material-icons-round" style="color: #ef4444;">picture_as_pdf</span> Documento PDF (.pdf)', 
                             orientation: 'landscape', 
                             pageSize: 'A4',
-                            exportOptions: { columns: [1,2,3,4,5,6] }, // Ignora as colunas de Checkbox(0) e Ações(7)
+                            exportOptions: { columns: [1,2,3,4,5,6,7] }, // Ignora as colunas de Checkbox(0) e Ações(8)
                             title: 'Inventário Analítico de Equipamentos',
                             customize: function(doc) {
                                 // Conta quantos equipamentos passaram pelo filtro atual
@@ -148,7 +150,7 @@
                                 doc.styles.tableHeader.fontSize = 10;
                                 doc.pageMargins = [20, 30, 20, 30];
                                 // Ajusta a coluna "Modelo" para esticar e quebrar linha
-                                doc.content[1].table.widths = ['auto', 'auto', '*', 'auto', 'auto', 'auto'];
+                                doc.content[1].table.widths = ['auto', 'auto', '*', 'auto', 'auto', 'auto', 'auto'];
                                 
                                 // RESUMO GERENCIAL NO TOPO
                                 doc.content.splice(1, 0, {

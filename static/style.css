@@ -1540,3 +1540,53 @@ body:not(.kiosk-mode) .content-wrapper .table-std tbody td {
     z-index: 99999;
 }
 .kiosk-btn-voltar:active { transform: scale(0.95); }
+
+/* Ficha do ativo: situação, resumo e linha do tempo */
+.ficha-topo { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; margin-bottom: 1.5rem; }
+.ficha-situacao { display: flex; gap: 14px; align-items: center; padding: 18px 20px; border-radius: 16px; background: var(--bg-card); border: 1px solid var(--border-color); }
+.ficha-situacao > .material-icons-round { font-size: 2rem; padding: 10px; border-radius: 14px; background: rgba(100,116,139,.15); }
+.ficha-situacao strong { font-size: 1.15rem; }
+.ficha-ok > .material-icons-round { color: #16a34a; background: rgba(22,163,74,.14); }
+.ficha-aviso > .material-icons-round { color: #d97706; background: rgba(217,119,6,.16); }
+.ficha-uso > .material-icons-round { color: #2563eb; background: rgba(37,99,235,.14); }
+.ficha-sub { font-size: .85rem; color: var(--text-muted); margin-top: 2px; }
+.ficha-resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
+.ficha-resumo > div { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; }
+.ficha-resumo strong { font-size: 1.4rem; line-height: 1.2; }
+.ficha-resumo span { font-size: .78rem; color: var(--text-muted); }
+.ficha-tempo { list-style: none; margin: 0; padding: 4px 0 0; }
+.ficha-tempo li { display: flex; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--border-color); }
+.ficha-tempo li:last-child { border-bottom: 0; }
+.ficha-ponto { font-size: 1.2rem; color: var(--primary); background: rgba(43,181,196,.14); border-radius: 50%; padding: 6px; height: fit-content; }
+.ficha-data { font-size: .78rem; color: var(--text-muted); margin-left: 8px; }
+@media (max-width: 800px) {
+    .ficha-topo { grid-template-columns: 1fr; }
+    .ficha-resumo { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Painel: Atenção hoje */
+.atencao-hoje { margin-bottom: 1.25rem; }
+.atencao-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .6rem; }
+.atencao-lista a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border-color); text-decoration: none; color: inherit; background: var(--bg-card); }
+.atencao-lista a:hover { border-color: var(--primary); }
+.atencao-lista small { display: block; color: var(--text-muted); font-size: .8rem; }
+.atencao-lista a > .material-icons-round:first-child { padding: 8px; border-radius: 12px; }
+.atencao-perigo > .material-icons-round:first-child { color: #dc2626; background: rgba(220,38,38,.12); }
+.atencao-aviso > .material-icons-round:first-child { color: #d97706; background: rgba(217,119,6,.14); }
+.atencao-info > .material-icons-round:first-child { color: #2563eb; background: rgba(37,99,235,.12); }
+.atencao-seta { margin-left: auto; color: var(--text-muted); }
+.atencao-ok { display: flex; align-items: center; gap: 8px; margin: 0; color: #16a34a; font-weight: 600; }
+
+/* Inventário no celular: só as colunas que importam */
+@media (max-width: 700px) {
+    #tabelaInventario, .inventory-table .dataTables_scrollHeadInner table { min-width: 0 !important; width: 100% !important; }
+    #tabelaInventario th, #tabelaInventario td, .inventory-table .dataTables_scrollHead th { width: auto !important; padding-left: 6px; padding-right: 6px; font-size: .85rem; }
+    .inventory-table .dataTables_scrollHeadInner { width: 100% !important; }
+    #tabelaInventario .table-actions { gap: 2px; flex-wrap: nowrap; }
+    #tabelaInventario th:nth-child(3), #tabelaInventario td:nth-child(3),
+    #tabelaInventario th:nth-child(5), #tabelaInventario td:nth-child(5),
+    #tabelaInventario th:nth-child(6), #tabelaInventario td:nth-child(6),
+    #tabelaInventario th:nth-child(8), #tabelaInventario td:nth-child(8), .inventory-table .dataTables_scrollHead th:nth-child(8),
+    .inventory-table .dataTables_scrollHead th:nth-child(3), .inventory-table .dataTables_scrollHead th:nth-child(5),
+    .inventory-table .dataTables_scrollHead th:nth-child(6) { display: none; }
+}

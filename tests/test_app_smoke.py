@@ -84,6 +84,27 @@ class AppSmokeTests(unittest.TestCase):
                 resposta = self.client.get(rota, environ_overrides={'REMOTE_ADDR': '127.0.0.1'})
                 self.assertEqual(resposta.status_code, 200, rota)
 
+    def test_telas_do_acervo_mostram_situacao_atencao_e_com_quem(self):
+        from models import Ativo, Historico, db
+        with app.app.app_context():
+            db.session.add(Ativo(id='00009', numero_carrinho=9, tipo='Tablet', modelo='IPAD', status='Em uso', localizacao='SALA 1'))
+            db.session.add(Historico(id_etiqueta='00009', acao='Saída/Empréstimo', usuario_movimentacao='admin', responsavel='MARIA', obs='x'))
+            db.session.commit()
+        with self.client.session_transaction() as session:
+            session.update({'user_id': 1, 'username': 'admin', 'perm_movimentacao': 1, 'perm_cadastro': 1, 'perm_config': 1,
+                            'perm_chamados': 1, 'perm_almoxarifado': 1, 'modules': {'helpdesk': True, 'storeroom': True}})
+        ficha = self.client.get('/historico/00009', environ_overrides={'REMOTE_ADDR': '127.0.0.1'})
+        self.assertEqual(ficha.status_code, 200)
+        self.assertIn('Com MARIA', ficha.get_data(as_text=True))
+        self.assertIn('Linha do tempo', ficha.get_data(as_text=True))
+        inv = self.client.get('/inventario', environ_overrides={'REMOTE_ADDR': '127.0.0.1'})
+        self.assertIn('MARIA', inv.get_data(as_text=True))
+        painel = self.client.get('/', environ_overrides={'REMOTE_ADDR': '127.0.0.1'})
+        self.assertIn('Atenção hoje', painel.get_data(as_text=True))
+        cad = self.client.get('/cadastro', environ_overrides={'REMOTE_ADDR': '127.0.0.1'})
+        self.assertIn('<option value="TABLET">', cad.get_data(as_text=True))
+        self.assertIn('<option value="SALA 1">', cad.get_data(as_text=True))
+
     def test_availability_api_returns_items_for_authenticated_user(self):
         with self.client.session_transaction() as session:
             session.update({

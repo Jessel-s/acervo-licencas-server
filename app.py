@@ -762,7 +762,28 @@ def dashboard():
         except Exception as e:
             app.logger.error(f"Erro ao buscar KPIs do Almoxarifado no Dashboard: {e}")
 
+    # "Atencao hoje": o que precisa de uma acao agora (so leitura, usa os dados ja calculados acima)
+    atencao = []
+    for item in lista_em_uso:
+        if item.get('alerta_atraso'):
+            atencao.append({'icone': 'schedule', 'cor': 'perigo', 'titulo': f"{item['id']} com {item.get('professor') or 'responsável não informado'}",
+                            'detalhe': f"Devolução em atraso ({item.get('tempo_decorrido')} fora)", 'link': url_for('inventory.historico', notebook_id=item['id'])})
+    if session.get('perm_chamados'):
+        for ch in chamados_abertos:
+            ini = None
+            try:
+                ini = datetime.fromisoformat(str(ch.data_registro)) if ch.data_registro else None
+            except (ValueError, TypeError):
+                pass
+            if ini and (agora - ini).days >= 3:
+                atencao.append({'icone': 'build', 'cor': 'aviso', 'titulo': f"Chamado #{ch.id} há {(agora - ini).days} dias",
+                                'detalhe': f"{ch.notebook_id or 'Sem ativo'} · {ch.tipo_problema or 'sem tipo'} ({ch.status})", 'link': url_for('maintenance.ver_chamado', problema_id=ch.id)})
+    if agendamentos_hoje:
+        atencao.append({'icone': 'event', 'cor': 'info', 'titulo': f"{len(agendamentos_hoje)} reserva(s) para hoje",
+                        'detalhe': 'Ainda não retiradas', 'link': url_for('historico_agendamentos') if 'historico_agendamentos' in app.view_functions else '#'})
+
     return render_template('dashboard.html',
+                           atencao=atencao,
                            total=total,
                            disponiveis=disponiveis,
                            em_uso=em_uso,

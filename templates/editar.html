@@ -3,6 +3,8 @@
 {% block page_title %}Editar Ativo{% endblock %}
 
 {% block content %}
+<datalist id="listaTipos">{% for t in tipos_usados %}<option value="{{ t }}">{% endfor %}</datalist>
+<datalist id="listaLocais">{% for l in locais_usados %}<option value="{{ l }}">{% endfor %}</datalist>
 <div class="d-flex" style="justify-content: center;">
     <div class="form-container card" style="max-width: 800px; width: 100%;">
         
@@ -15,7 +17,7 @@
             <div class="form-row">
                 <div class="form-group">
                     <label>Tipo de Ativo</label>
-                    <input type="text" name="tipo" value="{{ notebook['tipo'] }}" required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <input type="text" name="tipo" list="listaTipos" autocomplete="off" value="{{ notebook['tipo'] }}" required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
                 </div>
                 <div class="form-group">
                     <label>Nº de Controle (Opcional)</label>
@@ -37,7 +39,7 @@
 
             <div class="form-group">
                 <label>Localização Atual</label>
-                <input type="text" name="localizacao" value="{{ notebook['localizacao'] }}" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                <input type="text" name="localizacao" list="listaLocais" autocomplete="off" value="{{ notebook['localizacao'] }}" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
             </div>
 
             <div class="form-group">

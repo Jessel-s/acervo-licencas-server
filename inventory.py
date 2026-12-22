@@ -8,7 +8,7 @@ import sys
 import pandas as pd
 from sqlalchemy import exc, func, or_
 
-from models import db, Notebook, Historico, Problema
+from models import db, Notebook, Historico, Problema, ProblemaPeca
 from auth import login_required, permission_required
 from auditoria import montar_linhas, novo_registro
 from availability import LIMITE_LINHAS, limitar_linhas
@@ -69,8 +69,20 @@ def inventario():
 
     # O resultado da query já é uma lista de objetos que se comportam como dicionários.
     notebooks = query.order_by(Notebook.id).all()
-    
-    return render_template('inventario.html', notebooks=notebooks, filtro_patrimonio=patrimonio_filtro, filtro_status=status_filtro)
+
+    # "Com quem": responsavel da ultima saida de cada equipamento que esta fora da prateleira (so leitura)
+    com_quem = {}
+    fora = [nb.id for nb in notebooks if nb.status in ('Em uso', 'Reservado')]
+    if fora:
+        ultimas = db.session.query(Historico.id_etiqueta, func.max(Historico.data).label('ultima')).filter(
+            Historico.acao == 'Saída/Empréstimo', Historico.id_etiqueta.in_(fora)).group_by(Historico.id_etiqueta).subquery()
+        for etiqueta, responsavel in db.session.query(Historico.id_etiqueta, Historico.responsavel).join(
+                ultimas, (Historico.id_etiqueta == ultimas.c.id_etiqueta) & (Historico.data == ultimas.c.ultima)
+        ).filter(Historico.acao == 'Saída/Empréstimo').all():
+            if responsavel and responsavel != '-':
+                com_quem[etiqueta] = responsavel
+
+    return render_template('inventario.html', notebooks=notebooks, com_quem=com_quem, filtro_patrimonio=patrimonio_filtro, filtro_status=status_filtro)
 
 @inventory_bp.route('/cadastro', methods=('GET', 'POST'))
 @permission_required('perm_cadastro')
@@ -125,7 +137,8 @@ def cadastro():
     atual_max = db.session.query(db.func.max(Notebook.numero_carrinho)).scalar()
     sugestao_controle = (atual_max + 1) if atual_max else 1
 
-    return render_template('cadastro.html', sugestao_controle=sugestao_controle)
+    tipos_usados, locais_usados = opcoes_de_cadastro()
+    return render_template('cadastro.html', sugestao_controle=sugestao_controle, tipos_usados=tipos_usados, locais_usados=locais_usados)
 
 @inventory_bp.route('/editar/<string:notebook_id>', methods=('GET', 'POST'))
 @permission_required('perm_cadastro')
@@ -170,7 +183,8 @@ def editar(notebook_id):
             return redirect(url_for('inventory.editar', notebook_id=notebook_id))
         return redirect(url_for('inventory.inventario'))
 
-    return render_template('editar.html', notebook=notebook)
+    tipos_usados, locais_usados = opcoes_de_cadastro()
+    return render_template('editar.html', notebook=notebook, tipos_usados=tipos_usados, locais_usados=locais_usados)
 
 @inventory_bp.route('/remover/<string:notebook_id>', methods=['POST'])
 @permission_required('perm_cadastro')
@@ -365,6 +379,81 @@ def download_template_excel():
     output.seek(0)
     return send_file(output, as_attachment=True, download_name='modelo_importacao.xlsx', mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
+def opcoes_de_cadastro():
+    """Tipos e locais ja usados (sem repetir por maiuscula/minuscula), para sugerir no cadastro e evitar variacoes de escrita."""
+    def distintos(coluna):
+        vistos = {}
+        for (valor,) in db.session.query(coluna).filter(coluna.isnot(None)).distinct().all():
+            texto = str(valor).strip()
+            if texto:
+                vistos.setdefault(texto.upper(), texto.upper())
+        return sorted(vistos.values())
+    return distintos(Notebook.tipo), distintos(Notebook.localizacao)
+
+
+def _data(valor):
+    try:
+        return datetime.fromisoformat(str(valor)) if valor else None
+    except (ValueError, TypeError):
+        return None
+
+
+def _br(valor):
+    d = _data(valor)
+    return d.strftime('%d/%m/%Y %H:%M') if d else (str(valor) if valor else '')
+
+
+def montar_ficha_do_ativo(notebook, chamados, logs, pecas=()):
+    """Situacao atual, resumo e linha do tempo de um ativo. So le dados que ja existem (nao grava nada).
+
+    chamados: objetos Problema; logs: linhas do Historico (mais novas primeiro); pecas: ProblemaPeca dos chamados.
+    """
+    agora = datetime.now()
+    saidas = [l for l in logs if l.get('acao') == 'Saída/Empréstimo']
+    abertos = [c for c in chamados if c.status in ('Aberto', 'Em atendimento')]
+
+    situacao = {'icone': 'inventory_2', 'cor': 'ok', 'titulo': 'Disponível', 'detalhe': 'Guardado e pronto para uso.'}
+    if notebook.status == 'Em manutenção':
+        desde = _br(abertos[0].data_registro) if abertos else ''
+        quem = f' (chamado #{abertos[0].id})' if abertos else ''
+        situacao = {'icone': 'build', 'cor': 'aviso', 'titulo': 'Em manutenção',
+                    'detalhe': (f'Desde {desde}{quem}.' if desde else 'Aguardando conserto.')}
+    elif notebook.status != 'Disponível':
+        ultima = saidas[0] if saidas else None
+        if ultima:
+            situacao = {'icone': 'person', 'cor': 'uso', 'titulo': f"Com {ultima.get('responsavel') or 'responsável não informado'}",
+                        'detalhe': f"{notebook.status} desde {ultima.get('formatted_data')}."}
+        else:
+            situacao = {'icone': 'person', 'cor': 'uso', 'titulo': notebook.status, 'detalhe': ''}
+
+    dias_parado = 0.0
+    for c in chamados:
+        ini = _data(c.data_registro)
+        fim = _data(c.data_resolucao) or agora
+        if ini and fim >= ini:
+            dias_parado += (fim - ini).total_seconds() / 86400
+    custo = sum((p.quantidade or 0) * (p.custo_unitario or 0) for p in pecas)
+    resumo = {'saidas': len(saidas), 'chamados': len(chamados), 'abertos': len(abertos),
+              'dias_parado': round(dias_parado, 1), 'custo_pecas': custo}
+
+    linha = []
+    for l in logs:
+        linha.append({'quando': _data(l.get('data')) or datetime.min, 'texto_data': l.get('formatted_data'),
+                      'icone': {'Saída/Empréstimo': 'logout', 'Devolução': 'login', 'Manutenção Concluída': 'build_circle'}.get(l.get('acao'), 'history'),
+                      'titulo': l.get('acao') or '', 'detalhe': ' · '.join(x for x in (
+                          l.get('responsavel') if l.get('responsavel') not in (None, '', '-') else '', l.get('obs') or '') if x),
+                      'usuario': l.get('usuario_movimentacao') or ''})
+    for c in chamados:
+        linha.append({'quando': _data(c.data_registro) or datetime.min, 'texto_data': _br(c.data_registro), 'icone': 'support_agent',
+                      'titulo': f'Chamado #{c.id} aberto', 'detalhe': ' · '.join(x for x in (c.tipo_problema or '', c.descricao or '') if x),
+                      'usuario': c.responsavel or '', 'chamado_id': c.id})
+        if c.data_resolucao:
+            linha.append({'quando': _data(c.data_resolucao) or datetime.min, 'texto_data': _br(c.data_resolucao), 'icone': 'check_circle',
+                          'titulo': f'Chamado #{c.id} resolvido', 'detalhe': c.parecer_tecnico or '', 'usuario': c.tecnico or '', 'chamado_id': c.id})
+    linha.sort(key=lambda e: e['quando'], reverse=True)
+    return {'situacao': situacao, 'resumo': resumo, 'linha_do_tempo': linha}
+
+
 @inventory_bp.route('/historico/<string:notebook_id>')
 @login_required
 def historico(notebook_id):
@@ -444,7 +533,12 @@ def historico(notebook_id):
             # Se a conversão falhar (ex: é um inteiro, ou uma string mal formatada), apenas exibe o valor como está.
             formatted_data_cadastro = str(notebook.data_cadastro)
 
-    return render_template('historico.html', notebook=notebook, problem_history=problem_history, general_history=general_history, formatted_data_cadastro=formatted_data_cadastro)
+    pecas = []
+    if problem_history_raw:
+        pecas = ProblemaPeca.query.filter(ProblemaPeca.problema_id.in_([p.id for p in problem_history_raw])).all()
+    ficha = montar_ficha_do_ativo(notebook, problem_history_raw, general_history, pecas)
+
+    return render_template('historico.html', notebook=notebook, problem_history=problem_history, general_history=general_history, ficha=ficha, formatted_data_cadastro=formatted_data_cadastro)
 
 @inventory_bp.route('/historico_geral')
 @permission_required('perm_cadastro')
