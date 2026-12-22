@@ -3,19 +3,34 @@
 {% block page_title %}Painel de Almoxarifado{% endblock %}
 
 {% block content %}
-<div class="kpi-grid kpi-grid--sub" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 1.5rem;">
-    <div class="kpi kpi--lg kpi--danger">
+<div class="alx-atalhos">
+    <a class="btn btn-primary" style="background-color: #f43f5e;" href="{{ url_for('storeroom_receiving.recebimento') }}"><span class="material-icons-round">move_to_inbox</span> Receber mercadoria</a>
+    <a class="btn btn-outline" href="{{ url_for('storeroom.etiquetas') }}"><span class="material-icons-round">qr_code_2</span> Imprimir etiquetas</a>
+    <a class="btn btn-outline" href="{{ url_for('storeroom_inventory.listar') }}"><span class="material-icons-round">fact_check</span> Inventário</a>
+    <a class="btn btn-outline" href="{{ url_for('storeroom.historico') }}"><span class="material-icons-round">history</span> Movimentações</a>
+</div>
+
+<div class="kpi-grid kpi-grid--sub" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 1.5rem;">
+    <a class="kpi kpi--lg kpi--success alx-link" href="{{ url_for('storeroom.listar_produtos') }}">
         <span class="kpi-icon"><span class="material-icons-round">inventory_2</span></span>
-        <div class="kpi-body"><span class="kpi-label">Total de Itens em Estoque</span><strong class="kpi-value">{{ total_itens }}</strong></div>
-    </div>
-    <div class="kpi kpi--lg kpi--success">
-        <span class="kpi-icon"><span class="material-icons-round">category</span></span>
-        <div class="kpi-body"><span class="kpi-label">Variedade de Produtos (SKUs)</span><strong class="kpi-value">{{ total_skus }}</strong></div>
-    </div>
-    <div class="kpi kpi--lg kpi--warning">
+        <div class="kpi-body"><span class="kpi-label">Itens em estoque</span><strong class="kpi-value">{{ total_itens }}</strong><span class="kpi-sub">{{ total_skus }} produto(s) ativo(s)</span></div>
+    </a>
+    <a class="kpi kpi--lg alx-link" href="{{ url_for('storeroom.listar_produtos') }}">
+        <span class="kpi-icon"><span class="material-icons-round">payments</span></span>
+        <div class="kpi-body"><span class="kpi-label">Valor em estoque</span><strong class="kpi-value" style="font-size: 1.3rem; white-space: nowrap;">{{ indicadores.valor_estoque|brl }}</strong><span class="kpi-sub">saldo × custo unitário</span></div>
+    </a>
+    <a class="kpi kpi--lg kpi--warning alx-link" href="{{ url_for('storeroom.listar_produtos', estoque='baixo') }}">
         <span class="kpi-icon"><span class="material-icons-round">warning_amber</span></span>
-        <div class="kpi-body"><span class="kpi-label">Itens em Baixo Estoque</span><strong class="kpi-value">{{ itens_baixo_estoque }}</strong></div>
-    </div>
+        <div class="kpi-body"><span class="kpi-label">Abaixo do mínimo</span><strong class="kpi-value">{{ indicadores.baixos }}</strong><span class="kpi-sub">repor em breve</span></div>
+    </a>
+    <a class="kpi kpi--lg kpi--danger alx-link" href="{{ url_for('storeroom.listar_produtos', estoque='zerado') }}">
+        <span class="kpi-icon"><span class="material-icons-round">production_quantity_limits</span></span>
+        <div class="kpi-body"><span class="kpi-label">Sem estoque</span><strong class="kpi-value">{{ indicadores.zerados }}</strong><span class="kpi-sub">ruptura</span></div>
+    </a>
+    <a class="kpi kpi--lg alx-link" href="{{ url_for('storeroom.listar_produtos', estoque='parado') }}">
+        <span class="kpi-icon"><span class="material-icons-round">hourglass_bottom</span></span>
+        <div class="kpi-body"><span class="kpi-label">Parados há {{ indicadores.dias_parado }} dias</span><strong class="kpi-value">{{ indicadores.parados }}</strong><span class="kpi-sub">com saldo e sem movimento</span></div>
+    </a>
 </div>
 
 <div class="dashboard-grid">

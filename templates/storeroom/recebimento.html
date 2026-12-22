@@ -53,7 +53,7 @@
             <div class="form-group"><label>Observação</label><input type="text" name="observacao" maxlength="300" style="width: 100%; box-sizing: border-box;"></div>
         </div>
         <button type="submit" class="btn btn-primary" style="background-color: #f43f5e;"><span class="material-icons-round">check_circle</span> Confirmar recebimento</button>
-        <a href="{{ url_for('storeroom_receiving.codigos_do_produto', id=produto.id) }}" class="btn btn-outline">Códigos deste produto</a>
+        <a href="{{ url_for('storeroom.ver_produto', id=produto.id) }}" class="btn btn-outline">Ficha do produto</a>
     </form>
 </div>
 

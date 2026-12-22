@@ -1,5 +1,5 @@
 from flask import Blueprint, current_app, render_template, request, jsonify, redirect, url_for, session, flash, g, send_file
-from datetime import datetime
+from datetime import datetime, timedelta
 from availability import filtrar_por_dias, formatar_data_hora
 from functools import wraps
 from sqlalchemy import func
@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont # Importação mantida, mesmo que n�
 from models import db, AlmoxProduto, AlmoxMovimentacao, AlmoxEndereco, AlmoxProdutoCodigo
 import etiquetas as etiquetas_motor
 import produto_codigos
+import estoque_indicadores
 from auth import login_required, permission_required
 from sync_queue import enqueue_storeroom_address, enqueue_storeroom_movement, enqueue_storeroom_product, enqueue_storeroom_product_code
 
@@ -21,6 +22,16 @@ MOTIVOS = {
     'SAIDA': ['Consumo', 'Perda ou avaria', 'Transferência enviada', 'Descarte', 'Ajuste de inventário', 'Outro'],
 }
 PREFIXO_ENDERECO = 'END:'   # conteudo do QR de uma prateleira
+
+
+@storeroom_bp.app_template_filter('brl')
+def formato_brl(valor):
+    """R$ 1.234,56"""
+    try:
+        texto = f'{float(valor or 0):,.2f}'
+    except (TypeError, ValueError):
+        texto = '0.00'
+    return 'R$ ' + texto.replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
 def produto_ativo(produto):
@@ -74,10 +85,9 @@ def _queue_movement_sync(movement, operation='upsert'):
 def dashboard():
     """Painel principal do Almoxarifado."""
     # Resumo Rápido
-    total_itens = db.session.query(db.func.sum(AlmoxProduto.quantidade_atual)).scalar() or 0
-    ativos_ou_antigos = db.or_(AlmoxProduto.ativo.is_(None), AlmoxProduto.ativo == True)  # noqa: E712
-    itens_baixo_estoque = AlmoxProduto.query.filter(ativos_ou_antigos, AlmoxProduto.quantidade_atual <= AlmoxProduto.estoque_minimo).count()
-    total_skus = AlmoxProduto.query.count()
+    ativos_ou_antigos = estoque_indicadores.ativo_ou_antigo()
+    indicadores = estoque_indicadores.indicadores_gerais()
+    itens_baixo_estoque = indicadores['baixos'] + indicadores['zerados']
     
     # Produtos em Baixo Estoque (Alerta Vermelho)
     alertas_estoque = AlmoxProduto.query.filter(ativos_ou_antigos, AlmoxProduto.quantidade_atual <= AlmoxProduto.estoque_minimo).order_by(AlmoxProduto.quantidade_atual.asc()).all()
@@ -98,9 +108,8 @@ def dashboard():
     pre_selecionado = db.session.get(AlmoxProduto, request.args.get('produto', type=int) or 0)
 
     return render_template('storeroom/dashboard.html', motivos=MOTIVOS, pre_selecionado=pre_selecionado,
-                           total_itens=total_itens, 
-                           itens_baixo_estoque=itens_baixo_estoque, 
-                           total_skus=total_skus,
+                           indicadores=indicadores, total_itens=indicadores['total_itens'],
+                           itens_baixo_estoque=itens_baixo_estoque, total_skus=indicadores['total_skus'],
                            alertas_estoque=alertas_estoque, # Esta é uma lista de objetos AlmoxProduto, está correto.
                            movimentacoes=[
                                {
@@ -122,6 +131,7 @@ def listar_produtos():
     busca = request.args.get('busca', '').strip()
     categoria = request.args.get('categoria', '')
     situacao = request.args.get('situacao', 'ativos')   # ativos | inativos | todos
+    nivel = request.args.get('estoque', '')              # zerado | baixo | ok | parado
 
     query = AlmoxProduto.query
 
@@ -139,7 +149,15 @@ def listar_produtos():
         
     if categoria:
         query = query.filter(AlmoxProduto.categoria == categoria)
-        
+    if nivel == 'zerado':
+        query = query.filter(AlmoxProduto.quantidade_atual <= 0)
+    elif nivel == 'baixo':
+        query = query.filter(AlmoxProduto.quantidade_atual > 0, AlmoxProduto.quantidade_atual <= AlmoxProduto.estoque_minimo)
+    elif nivel == 'ok':
+        query = query.filter(AlmoxProduto.quantidade_atual > AlmoxProduto.estoque_minimo)
+    elif nivel == 'parado':
+        query = query.filter(AlmoxProduto.id.in_(estoque_indicadores.produtos_parados().with_entities(AlmoxProduto.id)))
+
     produtos = query.order_by(AlmoxProduto.nome.asc()).all()
     
     categorias_query = db.session.query(AlmoxProduto.categoria).filter(AlmoxProduto.categoria != None, AlmoxProduto.categoria != '').distinct().order_by(AlmoxProduto.categoria)
@@ -147,7 +165,27 @@ def listar_produtos():
     
     enderecos = AlmoxEndereco.query.filter(AlmoxEndereco.ativo != False).order_by(AlmoxEndereco.codigo).all()  # noqa: E712
     return render_template('storeroom/produtos.html', produtos=produtos, filtro_busca=busca, filtro_categoria=categoria,
-                           categorias=categorias, filtro_situacao=situacao, unidades=UNIDADES, enderecos=enderecos)
+                           categorias=categorias, filtro_situacao=situacao, filtro_estoque=nivel, unidades=UNIDADES, enderecos=enderecos,
+                           situacao_de=estoque_indicadores.situacao, nivel_de=estoque_indicadores.nivel_percentual)
+
+@storeroom_bp.route('/produtos/<int:id>')
+@login_required
+@permission_required('perm_almoxarifado')
+def ver_produto(id):
+    """Ficha do produto: saldo, cadastro, codigos de barras, consumo e cartao de estoque."""
+    produto = db.session.get(AlmoxProduto, id)
+    if not produto:
+        flash('Produto não encontrado.', 'danger')
+        return redirect(url_for('storeroom.listar_produtos'))
+    linhas, truncado = estoque_indicadores.kardex(produto)
+    codigo_etiqueta, origem_etiqueta = produto_codigos.codigo_de_etiqueta(produto)
+    return render_template('storeroom/produto_ficha.html', produto=produto, situacao=estoque_indicadores.situacao(produto),
+                           nivel=estoque_indicadores.nivel_percentual(produto), consumo=estoque_indicadores.consumo(produto),
+                           kardex=[{**l, 'data': formatar_data_hora(l['mov'].data_movimentacao)} for l in linhas], kardex_truncado=truncado,
+                           codigos=produto_codigos.codigos_do_produto(produto), codigo_etiqueta=codigo_etiqueta, origem_etiqueta=origem_etiqueta,
+                           valor_estoque=(produto.quantidade_atual or 0) * (produto.custo_unitario or 0), unidades=UNIDADES,
+                           enderecos=AlmoxEndereco.query.filter(AlmoxEndereco.ativo != False).order_by(AlmoxEndereco.codigo).all())  # noqa: E712
+
 
 @storeroom_bp.route('/produtos/novo', methods=['POST'])
 @login_required
@@ -508,7 +546,7 @@ def historico():
     """Tela dedicada de histórico com filtros."""
     # Captura os filtros. Se for o primeiro acesso à tela (sem parâmetros), adota a data atual como padrão.
     if not request.args:
-        data_inicio = datetime.now().strftime('%Y-%m-%d')
+        data_inicio = (datetime.now() - timedelta(days=30)).strftime('%Y-%m-%d')
         data_fim = datetime.now().strftime('%Y-%m-%d')
     else:
         data_inicio = request.args.get('data_inicio', '')
@@ -531,6 +569,7 @@ def historico():
         busca_like = f"%{busca}%"
         query = query.filter(db.or_(AlmoxProduto.nome.like(busca_like), AlmoxProduto.sku.like(busca_like), AlmoxMovimentacao.usuario.like(busca_like), AlmoxMovimentacao.destino_id.like(busca_like), AlmoxMovimentacao.documento.like(busca_like), AlmoxMovimentacao.setor.like(busca_like), AlmoxMovimentacao.motivo.like(busca_like)))
         
+    resumo = estoque_indicadores.resumo_movimentacoes(query)
     movimentacoes = query.order_by(AlmoxMovimentacao.id.desc()).limit(500).all()
 
     # Processa as movimentações para formatar a data de forma segura
@@ -560,7 +599,7 @@ def historico():
                            data_inicio=data_inicio, 
                            data_fim=data_fim, 
                            filtro_tipo=tipo, 
-                           filtro_busca=busca,
+                           filtro_busca=busca, resumo=resumo,
                            categorias=categorias) # CORREÇÃO: Passa categorias para o template
 
 

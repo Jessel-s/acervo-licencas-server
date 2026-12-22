@@ -1,0 +1,68 @@
+/* Almoxarifado: componentes de apoio (selos de situação, ficha do produto, tabelas que viram cartões no celular).
+   Usa as variáveis do tema (style.css / design-v2.css); não redefine cores do sistema. */
+
+/* ---- selos de situação do estoque ---- */
+.alx-chip { display: inline-flex; align-items: center; gap: 4px; font-size: .68rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+.alx-chip .material-icons-round { font-size: 13px; }
+.alx-chip--ok { background: rgba(16, 185, 129, .16); color: #059669; }
+.alx-chip--low { background: rgba(245, 158, 11, .18); color: #b45309; }
+.alx-chip--zero { background: rgba(239, 68, 68, .16); color: #dc2626; }
+.alx-chip--info { background: rgba(59, 130, 246, .16); color: #2563eb; }
+.alx-chip--muted { background: rgba(100, 116, 139, .16); color: var(--text-muted); }
+
+/* ---- barra de cobertura (saldo em relação ao mínimo e máximo) ---- */
+.alx-nivel { height: 6px; border-radius: 99px; background: rgba(100, 116, 139, .18); overflow: hidden; min-width: 70px; }
+.alx-nivel > i { display: block; height: 100%; border-radius: 99px; }
+.alx-nivel--ok > i { background: #10b981; }
+.alx-nivel--low > i { background: #f59e0b; }
+.alx-nivel--zero > i { background: #ef4444; }
+
+/* ---- indicadores clicáveis ---- */
+a.kpi.alx-link { text-decoration: none; color: inherit; transition: transform .15s ease, box-shadow .15s ease; }
+a.kpi.alx-link:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.kpi-sub { display: block; font-size: .72rem; color: var(--text-muted); margin-top: 2px; font-weight: 600; }
+
+/* ---- atalhos de operação ---- */
+.alx-atalhos { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.alx-atalhos .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- ficha do produto ---- */
+.alx-ficha { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.25rem; align-items: start; }
+@media (max-width: 1100px) { .alx-ficha { grid-template-columns: 1fr; } }
+.alx-ficha-topo { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: flex-start; }
+.alx-ficha-titulo { font-size: 1.4rem; font-weight: 800; line-height: 1.2; }
+.alx-ficha-sku { font-family: monospace; color: var(--text-muted); margin-top: 4px; }
+.alx-saldo { text-align: right; }
+.alx-saldo strong { display: block; font-size: 2.4rem; line-height: 1; font-weight: 800; }
+.alx-saldo span { font-size: .75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.alx-dados { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px 22px; margin-top: 1.25rem; }
+.alx-dado dt { font-size: .68rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+.alx-dado dd { margin: 3px 0 0; font-weight: 700; }
+.alx-secao { margin-top: 1.25rem; }
+.alx-secao > h3 { margin: 0 0 .75rem; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+.alx-stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.alx-stat div { background: var(--bg-body); border-radius: 10px; padding: 12px; text-align: center; }
+.alx-stat strong { display: block; font-size: 1.4rem; font-weight: 800; }
+.alx-stat span { font-size: .7rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
+.alx-pos { color: #059669; font-weight: 800; }
+.alx-neg { color: #dc2626; font-weight: 800; }
+.alx-vazio { text-align: center; padding: 2rem 1rem; color: var(--text-muted); }
+.alx-vazio .material-icons-round { font-size: 40px; opacity: .5; display: block; margin: 0 auto 6px; }
+
+/* ---- resumo do período (histórico) ---- */
+.alx-resumo { display: flex; gap: 1.25rem; flex-wrap: wrap; align-items: center; margin: 0 0 .75rem; font-size: .9rem; color: var(--text-muted); }
+.alx-resumo strong { color: var(--text-main); font-size: 1.05rem; }
+
+/* ---- grupos do menu lateral ---- */
+.nav-group-label { padding: 12px 15px 4px; font-size: .66rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+
+/* ---- celular: a tabela vira lista de cartões (a célula usa data-label como rótulo) ---- */
+@media (max-width: 720px) {
+    table.alx-cartoes thead { display: none; }
+    table.alx-cartoes, table.alx-cartoes tbody, table.alx-cartoes tr, table.alx-cartoes td { display: block; width: 100%; box-sizing: border-box; }
+    table.alx-cartoes tr { border: 1px solid var(--border-color); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: var(--card-bg, transparent); }
+    table.alx-cartoes td { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0 !important; padding: 5px 0 !important; text-align: right; }
+    table.alx-cartoes td::before { content: attr(data-label); font-size: .68rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; text-align: left; flex: none; }
+    table.alx-cartoes td[data-label=""]::before, table.alx-cartoes td:not([data-label])::before { content: none; }
+    table.alx-cartoes td.alx-principal { display: block; text-align: left; font-size: 1rem; padding-bottom: 8px !important; }
+}

@@ -109,7 +109,9 @@ with aplicacao.app.app_context():
     assert AlmoxProduto.query.filter_by(sku='PEN-2').count() == 0, 'codigo repetido nao cria produto'
 
     # pagina de codigos e remocao
-    assert 'CABO 1' in c.get(f'/almoxarifado/produtos/{cabo.id}/codigos').data.decode()
+    assert c.get(f'/almoxarifado/produtos/{cabo.id}/codigos').status_code == 302
+    ficha = c.get(f'/almoxarifado/produtos/{cabo.id}').data.decode()
+    assert 'CABO 1' in ficha and 'Cartão de estoque' in ficha and 'Códigos de barras' in ficha
     c.post(f'/almoxarifado/produtos/{cabo.id}/codigos/{extra.id}/remover')
     assert AlmoxProdutoCodigo.query.count() == 0 and ('codigo', extra.id, 'delete') in eventos
 
@@ -124,7 +126,7 @@ with aplicacao.app.app_context():
     assert AlmoxProdutoCodigo.query.filter_by(produto_id=cabo.id).count() == 0, 'quem tem codigo de fabrica nao ganha codigo interno'
     c.get(f'/almoxarifado/etiquetas/imprimir?tipo=produto&itens={sem_codigo.id}:1&modelo=60x40&codigo=barras')
     assert AlmoxProdutoCodigo.query.filter_by(produto_id=sem_codigo.id).count() == 1, 'codigo interno e gravado uma vez so'
-    assert c.get(f'/almoxarifado/produtos/{sem_codigo.id}/codigos').status_code == 200
+    assert c.get(f'/almoxarifado/produtos/{sem_codigo.id}').status_code == 200
     assert c.get(f'/almoxarifado/recebimento?codigo={interno.codigo}').data.decode().count('SEM CODIGO') >= 1
     # tela e previa
     assert c.get(f'/almoxarifado/etiquetas?ids={cabo.id}').status_code == 200

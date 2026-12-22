@@ -11,6 +11,13 @@
     {{ f_acoes(url_for('storeroom.historico')) }}
 {% endcall %}
 
+<div class="alx-resumo">
+    <span><strong>{{ resumo.lancamentos }}</strong> lançamento(s) no período</span>
+    <span><strong class="alx-pos">+{{ resumo.entradas }}</strong> unidades entraram</span>
+    <span><strong class="alx-neg">-{{ resumo.saidas }}</strong> unidades saíram</span>
+    <span>Saldo do período: <strong class="{{ 'alx-pos' if resumo.entradas >= resumo.saidas else 'alx-neg' }}">{{ '+' if resumo.entradas >= resumo.saidas }}{{ resumo.entradas - resumo.saidas }}</strong></span>
+    {% if resumo.lancamentos > movimentacoes|length %}<span style="color: #b45309;">Mostrando os {{ movimentacoes|length }} mais recentes. Refine o período para ver o restante.</span>{% endif %}
+</div>
 <div class="table-container">
         <table class="table dataTable" id="tabelaMovimentacoes" style="width:100%">
             <thead>

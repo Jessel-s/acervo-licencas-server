@@ -70,6 +70,7 @@
 {% from '_filtros.html' import filtros, f_periodo, f_select, f_busca, f_acoes with context %}
 {% call filtros(url_for('storeroom.listar_produtos')) %}
     {{ f_select('categoria', 'Todas as categorias', categorias, filtro_categoria) }}
+    {{ f_select('estoque', 'Todo o estoque', [('zerado', 'Sem estoque'), ('baixo', 'Abaixo do mínimo'), ('ok', 'Estoque ok'), ('parado', 'Parados há mais de 90 dias')], filtro_estoque) }}
     {{ f_select('situacao', 'Situação', [('ativos', 'Ativos'), ('inativos', 'Inativos'), ('todos', 'Todos')], filtro_situacao) }}
     {{ f_busca(filtro_busca, 'Buscar SKU, nome, código de barras, marca, fornecedor ou endereço...', nome='busca') }}
     {{ f_acoes(url_for('storeroom.listar_produtos')) }}
@@ -85,6 +86,7 @@
                 <th style="text-align: left;">Endereço</th>
                 <th style="text-align: left;">Estoque Atual</th>
                 <th style="text-align: left;">Mínimo</th>
+                <th style="text-align: left;">Valor em estoque</th>
                 <th style="text-align: left;">Ações</th>
             </tr>
         </thead>
@@ -93,7 +95,7 @@
             <tr{% if p.ativo is sameas false %} style="opacity: .55;"{% endif %}>
                 <td style="font-family: monospace; font-weight: bold; color: var(--info);">{{ p.sku }}</td>
                 <td>
-                    <strong style="color: var(--text-main);">{{ p.nome }}</strong>
+                    <a href="{{ url_for('storeroom.ver_produto', id=p.id) }}" style="color: var(--text-main); text-decoration: none;"><strong>{{ p.nome }}</strong></a>
                     {% if p.ativo is sameas false %}<span class="status-badge status-inativo" style="margin-left: 6px;">INATIVO</span>{% endif %}
                     {% if p.marca or p.fornecedor %}<div style="font-size: .75rem; color: var(--text-muted);">{{ p.marca or '' }}{% if p.marca and p.fornecedor %} · {% endif %}{{ p.fornecedor or '' }}</div>{% endif %}
                 </td>
@@ -101,22 +103,24 @@
                 <td style="font-family: monospace;">
                     {% if p.endereco %}<a href="{{ url_for('storeroom.ver_endereco', id=p.endereco.id) }}" style="color: var(--info); text-decoration: none;">{{ p.endereco.codigo }}</a>{% else %}<span style="color: var(--text-muted);">—</span>{% endif %}
                 </td>
-                <td>
-                    {% if p.quantidade_atual <= p.estoque_minimo %}
-                        <span style="color: #ef4444; font-weight: 900; font-size: 1.1rem;">{{ p.quantidade_atual }}</span> <span class="material-icons-round" style="color: #ef4444; font-size: 16px; vertical-align: middle;">warning</span>
-                    {% else %}
-                        <span style="color: #10b981; font-weight: 900; font-size: 1.1rem;">{{ p.quantidade_atual }}</span>
-                    {% endif %}
-                    <span style="font-size: .75rem; color: var(--text-muted);">{{ p.unidade or 'UN' }}</span>
+                <td data-order="{{ p.quantidade_atual }}">
+                    {% set sit = situacao_de(p) %}
+                    <div style="display: flex; align-items: baseline; gap: 6px;">
+                        <span style="font-weight: 900; font-size: 1.1rem; color: {{ '#10b981' if sit == 'ok' else ('#f59e0b' if sit == 'low' else '#ef4444') }};">{{ p.quantidade_atual }}</span>
+                        <span style="font-size: .75rem; color: var(--text-muted);">{{ p.unidade or 'UN' }}</span>
+                        {% if sit != 'ok' %}<span class="alx-chip alx-chip--{{ sit }}">{{ 'Sem estoque' if sit == 'zero' else 'Baixo' }}</span>{% endif %}
+                    </div>
+                    <div class="alx-nivel alx-nivel--{{ sit }}" style="margin-top: 5px;"><i style="width: {{ nivel_de(p) }}%;"></i></div>
                 </td>
                 <td style="color: var(--text-muted);">{{ p.estoque_minimo }}</td>
+                <td data-order="{{ (p.quantidade_atual or 0) * (p.custo_unitario or 0) }}" style="font-variant-numeric: tabular-nums;">{{ ((p.quantidade_atual or 0) * (p.custo_unitario or 0))|brl }}</td>
                 <td>
                     <div class="table-actions" style="display: flex; gap: 5px;">
                         <a href="{{ url_for('storeroom.etiquetas', tipo='produto', ids=p.id) }}" class="icon-btn" title="Imprimir etiqueta" style="width: 32px; height: 32px; color: #818cf8; border-color: rgba(129, 140, 248, 0.2);">
                             <span class="material-icons-round" style="font-size: 18px;">qr_code_2</span>
                         </a>
-                        <a href="{{ url_for('storeroom_receiving.codigos_do_produto', id=p.id) }}" class="icon-btn" title="Códigos de barras" style="width: 32px; height: 32px; color: #818cf8; border-color: rgba(129, 140, 248, 0.2);">
-                            <span class="material-icons-round" style="font-size: 18px;">barcode</span>
+                        <a href="{{ url_for('storeroom.ver_produto', id=p.id) }}" class="icon-btn" title="Ficha do produto"style="width: 32px; height: 32px; color: #818cf8; border-color: rgba(129, 140, 248, 0.2);">
+                            <span class="material-icons-round" style="font-size: 18px;">visibility</span>
                         </a>
                         <button type="button" class="icon-btn" title="Editar" style="width: 32px; height: 32px;" onclick="abrirEdicao(this)"
                             data-id="{{ p.id }}" data-sku="{{ p.sku }}" data-nome="{{ p.nome }}" data-categoria="{{ p.categoria or '' }}"
@@ -253,8 +257,14 @@ function abrirEdicao(botao) {
 $(document).ready(function() {
     $('#tabelaProdutos').DataTable({
         language: { url: '{{ url_for('static', filename='datatables-pt-BR.json') }}' },
-        pageLength: 25
+        pageLength: 25,
+        columnDefs: [{ orderable: false, targets: -1 }]
     });
+    var editar = new URLSearchParams(window.location.search).get('editar');
+    if (editar) {
+        var botao = document.querySelector('button[onclick="abrirEdicao(this)"][data-id="' + editar + '"]');
+        if (botao) abrirEdicao(botao);
+    }
 });
 </script>
 {% endblock %}

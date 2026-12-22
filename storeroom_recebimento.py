@@ -142,13 +142,8 @@ def novo_produto_recebimento():
 @login_required
 @permission_required('perm_almoxarifado')
 def codigos_do_produto(id):
-    produto = db.session.get(AlmoxProduto, id)
-    if not produto:
-        flash('Produto não encontrado.', 'danger')
-        return redirect(url_for('storeroom.listar_produtos'))
-    codigo_etiqueta, origem = produto_codigos.codigo_de_etiqueta(produto)
-    return render_template('storeroom/produto_codigos.html', produto=produto, codigos=produto_codigos.codigos_do_produto(produto),
-                           codigo_etiqueta=codigo_etiqueta, origem_etiqueta=origem)
+    """Os codigos de barras ficam na ficha do produto (compatibilidade com links antigos)."""
+    return redirect(url_for('storeroom.ver_produto', id=id) + '#codigos')
 
 
 @storeroom_receiving_bp.route('/produtos/<int:id>/codigos/novo', methods=['POST'])
@@ -167,7 +162,7 @@ def adicionar_codigo(id):
         db.session.commit()
         sincronizar_codigo(vinculo)
         flash('Código adicionado.', 'success')
-    return redirect(url_for('storeroom_receiving.codigos_do_produto', id=id))
+    return redirect(url_for('storeroom.ver_produto', id=id) + '#codigos')
 
 
 @storeroom_receiving_bp.route('/produtos/<int:id>/codigos/<int:codigo_id>/remover', methods=['POST'])
@@ -184,4 +179,4 @@ def remover_codigo(id, codigo_id):
         db.session.commit()
         sincronizar_codigo(vinculo, 'delete')
         flash('Código removido.', 'success')
-    return redirect(url_for('storeroom_receiving.codigos_do_produto', id=id))
+    return redirect(url_for('storeroom.ver_produto', id=id) + '#codigos')
