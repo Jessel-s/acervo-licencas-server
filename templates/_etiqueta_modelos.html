@@ -1,54 +1,36 @@
 {# Seletor compartilhado de modelo de etiqueta e tipo de código (Acervo e Almoxarifado).
    Variáveis: modelos, tipos_codigo, modelo_padrao, memoria (chave para lembrar a escolha neste computador). #}
-<style>
-    .etq-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; margin: .5rem 0 1rem; }
-    .etq-opcao { position: relative; border: 2px solid var(--border-color); border-radius: var(--radius); padding: .8rem .6rem; text-align: center; cursor: pointer; transition: all .15s ease; display: block; }
-    .etq-opcao:hover { border-color: var(--primary); }
-    .etq-opcao input { position: absolute; opacity: 0; pointer-events: none; }
-    .etq-opcao.marcada { border-color: var(--primary); background-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(79, 70, 229, .2); }
-    .etq-previa { display: flex; align-items: center; justify-content: center; height: 70px; margin-bottom: .5rem; }
-    .etq-previa i { display: block; background: var(--bg-body); border: 1px dashed var(--text-muted); }
-    .etq-opcao strong { display: block; font-size: .85rem; color: var(--text-main); }
-    .etq-opcao span { display: block; font-size: .72rem; color: var(--text-muted); margin-top: 2px; }
-    .etq-grupo { font-size: .8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin-top: .75rem; }
-</style>
-<div class="form-group">
-    <label>Tipo de código</label>
-    <select name="codigo" id="etqCodigo" style="width: 100%; box-sizing: border-box;">
-        {% for chave, nome in tipos_codigo.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}
-    </select>
-    <small style="color: var(--text-muted);">Se o código escolhido não couber com legibilidade no modelo (etiqueta muito pequena ou código muito longo), o sistema usa QR e avisa na tela de impressão.</small>
+<div class="form-row">
+    <div class="form-group">
+        <label for="etqModelo">Modelo da etiqueta</label>
+        <select name="modelo" id="etqModelo" style="width: 100%; box-sizing: border-box;">
+            <optgroup label="Impressoras térmicas">
+                {% for m in modelos if not m.e_folha %}<option value="{{ m.chave }}" {{ 'selected' if m.chave == modelo_padrao }}>{{ m.nome }} — {{ m.descricao }}</option>{% endfor %}
+            </optgroup>
+            <optgroup label="Folhas A4 com várias etiquetas">
+                {% for m in modelos if m.e_folha %}<option value="{{ m.chave }}">{{ m.nome }} — {{ m.descricao }}</option>{% endfor %}
+            </optgroup>
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="etqCodigo">Código impresso</label>
+        <select name="codigo" id="etqCodigo" style="width: 100%; box-sizing: border-box;">
+            {% for chave, nome in tipos_codigo.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}
+        </select>
+    </div>
 </div>
-{% for grupo, titulo in (('termica', 'Impressoras térmicas (uma etiqueta por vez)'), ('folha', 'Folhas A4 com várias etiquetas')) %}
-<div class="etq-grupo">{{ titulo }}</div>
-<div class="etq-grade">
-    {% for m in modelos if (m.e_folha and grupo == 'folha') or (not m.e_folha and grupo == 'termica') %}
-    <label class="etq-opcao">
-        <input type="radio" name="modelo" value="{{ m.chave }}" {{ 'checked' if m.chave == modelo_padrao }}>
-        <div class="etq-previa"><i style="width: {{ (m.largura / [m.largura, m.altura]|max * 64)|round|int }}px; height: {{ (m.altura / [m.largura, m.altura]|max * 64)|round|int }}px;"></i></div>
-        <strong>{{ m.nome }}</strong>
-        <span>{{ m.descricao }}</span>
-    </label>
-    {% endfor %}
-</div>
-{% endfor %}
+<small style="display: block; color: var(--text-muted); margin: -4px 0 12px;">Se o código escolhido não couber com legibilidade no modelo (etiqueta muito pequena ou código muito longo), o sistema usa QR e avisa na tela de impressão.</small>
 <script>
 (function () {
     var memoria = {{ memoria|tojson }};
-    var opcoes = document.querySelectorAll('.etq-opcao input');
-    var codigo = document.getElementById('etqCodigo');
-    function marcar() { opcoes.forEach(function (o) { o.parentNode.classList.toggle('marcada', o.checked); }); }
+    var modelo = document.getElementById('etqModelo'), codigo = document.getElementById('etqCodigo');
     try {
         var salvo = JSON.parse(localStorage.getItem(memoria) || '{}');
-        opcoes.forEach(function (o) { if (o.value === salvo.modelo) o.checked = true; });
-        if (salvo.codigo) codigo.value = salvo.codigo;
+        if (salvo.modelo && modelo.querySelector('option[value="' + salvo.modelo + '"]')) modelo.value = salvo.modelo;
+        if (salvo.codigo && codigo.querySelector('option[value="' + salvo.codigo + '"]')) codigo.value = salvo.codigo;
     } catch (e) {}
-    function guardar() {
-        var o = document.querySelector('.etq-opcao input:checked');
-        try { localStorage.setItem(memoria, JSON.stringify({modelo: o ? o.value : null, codigo: codigo.value})); } catch (e) {}
-    }
-    opcoes.forEach(function (o) { o.addEventListener('change', function () { marcar(); guardar(); }); });
+    function guardar() { try { localStorage.setItem(memoria, JSON.stringify({modelo: modelo.value, codigo: codigo.value})); } catch (e) {} }
+    modelo.addEventListener('change', guardar);
     codigo.addEventListener('change', guardar);
-    marcar();
 })();
 </script>

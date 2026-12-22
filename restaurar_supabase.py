@@ -25,6 +25,7 @@ RESTORE_TABLES = (
     "agendamentos",
     "almox_enderecos",
     "almox_produtos",
+    "almox_produto_codigos",
     "almox_movimentacoes",
     "almox_inventarios",
     "almox_inventario_itens",
@@ -40,6 +41,7 @@ TABLE_COLUMNS = {
     "agendamentos": "source_id, solicitante, data_uso, periodo, quantidade, finalidade, itens_reservados, horario_retirada, horario_devolucao, data_devolucao, status, data_criacao, registrado_por, codigo_reserva",
     "almox_enderecos": "source_id, codigo, deposito, corredor, prateleira, nivel, posicao, descricao, ativo",
     "almox_produtos": "source_id, sku, nome, categoria, quantidade_atual, estoque_minimo, custo_unitario, unidade, codigo_barras, marca, fornecedor, descricao, estoque_maximo, ativo, endereco_source_id",
+    "almox_produto_codigos": "source_id, produto_source_id, codigo, origem, fornecedor, criado_por, criado_em",
     "almox_movimentacoes": "source_id, produto_source_id, tipo, quantidade, usuario, destino_id, data_movimentacao, observacao, motivo, documento, setor",
     "almox_inventarios": "source_id, codigo, descricao, escopo_tipo, escopo_valor, cega, status, criado_por, criado_em, concluido_por, concluido_em, observacao",
     "almox_inventario_itens": "source_id, inventario_source_id, produto_source_id, quantidade_sistema, quantidade_contada, contado_por, contado_em, ajuste, observacao",
@@ -87,6 +89,10 @@ CREATE TABLE IF NOT EXISTS almox_produtos (
     quantidade_atual INTEGER NOT NULL DEFAULT 0, estoque_minimo INTEGER NOT NULL DEFAULT 5,
     custo_unitario REAL NOT NULL DEFAULT 0, unidade TEXT, codigo_barras TEXT, marca TEXT, fornecedor TEXT,
     descricao TEXT, estoque_maximo INTEGER, ativo INTEGER, endereco_id INTEGER REFERENCES almox_enderecos(id)
+);
+CREATE TABLE IF NOT EXISTS almox_produto_codigos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, produto_id INTEGER NOT NULL REFERENCES almox_produtos(id),
+    codigo TEXT NOT NULL UNIQUE, origem TEXT NOT NULL DEFAULT 'FABRICANTE', fornecedor TEXT, criado_por TEXT, criado_em TEXT
 );
 CREATE TABLE IF NOT EXISTS almox_movimentacoes (
     id INTEGER PRIMARY KEY AUTOINCREMENT, produto_id INTEGER NOT NULL REFERENCES almox_produtos(id),
@@ -167,7 +173,7 @@ def local_database_has_operational_data(database_path=SQLITE_PATH):
         return False
     connection = sqlite3.connect(database_path)
     try:
-        for table in ("notebooks", "sessoes_uso", "historico", "problemas", "agendamentos", "almox_enderecos", "almox_produtos", "almox_movimentacoes", "almox_inventarios", "usuarios"):
+        for table in ("notebooks", "sessoes_uso", "historico", "problemas", "agendamentos", "almox_enderecos", "almox_produtos", "almox_produto_codigos", "almox_movimentacoes", "almox_inventarios", "usuarios"):
             try:
                 if connection.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone():
                     return True
@@ -232,6 +238,10 @@ def restore_to_sqlite(rows, database_path=SQLITE_PATH):
         connection.executemany(
             "INSERT INTO almox_produtos (id, sku, nome, categoria, quantidade_atual, estoque_minimo, custo_unitario, unidade, codigo_barras, marca, fornecedor, descricao, estoque_maximo, ativo, endereco_id) VALUES (CAST(:source_id AS INTEGER), :sku, :nome, :categoria, :quantidade_atual, :estoque_minimo, :custo_unitario, :unidade, :codigo_barras, :marca, :fornecedor, :descricao, :estoque_maximo, :ativo, CAST(:endereco_source_id AS INTEGER))",
             rows["almox_produtos"],
+        )
+        connection.executemany(
+            "INSERT INTO almox_produto_codigos (id, produto_id, codigo, origem, fornecedor, criado_por, criado_em) VALUES (CAST(:source_id AS INTEGER), CAST(:produto_source_id AS INTEGER), :codigo, :origem, :fornecedor, :criado_por, :criado_em)",
+            rows["almox_produto_codigos"],
         )
         connection.executemany(
             "INSERT INTO almox_movimentacoes (id, produto_id, tipo, quantidade, usuario, destino_id, data_movimentacao, observacao, motivo, documento, setor) VALUES (CAST(:source_id AS INTEGER), CAST(:produto_source_id AS INTEGER), :tipo, :quantidade, :usuario, :destino_id, :data_movimentacao, :observacao, :motivo, :documento, :setor)",

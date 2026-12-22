@@ -33,6 +33,7 @@ INDICES_DE_DESEMPENHO = [
     ('ix_almox_prod_barras', 'almox_produtos', ['codigo_barras']),
     ('ix_almox_inv_itens_inv', 'almox_inventario_itens', ['inventario_id']),
     ('ix_almox_inv_itens_prod', 'almox_inventario_itens', ['produto_id']),
+    ('ix_almox_codigos_produto', 'almox_produto_codigos', ['produto_id']),
 ]
 
 
@@ -60,6 +61,7 @@ MIGRACOES = [
     ('Índices de desempenho (telas rápidas com muitos registros)', _criar_indices_de_desempenho),
     ('Almoxarifado: cadastro completo (produtos antigos ativos e em unidades)', _completar_cadastro_do_almoxarifado),
     ('Almoxarifado: índices do inventário por contagem', _criar_indices_de_desempenho),
+    ('Almoxarifado: índice dos códigos de barras por produto', _criar_indices_de_desempenho),
 ]
 
 PREFIXO_BACKUP = 'antes_da_atualizacao_'

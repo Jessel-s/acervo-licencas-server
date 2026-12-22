@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Recebimento de Mercadoria{% endblock %}
+
+{% block content %}
+{% if recebido %}
+<div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid var(--success, #16a34a);">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div><strong>{{ qtd_recebida or '' }}x {{ recebido.nome }}</strong> deu entrada no estoque{% if recebido.endereco %} e fica em <strong>{{ recebido.endereco.codigo }}</strong>{% endif %}.</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a class="btn btn-outline" href="{{ url_for('storeroom.etiquetas', ids=recebido.id, tipo='produto') }}"><span class="material-icons-round">print</span> Imprimir etiqueta</a>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="card" style="margin-bottom: 1.5rem;">
+    <h2 class="card-header" style="margin: 0 0 8px; border: none; padding: 0;"><span class="material-icons-round" style="color: #f43f5e; vertical-align: bottom;">move_to_inbox</span> Receber mercadoria</h2>
+    <p style="margin: 0 0 12px; color: var(--text-muted); font-size: .9rem;">Leia o código de barras da caixa ou da embalagem com o leitor. O sistema reconhece o produto, ou pergunta o que fazer com um código novo.</p>
+    <form method="GET" action="{{ url_for('storeroom_receiving.recebimento') }}" style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <input type="text" name="codigo" value="{{ codigo }}" placeholder="Leia ou digite o código de barras" autofocus autocomplete="off" style="flex: 1; min-width: 260px; font-size: 1.15rem; font-family: monospace;">
+        <button type="submit" class="btn btn-primary" style="background-color: #f43f5e;"><span class="material-icons-round">search</span> Buscar</button>
+    </form>
+</div>
+
+{% if estado == 'produto' %}
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+        <div>
+            <div style="font-size: 1.25rem; font-weight: 800;">{{ produto.nome }}</div>
+            <div style="color: var(--text-muted);">SKU <strong style="font-family: monospace;">{{ produto.sku }}</strong> · Código lido <strong style="font-family: monospace;">{{ codigo }}</strong></div>
+        </div>
+        <div style="text-align: right;">
+            <div style="color: var(--text-muted); font-size: .8rem;">EM ESTOQUE</div>
+            <div style="font-size: 1.6rem; font-weight: 800;">{{ produto.quantidade_atual }} <span style="font-size: .9rem; font-weight: 600;">{{ produto.unidade or 'UN' }}</span></div>
+        </div>
+    </div>
+    <form method="POST" action="{{ url_for('storeroom_receiving.registrar_recebimento') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="produto_id" value="{{ produto.id }}">
+        <div class="form-row">
+            <div class="form-group" style="max-width: 180px;"><label>Quantidade recebida</label><input type="number" name="quantidade" min="1" value="1" required style="width: 100%; box-sizing: border-box;"></div>
+            <div class="form-group"><label>Nota fiscal / documento</label><input type="text" name="documento" maxlength="60" placeholder="Ex.: NF 12345" style="width: 100%; box-sizing: border-box; text-transform: uppercase;"></div>
+            <div class="form-group"><label>Fornecedor</label><input type="text" name="fornecedor" maxlength="120" value="{{ produto.fornecedor or '' }}" style="width: 100%; box-sizing: border-box; text-transform: uppercase;"></div>
+        </div>
+        <div class="form-row">
+            <div class="form-group"><label>Guardar em (endereço)</label>
+                <select name="endereco_id" style="width: 100%; box-sizing: border-box;">
+                    <option value="">{{ 'Manter ' ~ produto.endereco.codigo if produto.endereco else 'Sem endereço' }}</option>
+                    {% for e in enderecos %}<option value="{{ e.id }}" {{ 'selected' if produto.endereco_id == e.id }}>{{ e.codigo }}{{ ' · ' ~ e.descricao if e.descricao }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group"><label>Observação</label><input type="text" name="observacao" maxlength="300" style="width: 100%; box-sizing: border-box;"></div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="background-color: #f43f5e;"><span class="material-icons-round">check_circle</span> Confirmar recebimento</button>
+        <a href="{{ url_for('storeroom_receiving.codigos_do_produto', id=produto.id) }}" class="btn btn-outline">Códigos deste produto</a>
+    </form>
+</div>
+
+{% elif estado == 'desconhecido' %}
+<div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid #f59e0b;">
+    <strong>Código novo: <span style="font-family: monospace;">{{ codigo }}</span></strong>
+    <p style="margin: 6px 0 0; color: var(--text-muted);">Nenhum produto tem este código ainda. Se ele já existe no catálogo, vincule o código a ele; se for um item novo, cadastre abaixo.
+    {% if interno %}<br><strong>Atenção:</strong> começa com 2, que é o padrão de código interno gerado pelo sistema. Confira se a etiqueta não é de outra empresa.{% endif %}</p>
+</div>
+<div class="form-row" style="align-items: flex-start; gap: 1.5rem;">
+    <div class="card" style="flex: 1; min-width: 300px;">
+        <h3 style="margin-top: 0;">Já existe no catálogo</h3>
+        <form method="POST" action="{{ url_for('storeroom_receiving.vincular_codigo') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="codigo" value="{{ codigo }}">
+            <div class="form-group"><label>Produto</label>
+                <input type="search" id="filtroProdutoVinculo" placeholder="Filtrar por nome ou SKU..." style="width: 100%; box-sizing: border-box; margin-bottom: 6px;">
+                <select name="produto_id" id="produtoVinculo" size="6" required style="width: 100%; box-sizing: border-box;">
+                    {% for p in produtos %}<option value="{{ p.id }}" data-busca="{{ (p.sku ~ ' ' ~ p.nome)|upper }}">{{ p.sku }} — {{ p.nome }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group"><label>Fornecedor deste código (opcional)</label><input type="text" name="fornecedor" maxlength="120" style="width: 100%; box-sizing: border-box; text-transform: uppercase;"></div>
+            <button type="submit" class="btn btn-primary" style="background-color: #f43f5e;"><span class="material-icons-round">link</span> Vincular código</button>
+        </form>
+    </div>
+    <div class="card" style="flex: 1; min-width: 300px;">
+        <h3 style="margin-top: 0;">É um produto novo</h3>
+        <form method="POST" action="{{ url_for('storeroom_receiving.novo_produto_recebimento') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="codigo" value="{{ codigo }}">
+            <div class="form-group"><label>SKU (seu código interno de catálogo)</label><input type="text" name="sku" required maxlength="60" style="width: 100%; box-sizing: border-box; text-transform: uppercase;"></div>
+            <div class="form-group"><label>Nome</label><input type="text" name="nome" required maxlength="200" style="width: 100%; box-sizing: border-box; text-transform: uppercase;"></div>
+            <div class="form-row">
+                <div class="form-group"><label>Unidade</label><select name="unidade" style="width: 100%; box-sizing: border-box;">{% for u in unidades %}<option>{{ u }}</option>{% endfor %}</select></div>
+                <div class="form-group"><label>Categoria</label><input type="text" name="categoria" maxlength="80" style="width: 100%; box-sizing: border-box;"></div>
+            </div>
+            <div class="form-group"><label>Endereço</label>
+                <select name="endereco_id" style="width: 100%; box-sizing: border-box;"><option value="">Sem endereço</option>{% for e in enderecos %}<option value="{{ e.id }}">{{ e.codigo }}</option>{% endfor %}</select>
+            </div>
+            <button type="submit" class="btn btn-primary" style="background-color: #f43f5e;"><span class="material-icons-round">add_box</span> Cadastrar e receber</button>
+        </form>
+    </div>
+</div>
+<script>
+document.getElementById('filtroProdutoVinculo').addEventListener('input', function () {
+    var t = this.value.trim().toUpperCase();
+    Array.prototype.forEach.call(document.querySelectorAll('#produtoVinculo option'), function (o) { o.hidden = t && o.getAttribute('data-busca').indexOf(t) === -1; });
+});
+</script>
+{% endif %}
+{% endblock %}

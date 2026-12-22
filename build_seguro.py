@@ -22,7 +22,7 @@ subprocess.run([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"
 print("\n2. Blindando o codigo fonte com PyArmor...")
 arquivos_py = (
     "app.py auth.py database.py inventory.py maintenance.py movements.py settings.py "
-    "storeroom.py storeroom_inventory.py utils.py models.py availability.py backup.py database_local.py "
+    "storeroom.py storeroom_inventory.py storeroom_recebimento.py produto_codigos.py utils.py models.py availability.py backup.py database_local.py "
     "licenca_manager.py supabase_login.py supabase_session.py sync_queue.py "
     "sync_supabase.py restaurar_supabase.py configurar_cliente.py email_cupom.py "
     "banco_local.py exportar_dados.py navegador_totem.py restauracao_nuvem.py auditoria.py entrada_totem.py codigo_barras.py etiquetas.py"
@@ -113,7 +113,7 @@ pyinstaller_args = [
     '--hidden-import', 'supabase',
     # Módulos do próprio projeto
     '--hidden-import', 'auth', '--hidden-import', 'database', '--hidden-import', 'inventory',
-    '--hidden-import', 'utils', '--hidden-import', 'maintenance', '--hidden-import', 'movements', '--hidden-import', 'storeroom', '--hidden-import', 'storeroom_inventory',
+    '--hidden-import', 'utils', '--hidden-import', 'maintenance', '--hidden-import', 'movements', '--hidden-import', 'storeroom', '--hidden-import', 'storeroom_inventory', '--hidden-import', 'storeroom_recebimento', '--hidden-import', 'produto_codigos',
     '--hidden-import', 'settings', '--hidden-import', 'models', '--hidden-import', 'availability', '--hidden-import', 'backup',
     '--hidden-import', 'database_local', '--hidden-import', 'licenca_manager', '--hidden-import', 'supabase_login',
     '--hidden-import', 'supabase_session', '--hidden-import', 'sync_queue', '--hidden-import', 'sync_supabase', '--hidden-import', 'email_cupom',

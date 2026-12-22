@@ -180,6 +180,19 @@ class AlmoxInventarioItem(db.Model):
     __table_args__ = (db.UniqueConstraint('inventario_id', 'produto_id', name='uq_inventario_produto'),)
 
 
+class AlmoxProdutoCodigo(db.Model):
+    """Codigos de barras de um produto: varios do fabricante (um por embalagem/fornecedor) e o interno (EAN-13 prefixo 2).
+    Um codigo pertence a um unico produto."""
+    __tablename__ = 'almox_produto_codigos'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    produto_id: Mapped[int] = mapped_column(ForeignKey('almox_produtos.id'), nullable=False)
+    codigo: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    origem: Mapped[str] = mapped_column(String, nullable=False, default='FABRICANTE')   # FABRICANTE ou INTERNO
+    fornecedor: Mapped[str] = mapped_column(String, nullable=True)
+    criado_por: Mapped[str] = mapped_column(String, nullable=True)
+    criado_em: Mapped[str] = mapped_column(Text, nullable=True)
+
+
 # Índices de desempenho (lista única em banco_local.py). Aqui entram no desenho das tabelas, para a
 # instalação nova já nascer com eles; o banco existente recebe pela migração de banco_local.py.
 def _declarar_indices():

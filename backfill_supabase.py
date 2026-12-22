@@ -33,6 +33,7 @@ from sync_queue import (
     enqueue_storeroom_address,
     enqueue_storeroom_inventory,
     enqueue_storeroom_inventory_item,
+    enqueue_storeroom_product_code,
     enqueue_storeroom_product,
     enqueue_user,
 )
@@ -49,6 +50,7 @@ ENTIDADES = (
     ("agendamento", "agendamentos", enqueue_booking),
     ("almox_endereco", "almox_enderecos", enqueue_storeroom_address),
     ("almox_produto", "almox_produtos", enqueue_storeroom_product),
+    ("almox_produto_codigo", "almox_produto_codigos", enqueue_storeroom_product_code),
     ("almox_movimentacao", "almox_movimentacoes", enqueue_storeroom_movement),
     ("almox_inventario", "almox_inventarios", enqueue_storeroom_inventory),
     ("almox_inventario_item", "almox_inventario_itens", enqueue_storeroom_inventory_item),

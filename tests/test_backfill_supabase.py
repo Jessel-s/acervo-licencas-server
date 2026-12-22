@@ -30,6 +30,8 @@ CREATE TABLE almox_enderecos (id INTEGER PRIMARY KEY, codigo TEXT, deposito TEXT
 CREATE TABLE almox_produtos (id INTEGER PRIMARY KEY, sku TEXT, nome TEXT, categoria TEXT, quantidade_atual INTEGER,
     estoque_minimo INTEGER, custo_unitario REAL, unidade TEXT, codigo_barras TEXT, marca TEXT, fornecedor TEXT,
     descricao TEXT, estoque_maximo INTEGER, ativo INTEGER, endereco_id INTEGER);
+CREATE TABLE almox_produto_codigos (id INTEGER PRIMARY KEY, produto_id INTEGER, codigo TEXT, origem TEXT, fornecedor TEXT,
+    criado_por TEXT, criado_em TEXT);
 CREATE TABLE almox_inventarios (id INTEGER PRIMARY KEY, codigo TEXT, descricao TEXT, escopo_tipo TEXT, escopo_valor TEXT,
     cega INTEGER, status TEXT, criado_por TEXT, criado_em TEXT, concluido_por TEXT, concluido_em TEXT, observacao TEXT);
 CREATE TABLE almox_inventario_itens (id INTEGER PRIMARY KEY, inventario_id INTEGER, produto_id INTEGER,

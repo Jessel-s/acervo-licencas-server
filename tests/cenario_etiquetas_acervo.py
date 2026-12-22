@@ -39,7 +39,7 @@ with aplicacao.app.app_context():
     assert c.post('/etiquetas', data={}).status_code == 302
     r = c.post('/etiquetas', data={'selected_ids': ['00012', '00013']})
     html = r.data.decode()
-    assert r.status_code == 200 and 'name="modelo"' in html and 'value="d110" checked' in html and html.count('name="selected_ids"') == 2
+    assert r.status_code == 200 and 'name="modelo"' in html and '<option value="d110" selected' in html and html.count('name="selected_ids"') == 2
 
     for modelo in ('d110', '30x20', '60x40', '100x50', 'a4-21'):
         for codigo in ('qr', 'barras', 'ambos'):

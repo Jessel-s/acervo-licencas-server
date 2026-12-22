@@ -349,6 +349,7 @@
                             <a href="{{ url_for('storeroom.dashboard') }}" class="{{ 'active' if request.endpoint == 'storeroom.dashboard' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">analytics</span> Painel de Estoque</a>
                             <a href="{{ url_for('storeroom.listar_produtos') }}" class="{{ 'active' if request.endpoint == 'storeroom.listar_produtos' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">category</span> Catálogo de Peças</a>
                             <a href="{{ url_for('storeroom.enderecos') }}" class="{{ 'active' if request.endpoint in ('storeroom.enderecos', 'storeroom.ver_endereco') else '' }}"><span class="material-icons-round" style="color: #f43f5e;">place</span> Endereços</a>
+                            <a href="{{ url_for('storeroom_receiving.recebimento') }}" class="{{ 'active' if request.endpoint == 'storeroom_receiving.recebimento' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">move_to_inbox</span> Recebimento</a>
                             <a href="{{ url_for('storeroom.etiquetas') }}" class="{{ 'active' if request.endpoint in ('storeroom.etiquetas', 'storeroom.etiquetas_imprimir') else '' }}"><span class="material-icons-round" style="color: #f43f5e;">qr_code_2</span> Etiquetas</a>
                             <a href="{{ url_for('storeroom_inventory.listar') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('storeroom_inventory.') else '' }}"><span class="material-icons-round" style="color: #f43f5e;">fact_check</span> Inventário</a>
                             <a href="{{ url_for('storeroom.historico') }}" class="{{ 'active' if request.endpoint == 'storeroom.historico' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">history</span> Movimentações</a>
@@ -457,6 +458,7 @@
                 'storeroom.ver_endereco': 'place',
                 'storeroom.etiquetas': 'qr_code_2',
                 'storeroom_inventory.listar': 'fact_check',
+                'storeroom_receiving.recebimento': 'move_to_inbox',
                 'storeroom_inventory.contagem': 'edit_note',
                 'storeroom_inventory.revisar': 'rule'
             } %}
@@ -480,6 +482,7 @@
                 'storeroom.ver_endereco': 'O que deve estar nesta prateleira',
                 'storeroom.etiquetas': 'Imprima etiquetas de produtos e prateleiras',
                 'storeroom_inventory.listar': 'Conte o estoque e ajuste as diferenças',
+                'storeroom_receiving.recebimento': 'Leia o código da caixa, confira e dê entrada no estoque',
                 'storeroom_inventory.contagem': 'Registre as quantidades contadas',
                 'storeroom_inventory.revisar': 'Confira as diferenças antes de aprovar'
             } %}

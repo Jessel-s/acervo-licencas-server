@@ -112,8 +112,11 @@
                 <td style="color: var(--text-muted);">{{ p.estoque_minimo }}</td>
                 <td>
                     <div class="table-actions" style="display: flex; gap: 5px;">
-                        <a href="{{ url_for('storeroom.etiquetas_imprimir', tipo='produto', ids=p.id, tamanho='58') }}" target="_blank" class="icon-btn" title="Imprimir etiqueta" style="width: 32px; height: 32px; color: #818cf8; border-color: rgba(129, 140, 248, 0.2);">
+                        <a href="{{ url_for('storeroom.etiquetas', tipo='produto', ids=p.id) }}" class="icon-btn" title="Imprimir etiqueta" style="width: 32px; height: 32px; color: #818cf8; border-color: rgba(129, 140, 248, 0.2);">
                             <span class="material-icons-round" style="font-size: 18px;">qr_code_2</span>
+                        </a>
+                        <a href="{{ url_for('storeroom_receiving.codigos_do_produto', id=p.id) }}" class="icon-btn" title="Códigos de barras" style="width: 32px; height: 32px; color: #818cf8; border-color: rgba(129, 140, 248, 0.2);">
+                            <span class="material-icons-round" style="font-size: 18px;">barcode</span>
                         </a>
                         <button type="button" class="icon-btn" title="Editar" style="width: 32px; height: 32px;" onclick="abrirEdicao(this)"
                             data-id="{{ p.id }}" data-sku="{{ p.sku }}" data-nome="{{ p.nome }}" data-categoria="{{ p.categoria or '' }}"

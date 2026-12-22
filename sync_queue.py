@@ -389,6 +389,26 @@ def enqueue_storeroom_inventory(inventory, operation: str = "upsert", queue_path
         queue.close()
 
 
+def enqueue_storeroom_product_code(code, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
+    payload = None
+    if operation == "upsert":
+        payload = {
+            "colegio_id": os.getenv("COLEGIO_ID"),
+            "source_id": str(code.id),
+            "produto_source_id": str(code.produto_id),
+            "codigo": code.codigo,
+            "origem": code.origem,
+            "fornecedor": code.fornecedor,
+            "criado_por": code.criado_por,
+            "criado_em": code.criado_em,
+        }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("almox_produto_codigo", str(code.id), operation, payload)
+    finally:
+        queue.close()
+
+
 def enqueue_storeroom_inventory_item(item, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = None
     if operation == "upsert":

@@ -7,10 +7,11 @@ import io
 import os
 import pandas as pd
 from PIL import Image, ImageDraw, ImageFont # Importação mantida, mesmo que não usada neste diff
-from models import db, AlmoxProduto, AlmoxMovimentacao, AlmoxEndereco
+from models import db, AlmoxProduto, AlmoxMovimentacao, AlmoxEndereco, AlmoxProdutoCodigo
 import etiquetas as etiquetas_motor
+import produto_codigos
 from auth import login_required, permission_required
-from sync_queue import enqueue_storeroom_address, enqueue_storeroom_movement, enqueue_storeroom_product
+from sync_queue import enqueue_storeroom_address, enqueue_storeroom_movement, enqueue_storeroom_product, enqueue_storeroom_product_code
 
 storeroom_bp = Blueprint('storeroom', __name__, url_prefix='/almoxarifado')
 
@@ -166,6 +167,11 @@ def novo_produto():
     if not sku or not nome:
         flash('SKU e Nome são obrigatórios!', 'danger')
         return redirect(url_for('storeroom.listar_produtos'))
+    codigo_informado = _texto('codigo_barras', True, 40)
+    dono = produto_codigos.buscar_produto(codigo_informado) if codigo_informado else None
+    if dono:
+        flash(f'O código de barras {codigo_informado} já pertence ao produto {dono.nome} ({dono.sku}).', 'danger')
+        return redirect(url_for('storeroom.listar_produtos'))
         
     try:
         novo_produto = AlmoxProduto(
@@ -218,7 +224,12 @@ def editar_produto(id):
         produto.estoque_minimo = estoque_minimo
         unidade = _texto('unidade', True, 10)
         produto.unidade = unidade if unidade in UNIDADES else (produto.unidade or 'UN')
-        produto.codigo_barras = _texto('codigo_barras', True, 40) or None
+        novo_codigo = _texto('codigo_barras', True, 40) or None
+        dono = produto_codigos.buscar_produto(novo_codigo) if novo_codigo else None
+        if dono and dono.id != produto.id:
+            flash(f'O código de barras {novo_codigo} já pertence ao produto {dono.nome} ({dono.sku}).', 'danger')
+            return redirect(url_for('storeroom.listar_produtos'))
+        produto.codigo_barras = novo_codigo
         produto.marca = _texto('marca', True, 80) or None
         produto.fornecedor = _texto('fornecedor', True, 120) or None
         produto.descricao = _texto('descricao', False, 500) or None
@@ -240,9 +251,16 @@ def remover_produto(id):
         produto_id = produto.id
         movimentacoes = AlmoxMovimentacao.query.filter_by(produto_id=id).all()
         # O SQLAlchemy cuidará da remoção em cascata se configurado, mas é mais seguro fazer manualmente para SQLite
+        codigos = AlmoxProdutoCodigo.query.filter_by(produto_id=id).all()
         AlmoxMovimentacao.query.filter_by(produto_id=id).delete()
+        AlmoxProdutoCodigo.query.filter_by(produto_id=id).delete()
         db.session.delete(produto)
         db.session.commit()
+        for vinculo in codigos:
+            try:
+                enqueue_storeroom_product_code(vinculo, 'delete')
+            except Exception:
+                current_app.logger.exception('Falha ao registrar remocao pendente do codigo %s.', vinculo.id)
         for movimentacao in movimentacoes:
             _queue_movement_sync(movimentacao, 'delete')
         class RemovedProduct:
@@ -273,7 +291,7 @@ def movimentar_estoque():
 
     # Suporte a Leitor de QR Code: se não preencheu o ID via Autocomplete, tenta buscar pelo SKU exato
     if not produto_id and busca_sku:
-        prod = AlmoxProduto.query.filter(db.or_(AlmoxProduto.sku == busca_sku, AlmoxProduto.codigo_barras == busca_sku)).first()
+        prod = produto_codigos.buscar_produto(busca_sku)
         if prod:
             produto_id = prod.id
             
@@ -641,7 +659,7 @@ def ler_codigo():
         endereco = AlmoxEndereco.query.filter_by(codigo=codigo[len(PREFIXO_ENDERECO):].strip().upper()).first()
         if endereco:
             return redirect(url_for('storeroom.ver_endereco', id=endereco.id))
-    produto = AlmoxProduto.query.filter(db.or_(AlmoxProduto.sku == codigo.upper(), AlmoxProduto.codigo_barras == codigo.upper())).first()
+    produto = produto_codigos.buscar_produto(codigo)
     if produto:
         return redirect(url_for('storeroom.dashboard', produto=produto.id))
     endereco = AlmoxEndereco.query.filter_by(codigo=codigo.upper()).first()
@@ -658,40 +676,89 @@ def ler_codigo():
 @login_required
 @permission_required('perm_almoxarifado')
 def etiquetas():
-    """Escolha de produtos ou endereços, do modelo de etiqueta e do tipo de código."""
+    """Central de etiquetas: escolhe itens (com quantidade de cada um), modelo e tipo de código, com prévia real."""
     produtos = AlmoxProduto.query.filter(db.or_(AlmoxProduto.ativo.is_(None), AlmoxProduto.ativo == True)).order_by(AlmoxProduto.nome).all()  # noqa: E712
-    return render_template('storeroom/etiquetas.html', produtos=produtos, modelos=etiquetas_motor.MODELOS,
-                           tipos_codigo=etiquetas_motor.TIPOS_CODIGO, modelo_padrao=etiquetas_motor.PADRAO,
+    previsao = {i: (c, o) for i, (c, o) in produto_codigos.codigos_de_etiqueta_em_lote(produtos).items()}
+    pre = {int(i) for i in (request.args.get('ids') or '').split(',') if i.strip().isdigit()}
+    return render_template('storeroom/etiquetas.html', produtos=produtos, previsao=previsao, pre_selecionados=pre,
+                           modelos=etiquetas_motor.MODELOS, tipos_codigo=etiquetas_motor.TIPOS_CODIGO, modelo_padrao=etiquetas_motor.PADRAO,
+                           categorias=sorted({p.categoria for p in produtos if p.categoria}),
                            enderecos=AlmoxEndereco.query.order_by(AlmoxEndereco.codigo).all(),
                            tipo=request.args.get('tipo', 'produto'))
+
+
+def _itens_da_fila():
+    """Fila de impressão: `itens=12:3,15:1` (id:quantidade). Também aceita `ids=1,2` com `copias=`."""
+    fila = []
+    for parte in (request.args.get('itens') or '').split(',')[:500]:
+        i, _, q = parte.partition(':')
+        if i.strip().isdigit():
+            fila.append((int(i), max(1, min(int(q) if q.strip().isdigit() else 1, 500))))
+    if not fila:
+        copias = max(1, min(request.args.get('copias', 1, type=int) or 1, 50))
+        fila = [(int(i), copias) for i in (request.args.get('ids') or '').split(',')[:500] if i.strip().isdigit()]
+    return fila
+
+
+def _conteudo_item(tipo, registro_id):
+    if tipo == 'endereco':
+        e = db.session.get(AlmoxEndereco, registro_id)
+        return etiquetas_motor.conteudo_endereco(e, PREFIXO_ENDERECO) if e else None
+    p = db.session.get(AlmoxProduto, registro_id)
+    if not p:
+        return None
+    return etiquetas_motor.conteudo_produto(p, produto_codigos.codigo_de_etiqueta(p)[0])
+
+
+@storeroom_bp.route('/etiquetas/previa')
+@login_required
+@permission_required('perm_almoxarifado')
+def etiquetas_previa():
+    """Imagem real (PNG) de uma etiqueta, para a prévia da tela."""
+    tipo = 'endereco' if request.args.get('tipo') == 'endereco' else 'produto'
+    conteudo = _conteudo_item(tipo, request.args.get('id', type=int) or 0)
+    if not conteudo:
+        return ('', 404)
+    imagem, usado = etiquetas_motor.renderizar(etiquetas_motor.modelo(request.args.get('modelo')), conteudo, etiquetas_motor.tipo_codigo(request.args.get('codigo')))
+    buf = io.BytesIO()
+    imagem.save(buf, 'PNG')
+    resposta = current_app.response_class(buf.getvalue(), mimetype='image/png')
+    resposta.headers['X-Codigo-Usado'] = usado
+    resposta.headers['Cache-Control'] = 'no-store'
+    return resposta
 
 
 @storeroom_bp.route('/etiquetas/imprimir')
 @login_required
 @permission_required('perm_almoxarifado')
 def etiquetas_imprimir():
-    tipo = request.args.get('tipo', 'produto')
+    tipo = 'endereco' if request.args.get('tipo') == 'endereco' else 'produto'
     modelo = etiquetas_motor.modelo(request.args.get('modelo'))
     pedido = etiquetas_motor.tipo_codigo(request.args.get('codigo'))
-    copias = max(1, min(request.args.get('copias', 1, type=int) or 1, 50))
-    ids = [int(i) for i in (request.args.get('ids') or '').split(',') if i.strip().isdigit()][:500]
-    conteudos = []
-    if tipo == 'endereco':
-        for e in AlmoxEndereco.query.filter(AlmoxEndereco.id.in_(ids)).order_by(AlmoxEndereco.codigo).all():
-            conteudos.append(etiquetas_motor.conteudo_endereco(e, PREFIXO_ENDERECO))
-    else:
-        tipo = 'produto'
-        for p in AlmoxProduto.query.filter(AlmoxProduto.id.in_(ids)).order_by(AlmoxProduto.nome).all():
-            conteudos.append(etiquetas_motor.conteudo_produto(p))
-    if not conteudos:
+    fila = _itens_da_fila()
+    imagens, trocados, gravou = [], [], False
+    for registro_id, copias in fila:
+        if tipo == 'produto':
+            produto = db.session.get(AlmoxProduto, registro_id)
+            if produto and produto_codigos.codigo_de_etiqueta(produto)[1] == produto_codigos.INTERNO:
+                vinculo, criado = produto_codigos.garantir_codigo_interno(produto, session.get('username'))   # o codigo impresso fica registrado
+                if criado:
+                    gravou = True
+                    db.session.commit()
+                    try:
+                        enqueue_storeroom_product_code(vinculo)
+                    except Exception:
+                        current_app.logger.exception('Falha ao registrar sincronizacao pendente do codigo %s.', vinculo.id)
+        conteudo = _conteudo_item(tipo, registro_id)
+        if not conteudo:
+            continue
+        imagem, usado = etiquetas_motor.renderizar(modelo, conteudo, pedido)
+        if usado != pedido:
+            trocados.append(conteudo.get('codigo') or conteudo.get('destaque') or '')
+        imagens.extend([etiquetas_motor.para_data_uri(imagem)] * copias)
+    if not imagens:
         flash('Selecione ao menos um item para imprimir as etiquetas.', 'warning')
         return redirect(url_for('storeroom.etiquetas', tipo=tipo))
-    imagens, trocados = [], []
-    for c in conteudos:
-        imagem, usado = etiquetas_motor.renderizar(modelo, c, pedido)
-        if usado != pedido and not (pedido == 'ambos' and usado == 'ambos'):
-            trocados.append(c.get('codigo') or '')
-        imagens.extend([etiquetas_motor.para_data_uri(imagem)] * copias)
     avisos = []
     if trocados:
         avisos.append('Neste modelo, %d etiqueta(s) não comportam o código escolhido com legibilidade e saíram com o código que cabe (ex.: %s). '

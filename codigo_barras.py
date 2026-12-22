@@ -2,6 +2,9 @@
 
 Cada simbolo e uma sequencia de 6 larguras (barra, espaco, barra, espaco, barra, espaco) somando 11 modulos;
 o simbolo de parada tem 7 larguras (13 modulos). Usado nas etiquetas do almoxarifado.
+
+Tambem gera EAN-13 (o padrao do comercio): codigo do fabricante (789...) lido no recebimento e codigo interno
+com prefixo 2, reservado pelo padrao GS1 para uso interno de cada empresa (nunca colide com um codigo de fabricante).
 """
 
 PADROES = (
@@ -42,8 +45,64 @@ def modulos(texto):
     return larguras
 
 
+# ------------------------------------------------------------------ EAN-13
+_L = ('0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011')
+_R = tuple(''.join('1' if b == '0' else '0' for b in c) for c in _L)
+_G = tuple(r[::-1] for r in _R)
+_PARIDADE = ('LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL')
+PREFIXO_INTERNO = '2'
+
+
+def digito_verificador_ean13(doze):
+    soma = sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(doze))
+    return str((10 - soma % 10) % 10)
+
+
+def ean13_valido(texto):
+    texto = str(texto or '')
+    return len(texto) == 13 and texto.isdigit() and texto[12] == digito_verificador_ean13(texto[:12])
+
+
+def ean13_interno(produto_id):
+    """EAN-13 interno de um produto: prefixo 2 + numero do produto (11 digitos) + digito verificador."""
+    corpo = PREFIXO_INTERNO + str(int(produto_id)).zfill(11)
+    if len(corpo) != 12:
+        raise ValueError('Numero de produto grande demais para o codigo interno.')
+    return corpo + digito_verificador_ean13(corpo)
+
+
+def e_codigo_interno(texto):
+    return ean13_valido(texto) and str(texto).startswith(PREFIXO_INTERNO)
+
+
+def modulos_ean13(texto):
+    if not ean13_valido(texto):
+        raise ValueError('EAN-13 invalido.')
+    paridade = _PARIDADE[int(texto[0])]
+    bits = '101' + ''.join((_L if p == 'L' else _G)[int(d)] for p, d in zip(paridade, texto[1:7])) + '01010' \
+        + ''.join(_R[int(d)] for d in texto[7:]) + '101'
+    larguras, atual, n = [], bits[0], 0
+    for b in bits:
+        if b == atual:
+            n += 1
+        else:
+            larguras.append(n)
+            atual, n = b, 1
+    larguras.append(n)
+    return larguras
+
+
+def simbologia(texto):
+    return 'EAN13' if ean13_valido(texto) else 'CODE128'
+
+
+def modulos_auto(texto):
+    """EAN-13 quando o texto e um EAN-13 valido (como o comercio imprime); Code 128 para qualquer outro texto."""
+    return modulos_ean13(texto) if ean13_valido(texto) else modulos(texto)
+
+
 def svg(texto, altura=60, modulo=2):
-    larguras = modulos(texto)
+    larguras = modulos_auto(texto)
     total = sum(larguras) + 2 * ZONA_SILENCIO
     x = ZONA_SILENCIO
     barras = []

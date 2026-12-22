@@ -31,6 +31,7 @@ SYNC_ORDER = (
     "agendamento",
     "almox_endereco",
     "almox_produto",
+    "almox_produto_codigo",
     "almox_movimentacao",
     "almox_inventario",
     "almox_inventario_item",
