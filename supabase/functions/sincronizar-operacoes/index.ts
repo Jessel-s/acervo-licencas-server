@@ -11,6 +11,7 @@ const entityTables: Record<string, string> = {
   historico: "historico",
   problema: "problemas",
   agendamento: "agendamentos",
+  almox_endereco: "almox_enderecos",
   almox_produto: "almox_produtos",
   almox_movimentacao: "almox_movimentacoes",
   configuracao: "configuracoes_sistema",

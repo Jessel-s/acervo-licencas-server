@@ -348,6 +348,8 @@
                             <div style="padding: 15px 15px 5px 15px; font-size: 0.7rem; font-weight: bold; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;">Módulo Premium</div>
                             <a href="{{ url_for('storeroom.dashboard') }}" class="{{ 'active' if request.endpoint == 'storeroom.dashboard' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">analytics</span> Painel de Estoque</a>
                             <a href="{{ url_for('storeroom.listar_produtos') }}" class="{{ 'active' if request.endpoint == 'storeroom.listar_produtos' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">category</span> Catálogo de Peças</a>
+                            <a href="{{ url_for('storeroom.enderecos') }}" class="{{ 'active' if request.endpoint in ('storeroom.enderecos', 'storeroom.ver_endereco') else '' }}"><span class="material-icons-round" style="color: #f43f5e;">place</span> Endereços</a>
+                            <a href="{{ url_for('storeroom.etiquetas') }}" class="{{ 'active' if request.endpoint in ('storeroom.etiquetas', 'storeroom.etiquetas_imprimir') else '' }}"><span class="material-icons-round" style="color: #f43f5e;">qr_code_2</span> Etiquetas</a>
                             <a href="{{ url_for('storeroom.historico') }}" class="{{ 'active' if request.endpoint == 'storeroom.historico' else '' }}"><span class="material-icons-round" style="color: #f43f5e;">history</span> Movimentações</a>
                         </div>
                     </div>
@@ -449,7 +451,10 @@
                 'settings.configuracoes': 'settings',
                 'storeroom.dashboard': 'warehouse',
                 'storeroom.listar_produtos': 'category',
-                'storeroom.historico': 'swap_vert'
+                'storeroom.historico': 'swap_vert',
+                'storeroom.enderecos': 'place',
+                'storeroom.ver_endereco': 'place',
+                'storeroom.etiquetas': 'qr_code_2'
             } %}
             {% set page_subtitles = {
                 'dashboard': 'Acompanhe a operação em um só lugar',
@@ -466,7 +471,10 @@
                 'settings.configuracoes': 'Usuários, licença, integrações e dados',
                 'storeroom.dashboard': 'Acompanhe o estoque de peças e insumos',
                 'storeroom.listar_produtos': 'Consulte produtos e quantidades atuais',
-                'storeroom.historico': 'Acompanhe entradas e saídas do estoque'
+                'storeroom.historico': 'Acompanhe entradas e saídas do estoque',
+                'storeroom.enderecos': 'Onde cada produto fica guardado',
+                'storeroom.ver_endereco': 'O que deve estar nesta prateleira',
+                'storeroom.etiquetas': 'Imprima etiquetas de produtos e prateleiras'
             } %}
             <div class="local-page-header">
                 <span class="material-icons-round page-icon">{{ page_icons.get(request.endpoint, 'grid_view') }}</span>

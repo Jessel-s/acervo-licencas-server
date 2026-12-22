@@ -21,6 +21,9 @@
                     <th style="text-align: center;">Operação</th>
                     <th style="text-align: center;">Qtd</th>
                     <th style="text-align: left;">Destino/Solicitante</th>
+                    <th style="text-align: left;">Motivo</th>
+                    <th style="text-align: left;">Documento</th>
+                    <th style="text-align: left;">Setor</th>
                     <th style="text-align: left;">Observação</th>
                     <th style="text-align: left;">Registrado por</th>
                 </tr>
@@ -42,12 +45,15 @@
                         {% if mov.tipo == 'ENTRADA' %}+{% else %}-{% endif %}{{ mov.quantidade }}
                     </td>
                     <td style="font-size: 0.9rem;">{{ mov.destino_id or '-' }}</td>
+                    <td style="font-size: 0.9rem;">{{ mov.motivo or '-' }}</td>
+                    <td style="font-size: 0.9rem;">{{ mov.documento or '-' }}</td>
+                    <td style="font-size: 0.9rem;">{{ mov.setor or '-' }}</td>
                     <td style="font-size: 0.9rem; color: var(--text-muted);">{{ mov.observacao or '-' }}</td>
                     <td style="font-size: 0.9rem;">{{ mov.usuario }}</td>
                 </tr>
                 {% endfor %}
                 {% if not movimentacoes %}
-                <tr><td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted);">Nenhuma movimentação encontrada com estes filtros.</td></tr>
+                <tr><td colspan="11" style="text-align: center; padding: 3rem; color: var(--text-muted);">Nenhuma movimentação encontrada com estes filtros.</td></tr>
                 {% endif %}
             </tbody>
         </table>

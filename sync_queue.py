@@ -314,6 +314,28 @@ def enqueue_booking(booking, queue_path: str = CAMINHO_PADRAO_FILA) -> None:
         queue.close()
 
 
+def enqueue_storeroom_address(address, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
+    payload = None
+    if operation == "upsert":
+        payload = {
+            "colegio_id": os.getenv("COLEGIO_ID"),
+            "source_id": str(address.id),
+            "codigo": address.codigo,
+            "deposito": address.deposito,
+            "corredor": address.corredor,
+            "prateleira": address.prateleira,
+            "nivel": address.nivel,
+            "posicao": address.posicao,
+            "descricao": address.descricao,
+            "ativo": address.ativo is not False,
+        }
+    queue = SyncQueue(queue_path)
+    try:
+        queue.enqueue("almox_endereco", str(address.id), operation, payload)
+    finally:
+        queue.close()
+
+
 def enqueue_storeroom_product(product, operation: str = "upsert", queue_path: str = CAMINHO_PADRAO_FILA) -> None:
     payload = None
     if operation == "upsert":
@@ -326,6 +348,14 @@ def enqueue_storeroom_product(product, operation: str = "upsert", queue_path: st
             "quantidade_atual": product.quantidade_atual,
             "estoque_minimo": product.estoque_minimo,
             "custo_unitario": product.custo_unitario,
+            "unidade": getattr(product, "unidade", None) or "UN",
+            "codigo_barras": getattr(product, "codigo_barras", None),
+            "marca": getattr(product, "marca", None),
+            "fornecedor": getattr(product, "fornecedor", None),
+            "descricao": getattr(product, "descricao", None),
+            "estoque_maximo": getattr(product, "estoque_maximo", None),
+            "ativo": getattr(product, "ativo", None) is not False,
+            "endereco_source_id": str(product.endereco_id) if getattr(product, "endereco_id", None) else None,
         }
     queue = SyncQueue(queue_path)
     try:
@@ -347,6 +377,9 @@ def enqueue_storeroom_movement(movement, operation: str = "upsert", queue_path: 
             "destino_id": movement.destino_id,
             "data_movimentacao": movement.data_movimentacao,
             "observacao": movement.observacao,
+            "motivo": getattr(movement, "motivo", None),
+            "documento": getattr(movement, "documento", None),
+            "setor": getattr(movement, "setor", None),
         }
     queue = SyncQueue(queue_path)
     try:

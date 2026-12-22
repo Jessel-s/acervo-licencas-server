@@ -96,6 +96,20 @@ class Agendamento(db.Model):
     registrado_por: Mapped[str] = mapped_column(String, nullable=True)
     codigo_reserva: Mapped[str] = mapped_column(String, nullable=True)
 
+class AlmoxEndereco(db.Model):
+    """Local fisico do almoxarifado: deposito, corredor, prateleira, nivel e posicao (codigo ex.: A-03-02-B)."""
+    __tablename__ = 'almox_enderecos'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    codigo: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    deposito: Mapped[str] = mapped_column(String, nullable=True)
+    corredor: Mapped[str] = mapped_column(String, nullable=True)
+    prateleira: Mapped[str] = mapped_column(String, nullable=True)
+    nivel: Mapped[str] = mapped_column(String, nullable=True)
+    posicao: Mapped[str] = mapped_column(String, nullable=True)
+    descricao: Mapped[str] = mapped_column(String, nullable=True)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class AlmoxProduto(db.Model):
     __tablename__ = 'almox_produtos'
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -105,6 +119,17 @@ class AlmoxProduto(db.Model):
     quantidade_atual: Mapped[int] = mapped_column(Integer, default=0)
     estoque_minimo: Mapped[int] = mapped_column(Integer, default=5)
     custo_unitario: Mapped[float] = mapped_column(Float, default=0.0)
+    # Cadastro completo (Fase 1). Em bancos antigos estes campos nascem vazios (NULL).
+    unidade: Mapped[str] = mapped_column(String, nullable=True, default='UN')
+    codigo_barras: Mapped[str] = mapped_column(String, nullable=True)
+    marca: Mapped[str] = mapped_column(String, nullable=True)
+    fornecedor: Mapped[str] = mapped_column(String, nullable=True)
+    descricao: Mapped[str] = mapped_column(Text, nullable=True)
+    estoque_maximo: Mapped[int] = mapped_column(Integer, nullable=True)
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=True, default=True)
+    endereco_id: Mapped[int] = mapped_column(ForeignKey('almox_enderecos.id'), nullable=True)
+
+    endereco = db.relationship('AlmoxEndereco', lazy='joined')
 
 class AlmoxMovimentacao(db.Model):
     __tablename__ = 'almox_movimentacoes'
@@ -116,6 +141,9 @@ class AlmoxMovimentacao(db.Model):
     destino_id: Mapped[str] = mapped_column(String, nullable=True)
     data_movimentacao: Mapped[str] = mapped_column(Text, default=lambda: datetime.now().isoformat())
     observacao: Mapped[str] = mapped_column(Text, nullable=True)
+    motivo: Mapped[str] = mapped_column(String, nullable=True)       # compra, consumo, perda, devolucao, ajuste...
+    documento: Mapped[str] = mapped_column(String, nullable=True)    # nota fiscal ou documento de origem
+    setor: Mapped[str] = mapped_column(String, nullable=True)        # setor / centro de custo
 
 
 # Índices de desempenho (lista única em banco_local.py). Aqui entram no desenho das tabelas, para a

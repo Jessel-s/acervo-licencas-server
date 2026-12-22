@@ -9,11 +9,54 @@ import io
 import os
 import pandas as pd
 from PIL import Image, ImageDraw, ImageFont # Importação mantida, mesmo que não usada neste diff
-from models import db, AlmoxProduto, AlmoxMovimentacao
+from models import db, AlmoxProduto, AlmoxMovimentacao, AlmoxEndereco
+import codigo_barras
 from auth import login_required, permission_required
-from sync_queue import enqueue_storeroom_movement, enqueue_storeroom_product
+from sync_queue import enqueue_storeroom_address, enqueue_storeroom_movement, enqueue_storeroom_product
 
 storeroom_bp = Blueprint('storeroom', __name__, url_prefix='/almoxarifado')
+
+UNIDADES = ['UN', 'CX', 'PCT', 'PAR', 'KIT', 'RESMA', 'KG', 'G', 'L', 'ML', 'M']
+MOTIVOS = {
+    'ENTRADA': ['Compra', 'Devolução', 'Transferência recebida', 'Ajuste de inventário', 'Outro'],
+    'SAIDA': ['Consumo', 'Perda ou avaria', 'Transferência enviada', 'Descarte', 'Ajuste de inventário', 'Outro'],
+}
+PREFIXO_ENDERECO = 'END:'   # conteudo do QR de uma prateleira
+TAMANHOS_ETIQUETA = {'58': '58 mm (térmica)', '80': '80 mm (térmica)', 'a4': 'Folha A4 (várias por página)'}
+
+
+def produto_ativo(produto):
+    """Produtos de bancos antigos tem 'ativo' vazio: contam como ativos."""
+    return produto.ativo is not False
+
+
+def montar_codigo_endereco(deposito, corredor, prateleira, nivel, posicao):
+    partes = [str(p).strip().upper().replace(' ', '') for p in (deposito, corredor, prateleira, nivel, posicao) if p and str(p).strip()]
+    return '-'.join(partes)
+
+
+def qr_data_uri(texto, box=8):
+    qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_Q, box_size=box, border=2)
+    qr.add_data(texto)
+    qr.make(fit=True)
+    buffer = io.BytesIO()
+    qr.make_image(fill_color='black', back_color='white').save(buffer, format='PNG')
+    return 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode('ascii')
+
+
+def _texto(campo, maiusculo=False, limite=200):
+    valor = (request.form.get(campo) or '').strip()[:limite]
+    return valor.upper() if maiusculo else valor
+
+
+def _inteiro_opcional(campo):
+    valor = request.form.get(campo, type=int)
+    return valor if valor is not None and valor >= 0 else None
+
+
+def _endereco_valido(endereco_id):
+    endereco = db.session.get(AlmoxEndereco, endereco_id) if endereco_id else None
+    return endereco.id if endereco else None
 
 
 def _queue_product_sync(product, operation='upsert'):
@@ -21,6 +64,13 @@ def _queue_product_sync(product, operation='upsert'):
         enqueue_storeroom_product(product, operation)
     except Exception:
         current_app.logger.exception('Falha ao registrar sincronizacao pendente do produto %s.', product.id)
+
+
+def _queue_address_sync(address, operation='upsert'):
+    try:
+        enqueue_storeroom_address(address, operation)
+    except Exception:
+        current_app.logger.exception('Falha ao registrar sincronizacao pendente do endereco %s.', address.id)
 
 
 def _queue_movement_sync(movement, operation='upsert'):
@@ -36,11 +86,12 @@ def dashboard():
     """Painel principal do Almoxarifado."""
     # Resumo Rápido
     total_itens = db.session.query(db.func.sum(AlmoxProduto.quantidade_atual)).scalar() or 0
-    itens_baixo_estoque = AlmoxProduto.query.filter(AlmoxProduto.quantidade_atual <= AlmoxProduto.estoque_minimo).count()
+    ativos_ou_antigos = db.or_(AlmoxProduto.ativo.is_(None), AlmoxProduto.ativo == True)  # noqa: E712
+    itens_baixo_estoque = AlmoxProduto.query.filter(ativos_ou_antigos, AlmoxProduto.quantidade_atual <= AlmoxProduto.estoque_minimo).count()
     total_skus = AlmoxProduto.query.count()
     
     # Produtos em Baixo Estoque (Alerta Vermelho)
-    alertas_estoque = AlmoxProduto.query.filter(AlmoxProduto.quantidade_atual <= AlmoxProduto.estoque_minimo).order_by(AlmoxProduto.quantidade_atual.asc()).all()
+    alertas_estoque = AlmoxProduto.query.filter(ativos_ou_antigos, AlmoxProduto.quantidade_atual <= AlmoxProduto.estoque_minimo).order_by(AlmoxProduto.quantidade_atual.asc()).all()
     
     # Movimentações Recentes
     # CORREÇÃO: Explicitamente seleciona as colunas e trata data_movimentacao como texto
@@ -54,9 +105,10 @@ def dashboard():
     ).join(AlmoxProduto, AlmoxMovimentacao.produto_id == AlmoxProduto.id).order_by(AlmoxMovimentacao.id.desc()).limit(10).all()
 
     # Produtos para o Autocomplete
-    produtos = AlmoxProduto.query.order_by(AlmoxProduto.nome.asc()).all()
+    produtos = AlmoxProduto.query.filter(db.or_(AlmoxProduto.ativo.is_(None), AlmoxProduto.ativo == True)).order_by(AlmoxProduto.nome.asc()).all()  # noqa: E712
+    pre_selecionado = db.session.get(AlmoxProduto, request.args.get('produto', type=int) or 0)
 
-    return render_template('storeroom/dashboard.html', 
+    return render_template('storeroom/dashboard.html', motivos=MOTIVOS, pre_selecionado=pre_selecionado,
                            total_itens=total_itens, 
                            itens_baixo_estoque=itens_baixo_estoque, 
                            total_skus=total_skus,
@@ -80,12 +132,21 @@ def listar_produtos():
     """Lista todos os produtos do Almoxarifado."""
     busca = request.args.get('busca', '').strip()
     categoria = request.args.get('categoria', '')
-    
+    situacao = request.args.get('situacao', 'ativos')   # ativos | inativos | todos
+
     query = AlmoxProduto.query
-    
+
+    if situacao == 'inativos':
+        query = query.filter(AlmoxProduto.ativo == False)  # noqa: E712
+    elif situacao != 'todos':
+        query = query.filter(db.or_(AlmoxProduto.ativo.is_(None), AlmoxProduto.ativo == True))  # noqa: E712
+
     if busca:
         busca_like = f"%{busca}%"
-        query = query.filter(db.or_(AlmoxProduto.sku.like(busca_like), AlmoxProduto.nome.like(busca_like)))
+        query = query.outerjoin(AlmoxEndereco, AlmoxProduto.endereco_id == AlmoxEndereco.id).filter(db.or_(
+            AlmoxProduto.sku.like(busca_like), AlmoxProduto.nome.like(busca_like),
+            AlmoxProduto.codigo_barras.like(busca_like), AlmoxProduto.marca.like(busca_like),
+            AlmoxProduto.fornecedor.like(busca_like), AlmoxEndereco.codigo.like(busca_like)))
         
     if categoria:
         query = query.filter(AlmoxProduto.categoria == categoria)
@@ -95,7 +156,9 @@ def listar_produtos():
     categorias_query = db.session.query(AlmoxProduto.categoria).filter(AlmoxProduto.categoria != None, AlmoxProduto.categoria != '').distinct().order_by(AlmoxProduto.categoria)
     categorias = [row.categoria for row in categorias_query]
     
-    return render_template('storeroom/produtos.html', produtos=produtos, filtro_busca=busca, filtro_categoria=categoria, categorias=categorias)
+    enderecos = AlmoxEndereco.query.filter(AlmoxEndereco.ativo != False).order_by(AlmoxEndereco.codigo).all()  # noqa: E712
+    return render_template('storeroom/produtos.html', produtos=produtos, filtro_busca=busca, filtro_categoria=categoria,
+                           categorias=categorias, filtro_situacao=situacao, unidades=UNIDADES, enderecos=enderecos)
 
 @storeroom_bp.route('/produtos/novo', methods=['POST'])
 @login_required
@@ -108,7 +171,10 @@ def novo_produto():
     estoque_minimo = request.form.get('estoque_minimo', 5, type=int)
     custo_unitario = request.form.get('custo_unitario', 0.0, type=float)
     quantidade_inicial = request.form.get('quantidade_inicial', 0, type=int)
-    
+    unidade = _texto('unidade', True, 10) or 'UN'
+    if unidade not in UNIDADES:
+        unidade = 'UN'
+
     if not sku or not nome:
         flash('SKU e Nome são obrigatórios!', 'danger')
         return redirect(url_for('storeroom.listar_produtos'))
@@ -116,7 +182,11 @@ def novo_produto():
     try:
         novo_produto = AlmoxProduto(
             sku=sku, nome=nome, categoria=categoria, quantidade_atual=quantidade_inicial,
-            estoque_minimo=estoque_minimo, custo_unitario=custo_unitario
+            estoque_minimo=estoque_minimo, custo_unitario=custo_unitario,
+            unidade=unidade, codigo_barras=_texto('codigo_barras', True, 40) or None, marca=_texto('marca', True, 80) or None,
+            fornecedor=_texto('fornecedor', True, 120) or None, descricao=_texto('descricao', False, 500) or None,
+            estoque_maximo=_inteiro_opcional('estoque_maximo'), ativo=True,
+            endereco_id=_endereco_valido(request.form.get('endereco_id', type=int))
         )
         db.session.add(novo_produto)
         db.session.flush() # Para obter o ID do novo produto antes do commit
@@ -125,7 +195,7 @@ def novo_produto():
             nova_movimentacao = AlmoxMovimentacao(
                 produto_id=novo_produto.id, tipo='ENTRADA', quantidade=quantidade_inicial,
                 usuario=session.get('username', 'Sistema'), destino_id='Estoque Inicial',
-                observacao='Entrada Inicial'
+                observacao='Entrada Inicial', motivo='Estoque inicial'
             )
             db.session.add(nova_movimentacao)
             
@@ -158,6 +228,15 @@ def editar_produto(id):
         produto.nome = nome
         produto.categoria = categoria
         produto.estoque_minimo = estoque_minimo
+        unidade = _texto('unidade', True, 10)
+        produto.unidade = unidade if unidade in UNIDADES else (produto.unidade or 'UN')
+        produto.codigo_barras = _texto('codigo_barras', True, 40) or None
+        produto.marca = _texto('marca', True, 80) or None
+        produto.fornecedor = _texto('fornecedor', True, 120) or None
+        produto.descricao = _texto('descricao', False, 500) or None
+        produto.estoque_maximo = _inteiro_opcional('estoque_maximo')
+        produto.ativo = request.form.get('ativo', '1') != '0'
+        produto.endereco_id = _endereco_valido(request.form.get('endereco_id', type=int))
         db.session.commit()
         _queue_product_sync(produto)
     flash(f'Produto atualizado com sucesso!', 'success')
@@ -198,10 +277,15 @@ def movimentar_estoque():
     quantidade = request.form.get('quantidade', 1, type=int)
     destino_id = request.form.get('destino_id', '').strip()
     observacao = request.form.get('observacao', '').strip()
-    
+    motivo = _texto('motivo', False, 60)
+    if motivo not in MOTIVOS.get(tipo, []):
+        motivo = None
+    documento = _texto('documento', True, 60) or None
+    setor = _texto('setor', True, 80) or None
+
     # Suporte a Leitor de QR Code: se não preencheu o ID via Autocomplete, tenta buscar pelo SKU exato
     if not produto_id and busca_sku:
-        prod = AlmoxProduto.query.filter_by(sku=busca_sku).first()
+        prod = AlmoxProduto.query.filter(db.or_(AlmoxProduto.sku == busca_sku, AlmoxProduto.codigo_barras == busca_sku)).first()
         if prod:
             produto_id = prod.id
             
@@ -215,8 +299,12 @@ def movimentar_estoque():
         flash('Produto não encontrado.', 'danger')
         return redirect(url_for('storeroom.dashboard'))
         
+    if not produto_ativo(produto):
+        flash(f'O produto {produto.nome} está inativo. Reative-o no cadastro para movimentar.', 'danger')
+        return redirect(url_for('storeroom.dashboard'))
+
     quantidade_atual = produto.quantidade_atual
-    
+
     if tipo == 'SAIDA' and quantidade > quantidade_atual:
         flash(f'Estoque insuficiente de {produto.nome}. Possui apenas {quantidade_atual} em estoque.', 'danger')
         return redirect(url_for('storeroom.dashboard'))
@@ -231,7 +319,7 @@ def movimentar_estoque():
     nova_movimentacao = AlmoxMovimentacao(
         produto_id=produto_id, tipo=tipo, quantidade=quantidade,
         usuario=session.get('username', 'Sistema'), destino_id=destino_id,
-        observacao=observacao
+        observacao=observacao, motivo=motivo, documento=documento, setor=setor
     )
     db.session.add(nova_movimentacao)
     
@@ -247,26 +335,10 @@ def movimentar_estoque():
 @permission_required('perm_almoxarifado')
 def imprimir_qr(id):
     """Gera uma etiqueta QR Code simples para o produto."""
-    produto = db.session.get(AlmoxProduto, id) # MODERNIZADO
-    if not produto:
+    if not db.session.get(AlmoxProduto, id):
         flash('Produto não encontrado.', 'danger')
         return redirect(url_for('storeroom.listar_produtos'))
-        
-    sku = produto.sku
-    nome = produto.nome
-    
-    # Gera a imagem do QR Code
-    qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_Q, box_size=5, border=2)
-    qr.add_data(sku)  # O leitor de código lerá o SKU exato
-    qr.make(fit=True)
-    qr_img = qr.make_image(fill_color="black", back_color="white")
-    
-    buffered = io.BytesIO()
-    qr_img.save(buffered, format="PNG")
-    img_str = base64.b64encode(buffered.getvalue()).decode('utf-8')
-    qr_base64 = f"data:image/png;base64,{img_str}"
-    
-    return render_template('storeroom/imprimir_qr.html', sku=sku, nome=nome, qr_base64=qr_base64)
+    return redirect(url_for('storeroom.etiquetas_imprimir', tipo='produto', ids=id, tamanho='58'))
 
 @storeroom_bp.route('/relatorio_baixo_estoque')
 @login_required
@@ -451,7 +523,7 @@ def historico():
         
     if busca:
         busca_like = f"%{busca}%"
-        query = query.filter(db.or_(AlmoxProduto.nome.like(busca_like), AlmoxProduto.sku.like(busca_like), AlmoxMovimentacao.usuario.like(busca_like), AlmoxMovimentacao.destino_id.like(busca_like)))
+        query = query.filter(db.or_(AlmoxProduto.nome.like(busca_like), AlmoxProduto.sku.like(busca_like), AlmoxMovimentacao.usuario.like(busca_like), AlmoxMovimentacao.destino_id.like(busca_like), AlmoxMovimentacao.documento.like(busca_like), AlmoxMovimentacao.setor.like(busca_like), AlmoxMovimentacao.motivo.like(busca_like)))
         
     movimentacoes = query.order_by(AlmoxMovimentacao.id.desc()).limit(500).all()
 
@@ -466,6 +538,7 @@ def historico():
             'usuario': mov.usuario,
             'destino_id': mov.destino_id,
             'observacao': mov.observacao,
+            'motivo': mov.motivo, 'documento': mov.documento, 'setor': mov.setor,
             'nome_produto': nome,
             'sku_produto': sku,
             'data_formatada': formatar_data_hora(mov.data_movimentacao)
@@ -483,3 +556,155 @@ def historico():
                            filtro_tipo=tipo, 
                            filtro_busca=busca,
                            categorias=categorias) # CORREÇÃO: Passa categorias para o template
+
+
+# ---------------------------------------------------------------------------
+# Endereços (localização física)
+# ---------------------------------------------------------------------------
+def _ler_endereco_do_formulario():
+    deposito = _texto('deposito', True, 20)
+    corredor = _texto('corredor', True, 20)
+    prateleira = _texto('prateleira', True, 20)
+    nivel = _texto('nivel', True, 20)
+    posicao = _texto('posicao', True, 20)
+    codigo = montar_codigo_endereco(deposito, corredor, prateleira, nivel, posicao)
+    return codigo, dict(deposito=deposito or None, corredor=corredor or None, prateleira=prateleira or None,
+                        nivel=nivel or None, posicao=posicao or None, descricao=_texto('descricao', False, 120) or None)
+
+
+@storeroom_bp.route('/enderecos')
+@login_required
+@permission_required('perm_almoxarifado')
+def enderecos():
+    """Cadastro dos locais físicos do almoxarifado."""
+    busca = request.args.get('busca', '').strip()
+    query = AlmoxEndereco.query
+    if busca:
+        query = query.filter(db.or_(AlmoxEndereco.codigo.like(f'%{busca}%'), AlmoxEndereco.descricao.like(f'%{busca}%')))
+    lista = query.order_by(AlmoxEndereco.codigo).all()
+    contagem = dict(db.session.query(AlmoxProduto.endereco_id, func.count(AlmoxProduto.id)).filter(
+        AlmoxProduto.endereco_id.isnot(None)).group_by(AlmoxProduto.endereco_id).all())
+    return render_template('storeroom/enderecos.html', enderecos=lista, contagem=contagem, filtro_busca=busca)
+
+
+@storeroom_bp.route('/enderecos/novo', methods=['POST'])
+@login_required
+@permission_required('perm_almoxarifado')
+def novo_endereco():
+    codigo, campos = _ler_endereco_do_formulario()
+    if not codigo:
+        flash('Informe ao menos uma parte do endereço (depósito, corredor, prateleira, nível ou posição).', 'danger')
+    elif AlmoxEndereco.query.filter_by(codigo=codigo).first():
+        flash(f'Já existe o endereço {codigo}.', 'danger')
+    else:
+        endereco = AlmoxEndereco(codigo=codigo, ativo=True, **campos)
+        db.session.add(endereco)
+        db.session.commit()
+        _queue_address_sync(endereco)
+        flash(f'Endereço {codigo} cadastrado.', 'success')
+    return redirect(url_for('storeroom.enderecos'))
+
+
+@storeroom_bp.route('/enderecos/editar/<int:id>', methods=['POST'])
+@login_required
+@permission_required('perm_almoxarifado')
+def editar_endereco(id):
+    endereco = db.session.get(AlmoxEndereco, id)
+    if not endereco:
+        flash('Endereço não encontrado.', 'danger')
+        return redirect(url_for('storeroom.enderecos'))
+    codigo, campos = _ler_endereco_do_formulario()
+    outro = AlmoxEndereco.query.filter(AlmoxEndereco.codigo == codigo, AlmoxEndereco.id != id).first() if codigo else None
+    if not codigo or outro:
+        flash('Endereço vazio ou já existente.', 'danger')
+        return redirect(url_for('storeroom.enderecos'))
+    endereco.codigo = codigo
+    for chave, valor in campos.items():
+        setattr(endereco, chave, valor)
+    endereco.ativo = request.form.get('ativo', '1') != '0'
+    db.session.commit()
+    _queue_address_sync(endereco)
+    flash(f'Endereço {codigo} atualizado.', 'success')
+    return redirect(url_for('storeroom.enderecos'))
+
+
+@storeroom_bp.route('/enderecos/<int:id>')
+@login_required
+@permission_required('perm_almoxarifado')
+def ver_endereco(id):
+    """Tela aberta ao ler o QR da prateleira: o que deve estar naquele endereço."""
+    endereco = db.session.get(AlmoxEndereco, id)
+    if not endereco:
+        flash('Endereço não encontrado.', 'danger')
+        return redirect(url_for('storeroom.enderecos'))
+    produtos = AlmoxProduto.query.filter_by(endereco_id=id).order_by(AlmoxProduto.nome).all()
+    return render_template('storeroom/endereco_detalhe.html', endereco=endereco, produtos=produtos)
+
+
+@storeroom_bp.route('/ler')
+@login_required
+@permission_required('perm_almoxarifado')
+def ler_codigo():
+    """Resolve o que foi lido (QR ou código de barras): produto -> movimentar; endereço -> conteúdo da prateleira."""
+    codigo = (request.args.get('codigo') or '').strip()
+    if not codigo:
+        return redirect(url_for('storeroom.dashboard'))
+    if codigo.upper().startswith(PREFIXO_ENDERECO):
+        endereco = AlmoxEndereco.query.filter_by(codigo=codigo[len(PREFIXO_ENDERECO):].strip().upper()).first()
+        if endereco:
+            return redirect(url_for('storeroom.ver_endereco', id=endereco.id))
+    produto = AlmoxProduto.query.filter(db.or_(AlmoxProduto.sku == codigo.upper(), AlmoxProduto.codigo_barras == codigo.upper())).first()
+    if produto:
+        return redirect(url_for('storeroom.dashboard', produto=produto.id))
+    endereco = AlmoxEndereco.query.filter_by(codigo=codigo.upper()).first()
+    if endereco:
+        return redirect(url_for('storeroom.ver_endereco', id=endereco.id))
+    flash(f'Nada encontrado para o código lido: {codigo[:60]}', 'warning')
+    return redirect(url_for('storeroom.dashboard'))
+
+
+# ---------------------------------------------------------------------------
+# Etiquetas
+# ---------------------------------------------------------------------------
+@storeroom_bp.route('/etiquetas')
+@login_required
+@permission_required('perm_almoxarifado')
+def etiquetas():
+    """Escolha de produtos ou endereços e do tamanho da etiqueta."""
+    produtos = AlmoxProduto.query.filter(db.or_(AlmoxProduto.ativo.is_(None), AlmoxProduto.ativo == True)).order_by(AlmoxProduto.nome).all()  # noqa: E712
+    return render_template('storeroom/etiquetas.html', produtos=produtos, tamanhos=TAMANHOS_ETIQUETA,
+                           enderecos=AlmoxEndereco.query.order_by(AlmoxEndereco.codigo).all(),
+                           tipo=request.args.get('tipo', 'produto'))
+
+
+@storeroom_bp.route('/etiquetas/imprimir')
+@login_required
+@permission_required('perm_almoxarifado')
+def etiquetas_imprimir():
+    tipo = request.args.get('tipo', 'produto')
+    tamanho = request.args.get('tamanho', '58')
+    if tamanho not in TAMANHOS_ETIQUETA:
+        tamanho = '58'
+    copias = max(1, min(request.args.get('copias', 1, type=int) or 1, 50))
+    ids = [int(i) for i in (request.args.get('ids') or '').split(',') if i.strip().isdigit()][:500]
+    itens = []
+    if tipo == 'endereco':
+        registros = AlmoxEndereco.query.filter(AlmoxEndereco.id.in_(ids)).order_by(AlmoxEndereco.codigo).all()
+        for e in registros:
+            itens.append({'titulo': e.codigo, 'subtitulo': e.descricao or '', 'rodape': 'ENDEREÇO',
+                          'qr': qr_data_uri(PREFIXO_ENDERECO + e.codigo), 'barras': codigo_barras.svg(e.codigo)})
+    else:
+        tipo = 'produto'
+        registros = AlmoxProduto.query.filter(AlmoxProduto.id.in_(ids)).order_by(AlmoxProduto.nome).all()
+        for p in registros:
+            local = p.endereco.codigo if p.endereco else ''
+            try:
+                barras = codigo_barras.svg(p.sku)
+            except ValueError:
+                barras = ''
+            itens.append({'titulo': p.sku, 'subtitulo': p.nome, 'rodape': ' · '.join(x for x in (p.unidade, local) if x),
+                          'qr': qr_data_uri(p.sku), 'barras': barras})
+    if not itens:
+        flash('Selecione ao menos um item para imprimir as etiquetas.', 'warning')
+        return redirect(url_for('storeroom.etiquetas', tipo=tipo))
+    return render_template('storeroom/etiquetas_impressao.html', itens=[i for i in itens for _ in range(copias)], tamanho=tamanho, tipo=tipo)

@@ -25,10 +25,13 @@ CREATE TABLE problemas (id INTEGER PRIMARY KEY, notebook_id TEXT, tipo_problema 
 CREATE TABLE usuarios (id INTEGER PRIMARY KEY, username TEXT, password TEXT, perm_movimentacao INTEGER,
     perm_cadastro INTEGER, perm_config INTEGER, perm_kiosk INTEGER, perm_chamados INTEGER, perm_ajuda INTEGER,
     perm_almoxarifado INTEGER, last_login TEXT);
+CREATE TABLE almox_enderecos (id INTEGER PRIMARY KEY, codigo TEXT, deposito TEXT, corredor TEXT, prateleira TEXT,
+    nivel TEXT, posicao TEXT, descricao TEXT, ativo INTEGER);
 CREATE TABLE almox_produtos (id INTEGER PRIMARY KEY, sku TEXT, nome TEXT, categoria TEXT, quantidade_atual INTEGER,
-    estoque_minimo INTEGER, custo_unitario REAL);
+    estoque_minimo INTEGER, custo_unitario REAL, unidade TEXT, codigo_barras TEXT, marca TEXT, fornecedor TEXT,
+    descricao TEXT, estoque_maximo INTEGER, ativo INTEGER, endereco_id INTEGER);
 CREATE TABLE almox_movimentacoes (id INTEGER PRIMARY KEY, produto_id INTEGER, tipo TEXT, quantidade INTEGER,
-    usuario TEXT, destino_id TEXT, data_movimentacao TEXT, observacao TEXT);
+    usuario TEXT, destino_id TEXT, data_movimentacao TEXT, observacao TEXT, motivo TEXT, documento TEXT, setor TEXT);
 CREATE TABLE configuracoes_sistema (chave TEXT PRIMARY KEY, valor TEXT);
 """
 

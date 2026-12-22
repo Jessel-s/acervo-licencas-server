@@ -30,6 +30,7 @@ from sync_queue import (
     enqueue_issue,
     enqueue_session,
     enqueue_storeroom_movement,
+    enqueue_storeroom_address,
     enqueue_storeroom_product,
     enqueue_user,
 )
@@ -44,6 +45,7 @@ ENTIDADES = (
     ("historico", "historico", enqueue_history),
     ("problema", "problemas", enqueue_issue),
     ("agendamento", "agendamentos", enqueue_booking),
+    ("almox_endereco", "almox_enderecos", enqueue_storeroom_address),
     ("almox_produto", "almox_produtos", enqueue_storeroom_product),
     ("almox_movimentacao", "almox_movimentacoes", enqueue_storeroom_movement),
     ("configuracao", "configuracoes_sistema", lambda linha, queue_path: enqueue_config(linha.chave, linha.valor, queue_path)),

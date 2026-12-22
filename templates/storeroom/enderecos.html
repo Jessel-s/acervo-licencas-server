@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Endereços do Almoxarifado{% endblock %}
+
+{% block content %}
+<style>
+    .modal-prod { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 10000; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-prod .card { width: 100%; max-width: 560px; padding: 2rem; max-height: 94vh; overflow-y: auto; }
+    .cod-previa { font-family: monospace; font-size: 1.4rem; font-weight: 900; color: var(--info); letter-spacing: 1px; }
+</style>
+<div class="card" style="margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <h2 class="card-header" style="margin: 0; border: none; padding: 0;"><span class="material-icons-round" style="color: #f43f5e; vertical-align: bottom;">place</span> Locais de armazenagem</h2>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{{ url_for('storeroom.etiquetas', tipo='endereco') }}" class="btn btn-outline" style="text-decoration: none;">
+                <span class="material-icons-round">qr_code_2</span> Etiquetas das prateleiras
+            </a>
+            <button class="btn btn-primary" style="background-color: #f43f5e;" onclick="abrirEndereco(null)">
+                <span class="material-icons-round">add</span> NOVO ENDEREÇO
+            </button>
+        </div>
+    </div>
+    <p style="margin: 12px 0 0; color: var(--text-muted); font-size: .9rem;">
+        O código é montado sozinho a partir de depósito, corredor, prateleira, nível e posição (exemplo: <strong>A-03-02-B</strong>).
+        Cole a etiqueta na prateleira: ao ler o QR dela, o sistema mostra o que deve estar ali.
+    </p>
+</div>
+
+{% from '_filtros.html' import filtros, f_busca, f_acoes with context %}
+{% call filtros(url_for('storeroom.enderecos')) %}
+    {{ f_busca(filtro_busca, 'Buscar código ou descrição...', nome='busca') }}
+    {{ f_acoes(url_for('storeroom.enderecos')) }}
+{% endcall %}
+
+<div class="table-container">
+    <table class="table dataTable" id="tabelaEnderecos">
+        <thead>
+            <tr>
+                <th style="text-align: left;">Código</th>
+                <th style="text-align: left;">Depósito</th>
+                <th style="text-align: left;">Corredor</th>
+                <th style="text-align: left;">Prateleira</th>
+                <th style="text-align: left;">Nível</th>
+                <th style="text-align: left;">Posição</th>
+                <th style="text-align: left;">Produtos</th>
+                <th style="text-align: left;">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in enderecos %}
+            <tr{% if e.ativo is sameas false %} style="opacity: .55;"{% endif %}>
+                <td style="font-family: monospace; font-weight: bold;"><a href="{{ url_for('storeroom.ver_endereco', id=e.id) }}" style="color: var(--info); text-decoration: none;">{{ e.codigo }}</a>
+                    {% if e.ativo is sameas false %}<span class="status-badge status-inativo" style="margin-left: 6px;">INATIVO</span>{% endif %}
+                    {% if e.descricao %}<div style="font-size: .75rem; color: var(--text-muted); font-family: inherit; font-weight: 400;">{{ e.descricao }}</div>{% endif %}
+                </td>
+                <td>{{ e.deposito or '—' }}</td>
+                <td>{{ e.corredor or '—' }}</td>
+                <td>{{ e.prateleira or '—' }}</td>
+                <td>{{ e.nivel or '—' }}</td>
+                <td>{{ e.posicao or '—' }}</td>
+                <td>{{ contagem.get(e.id, 0) }}</td>
+                <td>
+                    <div class="table-actions" style="display: flex; gap: 5px;">
+                        <a href="{{ url_for('storeroom.etiquetas_imprimir', tipo='endereco', ids=e.id, tamanho='80') }}" target="_blank" class="icon-btn" title="Imprimir etiqueta" style="width: 32px; height: 32px; color: #818cf8; border-color: rgba(129, 140, 248, 0.2);">
+                            <span class="material-icons-round" style="font-size: 18px;">qr_code_2</span>
+                        </a>
+                        <button type="button" class="icon-btn" title="Editar" style="width: 32px; height: 32px;" onclick="abrirEndereco(this)"
+                            data-id="{{ e.id }}" data-deposito="{{ e.deposito or '' }}" data-corredor="{{ e.corredor or '' }}" data-prateleira="{{ e.prateleira or '' }}"
+                            data-nivel="{{ e.nivel or '' }}" data-posicao="{{ e.posicao or '' }}" data-descricao="{{ e.descricao or '' }}" data-ativo="{{ '0' if e.ativo is sameas false else '1' }}">
+                            <span class="material-icons-round" style="font-size: 18px;">edit</span>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+            {% if not enderecos %}
+            <tr><td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted);">Nenhum endereço cadastrado. Clique em NOVO ENDEREÇO para começar.</td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<div id="modalEndereco" class="modal-prod">
+    <div class="card">
+        <h2 id="tituloEndereco" style="margin-top: 0; color: white;">Novo endereço</h2>
+        <form id="formEndereco" action="{{ url_for('storeroom.novo_endereco') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-row">
+                <div class="form-group"><label>Depósito</label><input type="text" name="deposito" id="endDeposito" maxlength="20" placeholder="Ex: A" style="width: 100%; box-sizing: border-box;"></div>
+                <div class="form-group"><label>Corredor</label><input type="text" name="corredor" id="endCorredor" maxlength="20" placeholder="Ex: 03" style="width: 100%; box-sizing: border-box;"></div>
+                <div class="form-group"><label>Prateleira</label><input type="text" name="prateleira" id="endPrateleira" maxlength="20" placeholder="Ex: 02" style="width: 100%; box-sizing: border-box;"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>Nível</label><input type="text" name="nivel" id="endNivel" maxlength="20" placeholder="Ex: B" style="width: 100%; box-sizing: border-box;"></div>
+                <div class="form-group"><label>Posição</label><input type="text" name="posicao" id="endPosicao" maxlength="20" placeholder="Ex: 04" style="width: 100%; box-sizing: border-box;"></div>
+            </div>
+            <div class="form-group">
+                <label>Descrição <span style="font-size: .7rem; color: #94a3b8;">(opcional)</span></label>
+                <input type="text" name="descricao" id="endDescricao" maxlength="120" placeholder="Ex: Cabos e adaptadores" style="width: 100%; box-sizing: border-box;">
+            </div>
+            <div class="form-group" id="grupoAtivoEnd" style="display: none;">
+                <label>Situação</label>
+                <select name="ativo" id="endAtivo" style="width: 100%; box-sizing: border-box;">
+                    <option value="1">Ativo</option>
+                    <option value="0">Inativo (não aparece para novos produtos)</option>
+                </select>
+            </div>
+            <div style="margin: 8px 0 0;">Código: <span class="cod-previa" id="previaCodigo">—</span></div>
+            <div class="actions" style="margin-top: 1rem; justify-content: flex-end;">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('modalEndereco').style.display='none'">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+(function () {
+    var ids = ['endDeposito', 'endCorredor', 'endPrateleira', 'endNivel', 'endPosicao'];
+    function previa() {
+        var partes = ids.map(function (i) { return document.getElementById(i).value.trim().toUpperCase().replace(/\s+/g, ''); }).filter(Boolean);
+        document.getElementById('previaCodigo').textContent = partes.length ? partes.join('-') : '—';
+    }
+    ids.forEach(function (i) { document.getElementById(i).addEventListener('input', previa); });
+    window.abrirEndereco = function (botao) {
+        var d = botao ? botao.dataset : {};
+        document.getElementById('tituloEndereco').textContent = botao ? 'Editar endereço' : 'Novo endereço';
+        document.getElementById('formEndereco').action = botao
+            ? "{{ url_for('storeroom.editar_endereco', id=0) }}".replace('/0', '/' + d.id)
+            : "{{ url_for('storeroom.novo_endereco') }}";
+        document.getElementById('endDeposito').value = d.deposito || '';
+        document.getElementById('endCorredor').value = d.corredor || '';
+        document.getElementById('endPrateleira').value = d.prateleira || '';
+        document.getElementById('endNivel').value = d.nivel || '';
+        document.getElementById('endPosicao').value = d.posicao || '';
+        document.getElementById('endDescricao').value = d.descricao || '';
+        document.getElementById('endAtivo').value = d.ativo || '1';
+        document.getElementById('grupoAtivoEnd').style.display = botao ? '' : 'none';
+        previa();
+        document.getElementById('modalEndereco').style.display = 'flex';
+    };
+})();
+$(document).ready(function () {
+    if (!document.querySelector('#tabelaEnderecos tbody td[colspan]')) {
+        $('#tabelaEnderecos').DataTable({ language: { url: '{{ url_for('static', filename='datatables-pt-BR.json') }}' }, pageLength: 25 });
+    }
+});
+</script>
+{% endblock %}

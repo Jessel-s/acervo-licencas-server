@@ -29,6 +29,8 @@ INDICES_DE_DESEMPENHO = [
     ('ix_problemas_notebook', 'problemas', ['notebook_id']),
     ('ix_almox_mov_data', 'almox_movimentacoes', ['data_movimentacao']),
     ('ix_notebooks_status', 'notebooks', ['status']),
+    ('ix_almox_prod_endereco', 'almox_produtos', ['endereco_id']),
+    ('ix_almox_prod_barras', 'almox_produtos', ['codigo_barras']),
 ]
 
 
@@ -41,10 +43,20 @@ def _criar_indices_de_desempenho(con):
         con.execute(text(f'CREATE INDEX IF NOT EXISTS "{nome}" ON "{tabela}" ({lista})'))
 
 
+def _completar_cadastro_do_almoxarifado(con):
+    """Produtos antigos passam a valer como ativos e em unidades (as colunas novas nascem vazias)."""
+    _criar_indices_de_desempenho(con)   # inclui os indices novos do almoxarifado (banco que ja passou pelo passo 1)
+    existentes = {r[1] for r in con.execute(text('PRAGMA table_info("almox_produtos")'))}
+    if {'ativo', 'unidade'} <= existentes:
+        con.execute(text('UPDATE "almox_produtos" SET "ativo" = 1 WHERE "ativo" IS NULL'))
+        con.execute(text("UPDATE \"almox_produtos\" SET \"unidade\" = 'UN' WHERE \"unidade\" IS NULL OR \"unidade\" = ''"))
+
+
 # Passos numerados de migração, na ordem. Cada item: (descrição, função que recebe a conexão).
 # Para criar um novo: acrescente no FIM da lista; nunca altere nem reordene os antigos.
 MIGRACOES = [
     ('Índices de desempenho (telas rápidas com muitos registros)', _criar_indices_de_desempenho),
+    ('Almoxarifado: cadastro completo (produtos antigos ativos e em unidades)', _completar_cadastro_do_almoxarifado),
 ]
 
 PREFIXO_BACKUP = 'antes_da_atualizacao_'

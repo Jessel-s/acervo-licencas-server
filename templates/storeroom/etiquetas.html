@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Etiquetas do Almoxarifado{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 1.5rem;">
+    <h2 class="card-header" style="margin: 0 0 8px; border: none; padding: 0;"><span class="material-icons-round" style="color: #f43f5e; vertical-align: bottom;">qr_code_2</span> Imprimir etiquetas</h2>
+    <p style="margin: 0; color: var(--text-muted); font-size: .9rem;">
+        Marque o que deseja imprimir, escolha o tamanho e clique em Imprimir. A etiqueta de produto leva QR e código de barras do SKU, nome, unidade e endereço.
+        A de prateleira leva o QR do endereço. Em impressora térmica, desative cabeçalho e rodapé do navegador e use margens zero.
+    </p>
+</div>
+
+<form action="{{ url_for('storeroom.etiquetas_imprimir') }}" method="GET" target="_blank" id="formEtiquetas">
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <div class="form-row">
+            <div class="form-group">
+                <label>O que imprimir</label>
+                <select name="tipo" id="tipoEtiqueta" style="width: 100%; box-sizing: border-box;">
+                    <option value="produto" {{ 'selected' if tipo != 'endereco' }}>Produtos</option>
+                    <option value="endereco" {{ 'selected' if tipo == 'endereco' }}>Endereços (prateleiras)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Tamanho</label>
+                <select name="tamanho" style="width: 100%; box-sizing: border-box;">
+                    {% for chave, nome in tamanhos.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group" style="max-width: 140px;">
+                <label>Cópias de cada</label>
+                <input type="number" name="copias" value="1" min="1" max="50" style="width: 100%; box-sizing: border-box;">
+            </div>
+        </div>
+        <input type="hidden" name="ids" id="idsSelecionados">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <button type="submit" class="btn btn-primary" style="background-color: #f43f5e;"><span class="material-icons-round">print</span> Imprimir selecionados</button>
+            <button type="button" class="btn btn-outline" id="marcarTodos">Marcar todos</button>
+            <button type="button" class="btn btn-outline" id="desmarcarTodos">Desmarcar todos</button>
+            <span id="contadorSel" style="color: var(--text-muted);">0 selecionado(s)</span>
+        </div>
+    </div>
+
+    <div class="card" id="listaProduto">
+        <input type="search" id="filtroProduto" placeholder="Filtrar produtos..." style="width: 100%; box-sizing: border-box; margin-bottom: 10px;">
+        <div class="table-container" style="max-height: 55vh; overflow-y: auto;">
+            <table class="table">
+                <thead><tr><th style="width: 40px;"></th><th style="text-align: left;">SKU</th><th style="text-align: left;">Produto</th><th style="text-align: left;">Endereço</th></tr></thead>
+                <tbody>
+                {% for p in produtos %}
+                    <tr data-busca="{{ (p.sku ~ ' ' ~ p.nome)|upper }}">
+                        <td><input type="checkbox" class="sel-produto" value="{{ p.id }}"></td>
+                        <td style="font-family: monospace; font-weight: bold; color: var(--info);">{{ p.sku }}</td>
+                        <td>{{ p.nome }}</td>
+                        <td style="font-family: monospace;">{{ p.endereco.codigo if p.endereco else '—' }}</td>
+                    </tr>
+                {% endfor %}
+                {% if not produtos %}<tr><td colspan="4" style="text-align: center; padding: 2rem; color: var(--text-muted);">Nenhum produto cadastrado.</td></tr>{% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card" id="listaEndereco" style="display: none;">
+        <div class="table-container" style="max-height: 55vh; overflow-y: auto;">
+            <table class="table">
+                <thead><tr><th style="width: 40px;"></th><th style="text-align: left;">Código</th><th style="text-align: left;">Descrição</th></tr></thead>
+                <tbody>
+                {% for e in enderecos %}
+                    <tr>
+                        <td><input type="checkbox" class="sel-endereco" value="{{ e.id }}"></td>
+                        <td style="font-family: monospace; font-weight: bold; color: var(--info);">{{ e.codigo }}</td>
+                        <td>{{ e.descricao or '—' }}</td>
+                    </tr>
+                {% endfor %}
+                {% if not enderecos %}<tr><td colspan="3" style="text-align: center; padding: 2rem; color: var(--text-muted);">Nenhum endereço cadastrado.</td></tr>{% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</form>
+
+<script>
+(function () {
+    var tipo = document.getElementById('tipoEtiqueta');
+    function classeAtual() { return tipo.value === 'endereco' ? '.sel-endereco' : '.sel-produto'; }
+    function marcados() { return Array.prototype.filter.call(document.querySelectorAll(classeAtual()), function (c) { return c.checked; }); }
+    function atualizar() {
+        document.getElementById('listaProduto').style.display = tipo.value === 'endereco' ? 'none' : '';
+        document.getElementById('listaEndereco').style.display = tipo.value === 'endereco' ? '' : 'none';
+        document.getElementById('contadorSel').textContent = marcados().length + ' selecionado(s)';
+    }
+    tipo.addEventListener('change', atualizar);
+    document.addEventListener('change', function (ev) { if (ev.target.type === 'checkbox') atualizar(); });
+    document.getElementById('marcarTodos').addEventListener('click', function () {
+        Array.prototype.forEach.call(document.querySelectorAll(classeAtual()), function (c) { if (c.closest('tr').style.display !== 'none') c.checked = true; }); atualizar();
+    });
+    document.getElementById('desmarcarTodos').addEventListener('click', function () {
+        Array.prototype.forEach.call(document.querySelectorAll(classeAtual()), function (c) { c.checked = false; }); atualizar();
+    });
+    document.getElementById('filtroProduto').addEventListener('input', function () {
+        var t = this.value.trim().toUpperCase();
+        Array.prototype.forEach.call(document.querySelectorAll('#listaProduto tbody tr[data-busca]'), function (tr) {
+            tr.style.display = !t || tr.getAttribute('data-busca').indexOf(t) !== -1 ? '' : 'none';
+        });
+    });
+    document.getElementById('formEtiquetas').addEventListener('submit', function (ev) {
+        var lista = marcados().map(function (c) { return c.value; });
+        if (!lista.length) { ev.preventDefault(); alert('Marque ao menos um item.'); return; }
+        document.getElementById('idsSelecionados').value = lista.join(',');
+    });
+    atualizar();
+})();
+</script>
+{% endblock %}

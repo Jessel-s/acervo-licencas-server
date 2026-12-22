@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Endereço {{ endereco.codigo }}{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h2 class="card-header" style="margin: 0; border: none; padding: 0; font-family: monospace; font-size: 2rem;">{{ endereco.codigo }}</h2>
+            <div style="color: var(--text-muted); margin-top: 4px;">
+                {% for rotulo, valor in [('Depósito', endereco.deposito), ('Corredor', endereco.corredor), ('Prateleira', endereco.prateleira), ('Nível', endereco.nivel), ('Posição', endereco.posicao)] if valor %}
+                    {{ rotulo }} <strong>{{ valor }}</strong>{% if not loop.last %} · {% endif %}
+                {% endfor %}
+                {% if endereco.descricao %}<div>{{ endereco.descricao }}</div>{% endif %}
+                {% if endereco.ativo is sameas false %}<span class="status-badge status-inativo">INATIVO</span>{% endif %}
+            </div>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <a href="{{ url_for('storeroom.etiquetas_imprimir', tipo='endereco', ids=endereco.id, tamanho='80') }}" target="_blank" class="btn btn-outline" style="text-decoration: none;"><span class="material-icons-round">qr_code_2</span> Imprimir etiqueta</a>
+            <a href="{{ url_for('storeroom.enderecos') }}" class="btn btn-outline" style="text-decoration: none;"><span class="material-icons-round">arrow_back</span> Voltar</a>
+        </div>
+    </div>
+</div>
+
+<div class="table-container">
+    <table class="table">
+        <thead><tr><th style="text-align: left;">SKU</th><th style="text-align: left;">Produto</th><th style="text-align: left;">Estoque</th><th style="text-align: left;">Ação</th></tr></thead>
+        <tbody>
+            {% for p in produtos %}
+            <tr>
+                <td style="font-family: monospace; font-weight: bold; color: var(--info);">{{ p.sku }}</td>
+                <td><strong style="color: var(--text-main);">{{ p.nome }}</strong></td>
+                <td><strong>{{ p.quantidade_atual }}</strong> <span style="font-size: .75rem; color: var(--text-muted);">{{ p.unidade or 'UN' }}</span></td>
+                <td><a href="{{ url_for('storeroom.dashboard', produto=p.id) }}" class="btn btn-outline" style="text-decoration: none; padding: 4px 10px;">Movimentar</a></td>
+            </tr>
+            {% endfor %}
+            {% if not produtos %}
+            <tr><td colspan="4" style="text-align: center; padding: 3rem; color: var(--text-muted);">Nenhum produto vinculado a este endereço. Vincule pelo cadastro do produto.</td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
