@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 from models import db, Usuario
 from supabase_session import SupabaseSessionStore
 from sync_queue import enqueue_user
+from auditoria import registrar_evento_sistema
 
 try:
     from supabase_login import sign_in_with_supabase, request_password_reset
@@ -295,6 +296,7 @@ def login():
         if resultado_supabase:
             login_limpar_falhas(username)
             _iniciar_sessao_supabase(resultado_supabase)
+            registrar_evento_sistema('Login', 'Entrada pela conta da Central.', operador=username)
             # Computador novo ou reinstalacao: banco local vazio -> traz os dados da nuvem (em segundo plano).
             from restauracao_nuvem import iniciar_em_segundo_plano
             iniciar_em_segundo_plano(current_app.logger)
@@ -316,6 +318,7 @@ def login():
                 enqueue_user(user, "upsert")
             except Exception:
                 pass
+            registrar_evento_sistema('Login', 'Entrada no sistema.', operador=user.username)
 
             session.clear()
             session.permanent = True
@@ -347,6 +350,7 @@ def login():
             return redirect(url_for('dashboard'))
         else:
             login_registrar_falha(username)
+            registrar_evento_sistema('Login recusado', 'Usuário ou senha inválidos.', operador=str(username)[:40])
             flash('E-mail/usuário ou senha inválidos. Para contas criadas pela Central, use o e-mail de acesso do administrador, não o e-mail comercial.', 'error')
 
     return render_template('login.html')
@@ -369,6 +373,7 @@ def kiosk_unlock():
     if resultado_supabase:
         login_limpar_falhas(username)
         _iniciar_sessao_supabase(resultado_supabase)
+        registrar_evento_sistema('Login', 'Desbloqueio do totem pela conta da Central.', operador=username)
         return jsonify({"success": True})
     user = Usuario.query.filter_by(username=username).first()
     if user and check_password_hash(user.password, password or ''):
@@ -376,6 +381,7 @@ def kiosk_unlock():
         # ATUALIZA O HORÁRIO DO ÚLTIMO LOGIN
         user.last_login = datetime.now()
         db.session.commit()
+        registrar_evento_sistema('Login', 'Desbloqueio do totem.', operador=user.username)
 
         session.clear()
         session.permanent = True
@@ -391,6 +397,7 @@ def kiosk_unlock():
 
         return jsonify({"success": True})
     login_registrar_falha(username)
+    registrar_evento_sistema('Login recusado', 'Desbloqueio do totem com usuário ou senha inválidos.', operador=str(username)[:40])
     return jsonify({"success": False})
 
 @auth_bp.route('/api/kiosk_exit', methods=['POST'])
@@ -442,6 +449,7 @@ def kiosk_exit():
         else:
             return jsonify({"success": False, "msg": "Apenas Administradores podem desligar o Totem."})
     login_registrar_falha(username)
+    registrar_evento_sistema('Login recusado', 'Saída do totem com usuário ou senha inválidos.', operador=str(username)[:40])
     return jsonify({"success": False, "msg": "Credenciais inválidas."})
 
 @auth_bp.route('/api/current_user')

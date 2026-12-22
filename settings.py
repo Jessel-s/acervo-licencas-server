@@ -12,6 +12,7 @@ from PIL import Image
 
 from models import db, Usuario, ConfiguracaoSistema, Historico
 from auth import login_required, permission_required
+from auditoria import registrar_evento_sistema, mascarar
 from sync_queue import enqueue_user, enqueue_history, enqueue_config
 
 settings_bp = Blueprint('settings', __name__)
@@ -20,6 +21,15 @@ PERMISSOES = ('perm_movimentacao', 'perm_cadastro', 'perm_config', 'perm_kiosk',
               'perm_chamados', 'perm_ajuda', 'perm_almoxarifado')
 TAMANHO_MIN_SENHA = 4
 PRAZOS_HISTORICO = (30, 60, 90, 180, 365)
+
+
+_NOMES_PERMISSAO = (('perm_movimentacao', 'movimentação'), ('perm_cadastro', 'cadastro'), ('perm_config', 'administrador'),
+                    ('perm_kiosk', 'totem'), ('perm_chamados', 'chamados'), ('perm_ajuda', 'ajuda'), ('perm_almoxarifado', 'almoxarifado'))
+
+
+def _permissoes_texto(usuario):
+    ativas = [nome for campo, nome in _NOMES_PERMISSAO if getattr(usuario, campo, False)]
+    return ', '.join(ativas) if ativas else 'nenhuma'
 
 
 def _outros_admins(excluir_id):
@@ -96,13 +106,16 @@ def salvar_iot():
         if config:
             db.session.delete(config)
             db.session.commit()
+            registrar_evento_sistema('Configuração alterada', 'Porta da fechadura: manual removida (detecção automática).')
         flash('Porta manual removida: o sistema vai encontrar a fechadura sozinho.', 'success')
         return redirect(url_for('settings.configuracoes'))
 
     config = db.session.get(ConfiguracaoSistema, 'porta_serial_iot') or ConfiguracaoSistema(chave='porta_serial_iot')
+    antes = config.valor
     config.valor = porta
     db.session.add(config)
     db.session.commit()
+    registrar_evento_sistema('Configuração alterada', f"Porta da fechadura: '{mascarar('porta', antes)}' para '{porta}'.")
     flash(f'Porta USB do ESP32 salva: {porta}.', 'success')
     return redirect(url_for('settings.configuracoes'))
 
@@ -122,15 +135,20 @@ def salvar_email():
         flash('O e-mail para respostas parece inválido. Confira e tente de novo.', 'error')
         return redirect(url_for('settings.configuracoes'))
 
+    alteracoes = []
     for chave, valor in (
         (email_cupom.CHAVE_ATIVO, ativo),
         (email_cupom.CHAVE_NOME, nome),
         (email_cupom.CHAVE_RESPONDER, responder),
     ):
         config = db.session.get(ConfiguracaoSistema, chave) or ConfiguracaoSistema(chave=chave)
+        if (config.valor or '') != valor:
+            alteracoes.append(f"{chave}: '{mascarar(chave, config.valor)}' para '{mascarar(chave, valor)}'")
         config.valor = valor
         db.session.add(config)
     db.session.commit()
+    if alteracoes:
+        registrar_evento_sistema('Configuração alterada', 'E-mail do cupom. ' + '; '.join(alteracoes))
     for chave in (email_cupom.CHAVE_ATIVO, email_cupom.CHAVE_NOME, email_cupom.CHAVE_RESPONDER):
         try:
             enqueue_config(chave, db.session.get(ConfiguracaoSistema, chave).valor)
@@ -154,6 +172,7 @@ def fixar_totem():
     config.valor = '1' if fixar else '0'
     db.session.add(config)
     db.session.commit()
+    registrar_evento_sistema('Configuração alterada', 'Modo Totem ' + ('fixado.' if fixar else 'solto.'))
     try:
         enqueue_config('totem_fixado', config.valor)
     except Exception:
@@ -225,6 +244,7 @@ def add_user():
             enqueue_user(novo_usuario, "upsert")
         except Exception:
             pass
+        registrar_evento_sistema('Usuário criado', f"Usuário '{username}' criado. Permissões: {_permissoes_texto(novo_usuario)}.")
         flash(f'Usuário {username} criado!', 'success')
         return redirect(url_for('settings.configuracoes'))
     return render_template('add_user.html')
@@ -252,6 +272,7 @@ def edit_user(user_id):
             if _outros_admins(user.id) == 0:
                 flash('O sistema precisa ter pelo menos um administrador. Dê a permissão a outro usuário antes.', 'error')
                 return render_template('edit_user.html', user=user)
+        permissoes_antes = _permissoes_texto(user)
         if password:
             user.password = generate_password_hash(password)
         user.perm_movimentacao = bool(perm_movimentacao)
@@ -266,6 +287,13 @@ def edit_user(user_id):
             enqueue_user(user, "upsert")
         except Exception:
             pass
+        depois = _permissoes_texto(user)
+        partes = []
+        if permissoes_antes != depois:
+            partes.append(f'permissões de [{permissoes_antes}] para [{depois}]')
+        if password:
+            partes.append('senha alterada')
+        registrar_evento_sistema('Usuário alterado', f"Usuário '{user.username}': " + ('; '.join(partes) if partes else 'salvo sem mudanças.'))
         flash(f'Usuário atualizado!', 'success')
         return redirect(url_for('settings.configuracoes'))
     return render_template('edit_user.html', user=user)
@@ -285,8 +313,10 @@ def remove_user(user_id):
             enqueue_user(user, "delete")
         except Exception:
             pass
+        nome_removido = user.username
         db.session.delete(user)
         db.session.commit()
+        registrar_evento_sistema('Usuário removido', f"Usuário '{nome_removido}' removido.")
     flash('Usuário removido.', 'success')
     return redirect(url_for('settings.configuracoes'))
 
@@ -443,6 +473,7 @@ def upload_logo():
             img = img.convert("RGBA") # Mantém a transparência se for PNG
             img.save(logo_path, format="PNG")
 
+            registrar_evento_sistema('Configuração alterada', 'Logotipo do sistema trocado.')
             flash('Logotipo atualizado com sucesso! (O sistema carregará a nova imagem imediatamente)', 'success')
         except Exception as e:
             flash(f'Erro ao salvar logotipo: {str(e)}', 'error')

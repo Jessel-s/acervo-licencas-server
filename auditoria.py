@@ -13,6 +13,7 @@ from availability import parse_datetime_value
 from sqlalchemy import func
 
 from models import db, Historico, SessaoUso
+from sync_queue import enqueue_history
 
 ACAO_SAIDA = 'Saída/Empréstimo'
 ACAO_DEVOLUCAO = 'Devolução'
@@ -29,6 +30,43 @@ def novo_registro(acao, id_etiqueta, obs='', responsavel='-', operador=None):
     )
     db.session.add(registro)
     return registro
+
+
+ID_SISTEMA = 'SISTEMA'   # no lugar do equipamento nas acoes que nao sao sobre um equipamento
+_SENSIVEL = ('senha', 'password', 'chave', 'token', 'secret', 'key')
+
+
+def mascarar(chave, valor):
+    """Valores de configuracao sensiveis nunca vao para o registro."""
+    if any(parte in str(chave).lower() for parte in _SENSIVEL):
+        return '***'
+    return '' if valor is None else str(valor)
+
+
+def registrar_evento_sistema(acao, detalhe='', operador=None, commitar=True):
+    """Registra uma acao do sistema (entrada, usuarios, configuracoes) na auditoria, com 'SISTEMA' no lugar do equipamento.
+
+    Nunca recebe nem grava senha. Uma falha aqui jamais pode atrapalhar a acao principal: o erro so e anotado no log.
+    """
+    try:
+        from flask import current_app
+        # Em teste automatico nada e gravado, para nunca sujar o banco nem a fila de quem esta desenvolvendo.
+        # Os testes desta auditoria ligam AUDITORIA_SISTEMA_EM_TESTE e usam banco temporario.
+        if current_app.config.get('TESTING') and not current_app.config.get('AUDITORIA_SISTEMA_EM_TESTE'):
+            return None
+        registro = novo_registro(acao, ID_SISTEMA, (detalhe or '')[:500], operador=(operador or None) and str(operador)[:60])
+        if commitar:
+            db.session.commit()
+        enqueue_history(registro)
+        return registro
+    except Exception:
+        try:
+            db.session.rollback()
+            from flask import current_app
+            current_app.logger.exception('Falha ao registrar a acao do sistema na auditoria: %s', acao)
+        except Exception:
+            pass
+        return None
 
 
 def _formatar(momento, com_segundos=False):
